@@ -2274,11 +2274,18 @@ const viewDoc = md => {
   return w;
 };
 
+// id không nằm trong không gian nào (câu đã bị xoá/đổi số) phải xếp về CUỐI,
+// không phải đầu — indexOf trả -1 cho id lạ, nên dồn -1 thành +Infinity trước
+// khi so sánh. sort() ổn định (stable) theo đặc tả ES2019+, nên các id lạ giữ
+// nguyên thứ tự tương đối với nhau.
+const noteOrderOf = id => { const i = NOTE_ORDER.indexOf(id); return i === -1 ? Infinity : i; };
+const noteTitleOf = id => NOTE_BY_ID.get(id)?.title ?? `${id} · câu không còn tồn tại`;
+
 const viewNotes = () => {
   const w = el('div');
   const ids = Object.keys(state.notes)
     .filter(hasNote)
-    .sort((a, b) => NOTE_ORDER.indexOf(a) - NOTE_ORDER.indexOf(b));
+    .sort((a, b) => noteOrderOf(a) - noteOrderOf(b));
 
   w.appendChild(el('div', 'qhead', `<h2>Ghi chú của anh</h2><span class="meta">${ids.length} câu</span>`));
   if (!ids.length) {
@@ -2288,7 +2295,7 @@ const viewNotes = () => {
 
   for (const id of ids) {
     const card = el('button', 'notecard', `
-      <div class="h"><span class="id">${esc(id)}</span><span class="t">${esc(NOTE_BY_ID.get(id)?.title ?? '')}</span></div>
+      <div class="h"><span class="id">${esc(id)}</span><span class="t">${esc(noteTitleOf(id))}</span></div>
       <div class="b">${esc(state.notes[id])}</div>`);
     card.onclick = () => go(isCdhId(id) ? { mode: 'cdh', cdhId: id } : { mode: 'giaoan', question: id });
     w.appendChild(card);
