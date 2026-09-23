@@ -50,8 +50,9 @@ field, nên component chỉ đọc `setUser` bị đánh dấu y hệt component
 `children` ở đây là prop, nên khi Provider render vì `lastPing` thì element `children` vẫn cùng
 tham chiếu và React bailout được, đi thẳng xuống các consumer. Đừng trông chờ Profiler hiện đúng
 38: consumer render lại thì con cháu cũng render theo, vì chúng nhận element mới và không có gì
-memo hoá. Dấu hiệu cần tìm là hình dạng chứ không phải con số — mọi component render lại đều là
-consumer hoặc nằm trong cây con của một consumer.
+memo hoá. Dấu hiệu cần tìm là hình dạng chứ không phải con số — ngoài chính `AuthProvider` (nó
+render vì `lastPing`), mọi component render lại đều là consumer hoặc nằm trong cây con của một
+consumer.
 
 ### Cách chứng minh
 
@@ -64,9 +65,9 @@ render?** ở panel phải:
 - **"The parent component rendered"** → cây bị render từ trên xuống, không phải context; `useMemo`
   cho value sẽ không đổi được gì.
 
-Thanh commit cho bằng chứng thứ hai: cứ 5.000ms một commit, và không component nào trong commit
-nằm ngoài các nhánh bắt đầu từ một consumer → nguồn phát là Provider, không phải sự kiện người
-dùng.
+Thanh commit cho bằng chứng thứ hai: cứ 5.000ms một commit, và trừ chính `AuthProvider`, không
+component nào trong commit nằm ngoài các nhánh bắt đầu từ một consumer → nguồn phát là Provider,
+không phải sự kiện người dùng.
 
 ### Cách sửa
 
@@ -182,9 +183,9 @@ bị gỡ khỏi DOM là dòng cuối bảng, không phải dòng người dùng
   lại cho dữ liệu khác. Kết luận xong, không cần đo thêm.
 - `State` trở về `false` → nguyên nhân không phải key, đi tìm chỗ khác.
 
-**2. Xem node DOM nào thật sự bị gỡ.** Elements panel → chuột phải vào `<tr>` của dòng **cuối
-bảng** → "Store as global variable", được `temp1`. Xoá dòng 2 rồi gõ `document.contains(temp1)`
-trong Console.
+**2. Xem node DOM nào thật sự bị gỡ.** Elements panel → chuột phải vào phần tử gốc của dòng
+**cuối bảng** → "Store as global variable", được `temp1`. Xoá dòng 2 rồi gõ
+`document.contains(temp1)` trong Console.
 
 - `false` → node bị gỡ là node của dòng cuối chứ không phải dòng vừa bấm xoá, đúng với việc React
   ghép cặp hết theo key rồi bỏ fiber thừa ở đuôi.
@@ -220,10 +221,10 @@ miễn cặp đó duy nhất và không đổi khi sửa dòng.
 
 **`key={crypto.randomUUID()}` ngay trong `map`.** Triệu chứng biến mất ngay, kết quả tệ hơn hẳn
 ban đầu. Key mới ở **mỗi lần render** nên không key cũ nào khớp key mới: mỗi lần cha render, React
-unmount cả 12 fiber rồi mount 12 fiber mới và tạo lại 12 node DOM. Hậu quả đo được: chỉ cần bật
-một checkbox hoặc xoá một dòng là mọi ghi chú đang gõ dở và mọi checkbox của 11 dòng còn lại về
-mặc định, và ô đang nhập mất focus vì node DOM của nó bị gỡ. Nó "hết lệch" chỉ vì không còn giữ gì
-để mà lệch. `key={Math.random()}` y hệt.
+unmount cả 12 fiber rồi mount 12 fiber mới và tạo lại 12 node DOM. Hậu quả đo được: gõ ghi chú
+vào vài dòng rồi xoá một dòng bất kỳ — 11 dòng còn lại mất sạch ghi chú và checkbox về mặc định,
+vì tất cả vừa bị unmount rồi mount lại chứ không riêng dòng bị xoá. Thêm một dòng mới cũng vậy.
+Nó "hết lệch" chỉ vì không còn giữ gì để mà lệch. `key={Math.random()}` y hệt.
 
 **`key={JSON.stringify(row)}`** khó thấy hơn: key ổn định cho tới khi người dùng sửa một field bất
 kỳ, lúc đó dòng bị unmount và mount lại ngay giữa thao tác gõ.
