@@ -43,7 +43,7 @@ tìm mọi fiber có context đó trong danh sách `dependencies` (do `readConte
 render), đánh lane cập nhật thẳng lên fiber consumer, rồi cộng lane đó vào `childLanes` của các
 fiber cha trên đường về. Cha vẫn bailout được nhưng buộc phải đi xuống tới consumer.
 
-Hai chỗ hay bị bỏ sót. Một, việc đánh dấu diễn ra thẳng trên fiber consumer, không đi qua props
+Hai chỗ hay bị bỏ sót. Một, việc đánh dấu diễn ra thẳng trên fiber consumer, không đi qua `props`
 nên `React.memo` bọc consumer không chặn được. Hai, React so cả object value chứ không so từng
 field, nên component chỉ đọc `setUser` bị đánh dấu y hệt component đọc `user`.
 
@@ -113,7 +113,7 @@ tiết kiệm được. Nó chỉ đáng khi số consumer lớn và `user` đ�
 
 - "`React.memo` bọc consumer có chặn được render do context không?" Chỗ hay gãy: trả lời "có" vì
   quen nghĩ `memo` chặn mọi render. Không chặn — `readContext` ghi fiber vào danh sách phụ thuộc,
-  React đánh lane thẳng lên fiber đó, không qua đường so props mà `memo` kiểm. Hỏi tiếp: vậy `memo`
+  React đánh lane thẳng lên fiber đó, không qua đường so `props` mà `memo` kiểm. Hỏi tiếp: vậy `memo`
   còn tác dụng gì? Chặn phần render đến từ cha.
 - "Hạ Provider xuống gần nơi dùng có giảm được ảnh hưởng không?" Chỗ hay gãy: nói "đặt gần nơi
   dùng" như câu thần chú mà không nêu điều kiện — chỉ có tác dụng nếu không consumer nào nằm ngoài
@@ -159,15 +159,15 @@ danh sách hook trong `memoizedState`, cùng node DOM thật trong `stateNode`. 
 Với `key={index}`, key mô tả **vị trí trong mảng**, không mô tả nhân viên nào. Xoá dòng 2 làm mọi
 phần tử phía sau lùi một bậc, nhưng key vẫn là 0, 1, 2… liên tục. React thấy key `2` có ở cả cây cũ
 lẫn cây mới, cùng `type` là `PayrollRow`, nên dùng lại fiber đó. Fiber đó giữ hai thứ không đi theo
-props:
+`props`:
 
 - State checkbox nằm trong `memoizedState` của fiber.
 - Chữ người dùng gõ nằm trong `value` của node DOM thật. Ở các lần cập nhật React chỉ ghi lại
   thuộc tính `defaultValue`, không ghi đè `node.value` một khi người dùng đã gõ (cờ dirty value
   của input).
 
-Tên nhân viên đúng vì nó đọc từ `props.row.name`, mà props được thay mới. Đó là dấu hiệu nhận
-dạng: thứ đến từ props thì đúng, thứ nằm trong instance thì lệch, lệch đúng bằng số phần tử đã bị
+Tên nhân viên đúng vì nó đọc từ `props.row.name`, mà `props` được thay mới. Đó là dấu hiệu nhận
+dạng: thứ đến từ `props` thì đúng, thứ nằm trong instance thì lệch, lệch đúng bằng số phần tử đã bị
 xoá phía trên.
 
 Ghép hết 11 cặp theo key xong, React đánh dấu xoá fiber còn thừa: fiber ở vị trí 12. Dòng thật sự
@@ -224,7 +224,7 @@ ban đầu. Key mới ở **mỗi lần render** nên không key cũ nào khớp
 unmount cả 12 fiber rồi mount 12 fiber mới và tạo lại 12 node DOM. Hậu quả đo được: gõ ghi chú
 vào vài dòng rồi xoá một dòng bất kỳ — 11 dòng còn lại mất sạch ghi chú và checkbox về mặc định,
 vì tất cả vừa bị unmount rồi mount lại chứ không riêng dòng bị xoá. Thêm một dòng mới cũng vậy.
-Nó "hết lệch" chỉ vì không còn giữ gì để mà lệch. `key={Math.random()}` y hệt.
+Nó hết lệch vì không còn state nào được giữ lại để mà lệch, không phải vì lỗi đã được sửa. `key={Math.random()}` y hệt.
 
 **`key={JSON.stringify(row)}`** khó thấy hơn: key ổn định cho tới khi người dùng sửa một field bất
 kỳ, lúc đó dòng bị unmount và mount lại ngay giữa thao tác gõ.
@@ -447,7 +447,7 @@ bài → đọc hai dòng `POST .../views` kèm cột **Initiator**.
 
 **3. Đo phần lỗi thật.** Vẫn ở production build: mở bài → Back → Forward, đếm số `POST`. Ra 2 cho
 một bài thì lỗi còn nguyên — mỗi lần mount là một lần đếm, trong khi bài chỉ được xem một lần.
-StrictMode chỉ là cái khuếch đại. Đây là phép đo quan trọng nhất: nó tách "triệu chứng ở dev" khỏi
+StrictMode chạy lại effect có sẵn hai lần, không tự sinh ra lỗi mới. Đây là phép đo quan trọng nhất: nó tách "triệu chứng ở dev" khỏi
 "lỗi ở production".
 
 ### Cách sửa
@@ -493,7 +493,7 @@ Sai ở hai tầng. Một, `ref` sống qua cả cleanup lẫn lần chạy lạ
 miệng bài kiểm — y như tắt StrictMode nhưng khó nhận ra hơn vì StrictMode vẫn còn bật. Hai, nó phá
 hành vi đúng của deps: `postId` đổi mà component không unmount (bài mở trong modal, layout giữ
 nguyên khi đổi route) thì effect chạy lại, `done.current` đã là `true`, bài thứ hai không bao giờ
-được đếm. Đổi lỗi đếm thừa lấy lỗi đếm thiếu, mà đếm thiếu thì không ai báo.
+được đếm. Lỗi đếm thừa còn thấy được trên số liệu; lỗi đếm thiếu thì không ai báo, nên bản sửa này nặng hơn lỗi ban đầu.
 
 ### Đánh đổi
 
@@ -655,8 +655,8 @@ cũ — đổi một lỗi đo được bằng CPU lấy một lỗi dữ liệu
 
 - "Đổi `useEffect` thành `useLayoutEffect`, triệu chứng đổi thế nào?" Chỗ hay gãy: nghĩ hai hook
   chỉ khác thời điểm chạy. Layout effect flush đồng bộ ngay trong commit nên vòng lặp không nhường
-  luồng chính: tab đứng hình, React đếm quá giới hạn lồng nhau rồi **ném** lỗi và dừng cây. Bản dễ
-  chịu với người dùng lại là bản sống sót qua QA.
+  luồng chính: tab đứng hình, React đếm quá giới hạn lồng nhau rồi **ném** lỗi và dừng cây. Vòng lặp
+  qua `useEffect` không làm treo tab vì nó nhường luồng chính, nên nó dễ sống sót qua QA hơn: không ai thấy gì để báo lỗi.
 - "`setTotals({ amount: 0, count: 0 })` với đúng con số cũ có gây render không?" Chỗ hay gãy: trả
   lời "không, React so state rồi bỏ qua". React so bằng `Object.is` trên chính giá trị truyền vào,
   nên hai object khác tham chiếu là render — và cả khi bỏ qua được, React vẫn có thể render
@@ -837,7 +837,7 @@ mọi thứ chậm hơn là bỏ hẳn nó đi?
 ### Thực sự đang xảy ra gì
 
 `memo(Component)` không kèm hàm so sánh cho ra fiber `SimpleMemoComponent`. Khi cha render, React
-chạy `updateSimpleMemoComponent`: props cũ và mới `shallowEqual`, fiber không có lane cập nhật nào
+chạy `updateSimpleMemoComponent`: `props` cũ và mới `shallowEqual`, fiber không có lane cập nhật nào
 thì gọi `bailoutOnAlreadyFinishedWork` — bỏ qua cả cây con.
 
 `shallowEqual` đòi `Object.keys` hai bên cùng độ dài rồi so từng khoá bằng `Object.is`; lệch một
@@ -850,7 +850,7 @@ biến bắt được, vẫn là hai đối tượng khác nhau — `(() => {}) 
 và `isOpen` giữ nguyên giá trị.
 
 Đến đây `memo` đắt hơn là không có `memo`: 800 lượt `shallowEqual` là chi phí thuần cộng thêm rồi
-vẫn render đủ 800. Chi tiết hay bị bỏ sót: `key` không nằm trong props — React tách nó ra lúc tạo
+vẫn render đủ 800. Chi tiết hay bị bỏ sót: `key` không nằm trong `props` — React tách nó ra lúc tạo
 element — nên `key={item.id}` đặt đúng cũng không tham gia phép so này.
 
 ### Cách chứng minh
@@ -887,7 +887,7 @@ những mục lẽ ra không phải render.
 
 Trong `NotificationItem`: `<button onClick={() => onToggle(item.id)}>`. Arrow inline giờ nằm bên
 trong mục và là handler của phần tử host, nên nó **không** đi qua `shallowEqual` nào — React ghi
-props mới lên fiber, bộ điều phối sự kiện ở gốc đọc handler mới nhất lúc sự kiện xảy ra, không gắn
+`props` mới lên fiber, bộ điều phối sự kiện ở gốc đọc handler mới nhất lúc sự kiện xảy ra, không gắn
 gỡ listener trên từng node. Chi phí đúng bằng một lần cấp phát hàm.
 
 Cần gói thêm logic thì `useCallback` một lần ở cha với deps rỗng. Nếu chữ ký bắt buộc là
@@ -904,7 +904,7 @@ Và giả sử vượt được quy tắc hook — chẳng hạn chuyển `useCa
 `NotificationItem` — thì `useCallback(() => onToggle(item.id), [onToggle, item.id])` vẫn cho **mỗi
 mục một hàm riêng**: 800 ô hook, 800 mảng deps, 800 closure phải giữ sống, chỉ để khỏi tạo lại 800
 hàm. Trong khi arrow inline đặt bên trong một mục đã bọc `memo` vốn không tốn gì, vì mục chỉ render
-khi props của nó đổi thật.
+khi `props` của nó đổi thật.
 
 **Bọc thêm `memo` cho `NotificationList`.** Nó render vì state `openId` của **chính nó**, mà `memo`
 chỉ chặn phần render đến từ cha — thêm `memo` ở đây là trả phí `shallowEqual` cho một lần bailout
@@ -916,8 +916,8 @@ không bao giờ tới.
 memo(NotificationItem, (a, b) => a.item === b.item && a.isOpen === b.isOpen)
 ```
 
-Số mục render tụt từ 800 xuống 2 ngay, Profiler đẹp hẳn, và đây là quả bom hẹn giờ. Hàm so sánh
-tuyên bố `onToggle` không quan trọng, nên mỗi lần bailout React giữ nguyên props cũ trên fiber:
+Số mục render tụt từ 800 xuống 2 ngay, Profiler đẹp hẳn. Cải thiện đó có thật, nhưng nó gây ra một lỗi chỉ lộ ra sau này. Hàm so sánh
+tuyên bố `onToggle` không quan trọng, nên mỗi lần bailout React giữ nguyên `props` cũ trên fiber:
 mục đó dùng mãi bản `onToggle` của lần render cuối cùng mà nó **thật sự chạy**, tức lần ngay
 trước khi chuỗi bailout bắt đầu. Hôm nay `onToggle` chỉ gọi `setOpenId` nên không ai thấy gì; ngày
 nó cần đọc thêm một state khác — bộ lọc đang bật, quyền của người đăng nhập — mục đã bailout sẽ
@@ -943,7 +943,7 @@ chạy bản cũ và ghi sai. Profiler không chỉ ra được lỗi này vì n
 
 - `CDH-01-06` — cùng gốc "tham chiếu mới mỗi render", nạn nhân ở đó là cache của `useMemo`.
 - `CDH-01-08` — hàm so sánh tuỳ biến ở đây tạo ra đúng lỗi closure cũ của câu đó, có chủ đích.
-- `CDH-01-02` — `key` so với props: một cái quyết định giữ hay thay fiber, một cái quyết định
+- `CDH-01-02` — `key` so với `props`: một cái quyết định giữ hay thay fiber, một cái quyết định
   render hay bailout.
 - Câu 94 và Câu 31 trong giáo án.
 
@@ -1048,7 +1048,7 @@ const save = useCallback(() => api.saveDraft(docId, contentRef.current), [docId]
 ```
 
 Đây là khuôn chuẩn cho hàm gắn vào hệ thống bên ngoài và sống lâu hơn một lần render. React 19.2
-thêm `useEffectEvent` cho đúng khuôn này — luôn đọc props/state mới nhất mà không phải dependency
+thêm `useEffectEvent` cho đúng khuôn này — luôn đọc `props`/state mới nhất mà không phải dependency
 của effect — nhưng nó chỉ được gọi từ trong effect, nên nút "Lưu" bấm từ `onClick` vẫn phải dùng
 một trong hai cách trên.
 
@@ -1139,11 +1139,11 @@ Ba trong bốn nhánh con không đọc `filter`, vì sao chúng vẫn render? T
 
 `setFilter` đánh lane cập nhật lên fiber `ContractsPage`, React đi xuống tới đó và chạy lại thân
 hàm. Chỗ quyết định nằm ở `beginWork` của **từng con**. React so `current.memoizedProps` với
-`workInProgress.pendingProps` bằng `!==` — so **tham chiếu của object props**, không so từng khoá.
+`workInProgress.pendingProps` bằng `!==` — so **tham chiếu của object `props`**, không so từng khoá.
 Bằng nhau, fiber không có lane nào và `childLanes` rỗng thì `bailoutOnAlreadyFinishedWork` trả
 `null` và React bỏ qua trọn cây con. Khác nhau thì `didReceiveUpdate` bật và thân hàm của con chạy.
 
-Mỗi lời gọi `jsx()` trong thân `ContractsPage` tạo một element mới kèm một object props mới. Sau
+Mỗi lời gọi `jsx()` trong thân `ContractsPage` tạo một element mới kèm một object `props` mới. Sau
 khi `ContractsPage` chạy lại, cả bốn con đều có `pendingProps` khác `memoizedProps` — kể cả
 `SideNotes` không nhận prop nào, vì `{}` vẫn là hai object khác nhau. Không con nào bailout được,
 mỗi con lại tạo element mới cho cháu, tầng dưới lặp lại tới lá. 312 là chính `ContractsPage` cộng
@@ -1153,7 +1153,7 @@ DOM nhỏ vì diff kết luận hầu hết node không đổi.
 `memo` tồn tại để chen một phép `shallowEqual` vào trước điều kiện đó. Nhưng khuôn `children`
 không cần `memo` mà vẫn bailout được, vì nó thoả thẳng vế `oldProps === newProps`: element
 `<SummaryChart contracts={contracts} />` do một component **không render lần này** tạo ra rồi
-truyền xuống qua prop `children` thì `pendingProps` của nó đúng là object props cũ.
+truyền xuống qua prop `children` thì `pendingProps` của nó đúng là object `props` cũ.
 
 ### Cách chứng minh
 
@@ -1241,7 +1241,7 @@ cho ý định này là `useDeferredValue`.
 
 - "Vì sao `{children}` bailout được còn `<SummaryChart />` viết thẳng thì không, khi cả hai đều
   là prop?" Chỗ hay gãy: trả lời "vì `children` đặc biệt". Khác ở chỗ **ai tạo ra element**: cái
-  trong `children` do một component không render lần này tạo ra, nên React thấy đúng object props
+  trong `children` do một component không render lần này tạo ra, nên React thấy đúng object `props`
   cũ và bỏ qua cả cây con.
 - "`useDeferredValue` khác debounce chỗ nào?" Chỗ hay gãy: coi hai cái là một. Debounce hoãn việc
   **đặt** state nên ô nhập trễ theo; `useDeferredValue` đặt state ngay và chỉ render bản cũ của
