@@ -612,7 +612,10 @@ lần render — bản dùng effect luôn có một khoảnh khắc màn hình h
 rồi chặn ghi thừa bằng dạng hàm của setter:
 
 ```tsx
-setTotals((p) => (p.amount === next.amount && p.count === next.count ? p : next));
+useEffect(() => {
+  const next = { amount: sumAmount(orders), count: orders.length };
+  setTotals((p) => (p.amount === next.amount && p.count === next.count ? p : next));
+}, [orders]);
 ```
 
 Trả lại chính `p` làm `Object.is` đúng, đường tắt ở `dispatchSetState` ăn, không render nào được
@@ -623,8 +626,10 @@ lên lịch — và vì tham chiếu không đổi, cách này chịu được c
 **Thêm một guard `if`.** Bản vá được chép nhiều nhất:
 
 ```tsx
-const next = { amount: sumAmount(orders), count: orders.length };
-if (totals !== next) setTotals(next);
+useEffect(() => {
+  const next = { amount: sumAmount(orders), count: orders.length };
+  if (totals !== next) setTotals(next);
+}, [orders, totals]);
 ```
 
 `next` vừa tạo ở dòng trên, nên `totals !== next` là `true` ở **mọi** lần chạy, không phụ thuộc dữ
@@ -854,17 +859,19 @@ kèm **"item"** thì `items` đang bị tạo lại ở cha, sửa chỗ đó tr
 nào đổi tham chiếu nhưng **không** chứng minh `memo` đang được áp dụng — DevTools in "Props
 changed" cho cả component không bọc `memo`.
 
-**2. Thí nghiệm một dòng, tách hai khả năng.** Khai `const NOOP = () => {}` ngoài component, tạm
-truyền `onToggle={NOOP}` rồi ghi lại Profiler:
+**2. Thí nghiệm tách hai khả năng.** Sửa đúng hai chỗ rồi ghi lại Profiler với **cùng** thao tác
+(đang mở A, bấm mở B): ở cha truyền `onToggle={setOpenId}` — tham chiếu ổn định — và trong mục gọi
+`onToggle(item.id)` từ `onClick`. Đừng thay bằng một hàm rỗng: mục bấm vào sẽ không còn gọi
+`setOpenId` nữa, cha không render, và không có commit nào để đo.
 
 - Số mục render tụt từ 800 xuống 2 → `memo` **có** hoạt động và `onToggle` chính là thứ phá nó.
   Đây là bằng chứng quyết định vì nó loại được khả năng còn lại.
 - Vẫn 800 → bản đang render không đi qua `memo` (file có hai export, JSX dùng nhầm bản chưa bọc),
   hoặc còn prop khác cũng đổi tham chiếu.
 
-**3. Nối số liệu với triệu chứng.** Vẫn commit đó, đổi **Flamegraph chart** sang **Ranked chart**:
-800 mục × 0,4ms ≈ 320ms, khớp gần hết 340ms của commit — gần như toàn bộ thời gian nằm ở những mục
-lẽ ra không phải render.
+**3. Nối số liệu với triệu chứng.** Vẫn commit đó, đổi **Flamegraph chart** sang **Ranked
+chart**: 800 × 0,4ms ≈ 320ms, khớp gần hết 340ms của commit — gần như toàn bộ thời gian nằm ở
+những mục lẽ ra không phải render.
 
 ### Cách sửa
 
@@ -881,8 +888,7 @@ props mới lên fiber, bộ điều phối sự kiện ở gốc đọc handler
 gỡ listener trên từng node. Chi phí đúng bằng một lần cấp phát hàm.
 
 Cần gói thêm logic thì `useCallback` một lần ở cha với deps rỗng. Nếu chữ ký bắt buộc là
-`() => void`, memo hoá một bảng hàm theo id:
-`useMemo(() => new Map(items.map((it) => [it.id, () => setOpenId(it.id)])), [items])`.
+`() => void` thì memo hoá một bảng hàm theo id bằng `useMemo` với deps `[items]`.
 
 ### Vì sao cách sửa hiển nhiên lại sai
 
@@ -913,7 +919,7 @@ nó chỉ đo render.
 - `memo` chỉ lãi khi phần render tiết kiệm được lớn hơn phí `shallowEqual`. Mục là một dòng chữ
   thì bọc `memo` lỗ, 800 mục nội dung giàu định dạng thì lời — phải đo, đừng bọc mặc định.
 - Bảng hàm theo id giữ 800 closure sống và tạo lại cả bảng mỗi lần `items` đổi; chỉ đáng khi không
-  sửa được chữ ký của bên nhận.
+  sửa được chữ ký bên nhận.
 
 ### Câu đào sâu
 
@@ -969,8 +975,8 @@ Request trả 200, payload đúng định dạng, không exception. Giá trị `
 
 Mỗi lần React render một function component, nó gọi lại thân hàm, nên mọi biến khai trong thân —
 kể cả `content` mà `useState` trả về — là biến cục bộ của **lần gọi đó**. Không có "biến `content`
-của component": sau 40 lần render có 40 biến `content` riêng, và `save` đóng gói đúng biến của lần
-gọi đã tạo ra nó.
+của component": 40 lần render là 40 biến `content` riêng, và `save` đóng gói đúng biến của lần gọi
+đã tạo ra nó.
 
 `useCallback(fn, deps)` không làm hàm biết đọc state mới nhất; nó chỉ quyết định **trả về đối tượng
 hàm nào**. `updateCallback` so deps với deps lần trước bằng `Object.is`, giống nhau thì trả lại
@@ -1013,7 +1019,7 @@ Console, gõ thêm 50 ký tự rồi chạy lại: con số không đổi → ef
 
 **Khai đủ deps** — `useCallback(() => api.saveDraft(docId, content), [docId, content])` — là cách
 đúng và ngắn nhất. Hệ quả: `save` đổi tham chiếu mỗi ký tự nên effect gỡ và gắn lại listener mỗi ký
-tự; rẻ với một listener trên `window`, nhưng là dấu hiệu nên đi tiếp.
+tự; rẻ với một listener trên `window` nhưng là dấu hiệu nên đi tiếp.
 
 **Giữ bản mới nhất trong một ô nhớ.** `save` vẫn ổn định nhưng đọc ô nhớ thay vì biến đóng băng:
 
@@ -1024,8 +1030,8 @@ const save = useCallback(() => api.saveDraft(docId, contentRef.current), [docId]
 ```
 
 Đây là khuôn chuẩn cho hàm gắn vào hệ thống bên ngoài và sống lâu hơn một lần render. React 19.2
-thêm `useEffectEvent` đúng cho khuôn này — luôn đọc props/state mới nhất mà không phải dependency
-của effect — nhưng nó chỉ được gọi từ trong effect, nên nút "Lưu" gọi từ `onClick` vẫn phải dùng
+thêm `useEffectEvent` cho đúng khuôn này — luôn đọc props/state mới nhất mà không phải dependency
+của effect — nhưng nó chỉ được gọi từ trong effect, nên nút "Lưu" bấm từ `onClick` vẫn phải dùng
 một trong hai cách trên.
 
 ### Vì sao cách sửa hiển nhiên lại sai
@@ -1041,11 +1047,12 @@ tác dụng phụ".
 **Nhồi mọi thứ vào deps rồi coi như xong.** Đúng về tính đúng đắn, nhưng `useCallback` lúc này
 không còn ổn định gì: hàm mới mỗi ký tự, vẫn tốn cấp phát và một vòng so deps mỗi render, và kéo
 theo mọi thứ nhận nó làm dep chạy lại. Câu hỏi đúng không phải "deps nào" mà "`useCallback` này còn
-lý do tồn tại không" — `save` không phải prop của component bọc `memo` thì bỏ hẳn nó đi.
+lý do tồn tại không". `save` không phải prop của component bọc `memo` thì bỏ hẳn `useCallback`,
+rồi xử lý riêng chuyện effect gắn lại listener bằng ô nhớ ở trên.
 
 **Để nguyên dòng `eslint-disable`.** Đây là đường lỗi này vào codebase. Dòng disable gần như luôn
 được thêm vì "khai đủ deps thì effect chạy quá nhiều"; triệu chứng có thật, nhưng nó nói rằng
-effect đang trộn phần phản ứng theo dữ liệu với phần không phản ứng. Tắt rule là chọn lấy dữ liệu
+effect đang trộn phần phản ứng theo dữ liệu với phần không phản ứng — tắt rule là chọn lấy dữ liệu
 sai thay vì tách hai phần đó ra.
 
 ### Đánh đổi
@@ -1063,8 +1070,8 @@ sai thay vì tách hai phần đó ra.
   mới nhất; đổi lại effect `[save]` chạy lại mỗi render. Lỗi chuyển từ "dữ liệu sai" sang "công
   thừa": hai đánh đổi khác nhau, không phải một đúng một sai.
 - "Một `setInterval` đăng ký một lần luôn thấy `count` bằng 0 — cùng lỗi này hay lỗi khác?" Chỗ
-  hay gãy: coi đó là tật riêng của `setInterval`. Cùng một cơ chế: callback đăng ký một lần đóng
-  gói scope của lần render tạo ra nó. Nhận ra hai triệu chứng khác hẳn nhau mà cùng gốc là dấu
+  hay gãy: coi đó là tật riêng của `setInterval`. Cùng một cơ chế — callback đăng ký một lần đóng
+  gói scope của lần render tạo ra nó — và nhận ra hai triệu chứng khác hẳn nhau mà cùng gốc là dấu
   hiệu hiểu thật.
 
 ### Nối với
