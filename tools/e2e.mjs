@@ -11,9 +11,31 @@
  * Thoát mã 0 nếu mọi kiểm tra đạt, mã 1 nếu có cái hỏng.
  */
 import { JSDOM } from 'jsdom';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 
 const html = readFileSync(new URL("../docs/index.html", import.meta.url), 'utf8');
+
+// Đếm định danh CDH-NN-NN trực tiếp từ che-do-hong/*.md (không qua build.mjs),
+// để phép kiểm bên dưới đối chiếu với nguồn thật thay vì một con số ghim cứng —
+// một con số ghim cứng thì mỗi đợt lại phải sửa tay, và sửa cho khớp với đúng
+// bằng con số đang hiện ra trên trang là điều sẽ che mất đúng lỗi mà
+// tools/check-che-do-hong.mjs được thêm hai chốt chặn để bắt (fence chưa đóng,
+// file bị filter tên loại bỏ).
+const cdhDirUrl = new URL('../che-do-hong/', import.meta.url);
+const cdhSourceIds = readdirSync(cdhDirUrl)
+  .filter(f => /^\d{2}-.+\.md$/.test(f))
+  .sort()
+  .flatMap(f => {
+    const ids = [];
+    let fence = false;
+    for (const line of readFileSync(new URL(f, cdhDirUrl), 'utf8').split('\n')) {
+      if (/^\s*(```|~~~)/.test(line)) { fence = !fence; continue; }
+      if (fence) continue;
+      const m = /^##\s+(CDH-\d{2}-\d{2}):/.exec(line);
+      if (m) ids.push(m[1]);
+    }
+    return ids;
+  });
 const errors = [];
 const dom = new JSDOM(html, { runScripts: 'dangerously', pretendToBeVisual: true, url: 'https://x.test/' });
 dom.virtualConsole.on('jsdomError', e => errors.push(e.message));
@@ -30,7 +52,7 @@ const click = s => { $(s)?.click(); };
 const byText = (sel, txt) => $$(sel).find(e => e.textContent.trim().startsWith(txt));
 
 check('không có lỗi runtime', errors.length === 0, errors.join(' | '));
-check('không còn chỗ cắm chưa thay', !/__(MD_|QUIZ_DATA|LIB_)[A-Z_]*__/.test(html));
+check('không còn chỗ cắm chưa thay', !/__(MD_|QUIZ_DATA|LIB_|CDH_)[A-Z_]*__/.test(html));
 check('không lẫn banner của template', !html.includes('CHI-CO-TRONG-TEMPLATE'));
 check('7 chế độ ở rail', $$('.mode').length === 7);
 check('Hôm nay: 4 thẻ số liệu', $$('.card').length === 4);
@@ -67,7 +89,11 @@ byText('.mode', 'Ghi chú')?.click();
 check('mục Ghi chú hiện 1 thẻ', $$('.notecard').length === 1);
 
 byText('.mode', 'Chế độ hỏng')?.click();
-check('Chế độ hỏng: liệt kê 12 câu', $$('.qrow').length === 12);
+const cdhRowIds = $$('.qrow .id').map(e => `CDH-${e.textContent.trim()}`);
+check('Chế độ hỏng: liệt kê đủ số câu có trong che-do-hong/*.md',
+  cdhRowIds.length === cdhSourceIds.length, `${cdhRowIds.length} / ${cdhSourceIds.length}`);
+check('Chế độ hỏng: id hiển thị đúng dạng CDH-NN-NN và khớp nguồn',
+  cdhRowIds.length > 0 && cdhRowIds.every(id => /^CDH-\d{2}-\d{2}$/.test(id) && cdhSourceIds.includes(id)));
 $$('.qrow')[0]?.click();
 check('mở được một câu chế độ hỏng', Boolean($('.qtitle')));
 check('có đủ 9 mục', $$('.blk').length >= 9);
