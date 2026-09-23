@@ -541,10 +541,10 @@ function OrderPanel({ orders }) {
 }
 ```
 
-Chrome Task Manager (menu ⋮ → More tools → Task Manager; Windows và Linux có thêm phím tắt
-Shift+Esc, macOS thì không): cột **CPU** của tab đứng quanh 70 trong khi không ai chạm vào trang.
-Profiler ghi 3 giây: **412 commit** cách đều nhau, mỗi commit 2–4ms và chỉ chứa đúng `OrderPanel`
-cùng `Summary`. Bản production không in gì ra Console.
+Chrome Task Manager (macOS: thanh menu **Window → Task Manager**; Windows và Linux: menu ⋮ → More
+tools → Task Manager, hoặc `Shift+Esc`): cột **CPU** của tab đứng quanh 70 trong khi không ai chạm
+vào trang. Profiler ghi 3 giây: **412 commit** cách đều nhau, mỗi commit 2–4ms và chỉ chứa đúng
+`OrderPanel` cùng `Summary`. Bản production không in gì ra Console.
 
 ### Câu hỏi
 
@@ -580,9 +580,10 @@ chạm gì → bấm một task trên track **Main**, đọc dòng trên cùng. 
 `Timer Fired` → đi tìm `setInterval`, không phải bài này.
 
 **2. Component nào là nguồn.** Profiler → ⚙ → **Record why each component rendered while
-profiling** → chọn một commit → chọn `OrderPanel` → mục **Why did this render?**. **"Hooks
-changed"** → một hook state của chính nó tự đổi, nguồn ở ngay trong component này. **"The parent
-component rendered"** → cha mới là nguồn, lên một tầng rồi lặp lại bước này.
+profiling** → chọn một commit → chọn `OrderPanel` → mục **Why did this render?**.
+**"Hooks changed: (…)"**, trong ngoặc là chỉ số hook đã đổi y như cách DevTools in props → một
+hook state của chính nó tự đổi, nguồn ở ngay trong component này. **"The parent component
+rendered"** → cha mới là nguồn, lên một tầng rồi lặp lại bước này.
 
 **3. Dep nào đổi.** Thêm tạm một effect không mảng deps, chỉ để so tham chiếu qua từng lần render:
 
@@ -727,8 +728,8 @@ commit — đọc **tỉ lệ** giữa hai bộ đếm.
 
 **2. Xác nhận đầu vào thật không đổi.** Profiler → ⚙ → **Record why each component rendered while
 profiling** → rê chuột → chọn một commit → chọn `RevenueReport` → mục **Why did this render?** chỉ
-có **"Hooks changed"**, không có dòng **"Props changed"** → `rows`, `from`, `to` giữ nguyên tham
-chiếu qua cả 31 commit, nên 43ms mỗi commit là công lặp lại nguyên vẹn. Thấy
+có **"Hooks changed: (…)"**, không có dòng **"Props changed"** → `rows`, `from`, `to` giữ nguyên
+tham chiếu qua cả 31 commit, nên 43ms mỗi commit là công lặp lại nguyên vẹn. Thấy
 **"Props changed: (rows)"** thì cha đang tạo lại mảng `rows`; sửa ở cha trước, chưa đụng `useMemo`.
 
 **3. Phần đắt có đúng nằm trong `buildSeries` không.** Performance panel → Record trong lúc rê
@@ -899,11 +900,10 @@ sách 800 mục lọc xuống 12 mục là số hook đổi giữa hai lần ren
 than expected". Số mục tạm thời cố định cũng chỉ là lỗi chờ ngày xảy ra.
 
 Và giả sử vượt được quy tắc hook — chẳng hạn chuyển `useCallback` vào trong chính
-`NotificationItem` — thì `useCallback(() => onToggle(item.id), [item.id])` vẫn cho **mỗi mục một
-hàm riêng**: 800 ô hook, 800 mảng deps, 800 closure phải giữ sống, chỉ để khỏi tạo lại 800 hàm.
-Trong khi arrow inline đặt bên trong một mục đã bọc `memo` vốn không tốn gì, vì mục chỉ render khi
-props của nó đổi thật. Hình dạng đúng là **một** hàm dùng chung cho cả 800 mục và id đưa vào lúc
-gọi, không phải 800 hàm ổn định.
+`NotificationItem` — thì `useCallback(() => onToggle(item.id), [onToggle, item.id])` vẫn cho **mỗi
+mục một hàm riêng**: 800 ô hook, 800 mảng deps, 800 closure phải giữ sống, chỉ để khỏi tạo lại 800
+hàm. Trong khi arrow inline đặt bên trong một mục đã bọc `memo` vốn không tốn gì, vì mục chỉ render
+khi props của nó đổi thật.
 
 **Bọc thêm `memo` cho `NotificationList`.** Nó render vì state `openId` của **chính nó**, mà `memo`
 chỉ chặn phần render đến từ cha — thêm `memo` ở đây là trả phí `shallowEqual` cho một lần bailout
@@ -1020,8 +1020,7 @@ Gõ thêm rồi bấm Cmd+S: Console ra một loạt `render, content dài …` 
 bằng chứng trực tiếp. In ra 5630 thì closure không cũ, đi tìm chỗ khác.
 
 **3. Lớp đóng băng thứ hai.** So **danh tính** hàm listener, đừng đếm số listener: effect có
-cleanup gỡ bản cũ, nên số đếm là 1 dù effect chạy lại hay không — đếm thì hai trường hợp nhìn y hệt
-nhau. Trong Console:
+cleanup gỡ bản cũ nên số đếm là 1 dù effect chạy lại hay không. Trong Console:
 
 ```js
 window.__l = getEventListeners(window).keydown[0].listener;
