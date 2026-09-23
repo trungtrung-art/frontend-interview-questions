@@ -13,7 +13,7 @@
  * Kết quả là một file HTML tự chứa: mở bằng cách bấm đúp, không cần server,
  * không cần mạng. Thư viện marked và highlight.js nhúng sẵn từ tools/vendor/.
  */
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, readdirSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -123,6 +123,51 @@ for (const [file, topic, key] of QUIZ_FILES) {
   }
 }
 
+/* --- câu hỏi chế độ hỏng --- */
+const CDH_SECTIONS = [
+  'Tình huống', 'Câu hỏi', 'Thực sự đang xảy ra gì', 'Cách chứng minh',
+  'Cách sửa', 'Vì sao cách sửa hiển nhiên lại sai', 'Đánh đổi',
+  'Câu đào sâu', 'Nối với',
+];
+
+const parseCdhFile = (text, file) => {
+  const out = [];
+  let fileTitle = '';
+  let cur = null;
+  let head = null;
+  let fence = false;
+  for (const line of text.split('\n')) {
+    if (/^\s*(```|~~~)/.test(line)) { fence = !fence; if (cur && head) cur.sections[head].push(line); continue; }
+    if (!fence) {
+      const t = /^#\s+(.+)$/.exec(line);
+      if (t && !cur) { fileTitle = t[1].trim(); continue; }
+      const q = /^##\s+(CDH-\d{2}-\d{2}):\s*(.+)$/.exec(line);
+      if (q) {
+        cur = { id: q[1], title: q[2].trim(), file, fileTitle, sections: {} };
+        for (const s of CDH_SECTIONS) cur.sections[s] = [];
+        head = null;
+        out.push(cur);
+        continue;
+      }
+      const h = /^###\s+(.+)$/.exec(line);
+      if (h && cur) { head = CDH_SECTIONS.includes(h[1].trim()) ? h[1].trim() : null; continue; }
+    }
+    if (cur && head) cur.sections[head].push(line);
+  }
+  return out.map(q => ({
+    ...q,
+    sections: Object.fromEntries(Object.entries(q.sections).map(([k, v]) => [k, v.join('\n').trim()])),
+  }));
+};
+
+const cdhDir = join(ROOT, 'che-do-hong');
+const cdh = existsSync(cdhDir)
+  ? readdirSync(cdhDir)
+      .filter(f => /^\d{2}-.+\.md$/.test(f))
+      .sort()
+      .flatMap(f => parseCdhFile(read('che-do-hong', f), f))
+  : [];
+
 /* --- nhúng vào template --- */
 
 /*
@@ -158,6 +203,7 @@ const slots = {
   __MD_PLAYBOOK__: jsString(read('PLAYBOOK.md')),
   __MD_ALGO__: jsString(read('09-algorithms.md')),
   __QUIZ_DATA__: jsonSafe(JSON.stringify(quiz)),
+  __CDH_DATA__: jsonSafe(JSON.stringify(cdh)),
 };
 for (const [slot, value] of Object.entries(slots)) {
   if (!html.includes(slot)) throw new Error(`Template thiếu chỗ cắm ${slot}`);
@@ -189,6 +235,7 @@ const byTopic = quiz.reduce((m, q) => ((m[q.topic] = (m[q.topic] || 0) + 1), m),
 console.log(`docs/index.html  ${(html.length / 1024 / 1024).toFixed(2)} MB`);
 console.log(`  giáo án        ${giaoAnCount} câu`);
 console.log(`  trắc nghiệm    ${quiz.length} câu  (${Object.entries(byTopic).map(([t, n]) => `${t} ${n}`).join(', ')})`);
+console.log(`  chế độ hỏng    ${cdh.length} câu`);
 if (skipped.length) {
   const byFile = skipped.reduce((m, { file, id }) => ({ ...m, [file]: [...(m[file] ?? []), id] }), {});
   console.log(`  bỏ qua         ${skipped.length} câu:`);

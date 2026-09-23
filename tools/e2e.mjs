@@ -32,7 +32,7 @@ const byText = (sel, txt) => $$(sel).find(e => e.textContent.trim().startsWith(t
 check('không có lỗi runtime', errors.length === 0, errors.join(' | '));
 check('không còn chỗ cắm chưa thay', !/__(MD_|QUIZ_DATA|LIB_)[A-Z_]*__/.test(html));
 check('không lẫn banner của template', !html.includes('CHI-CO-TRONG-TEMPLATE'));
-check('6 chế độ ở rail', $$('.mode').length === 6);
+check('7 chế độ ở rail', $$('.mode').length === 7);
 check('Hôm nay: 4 thẻ số liệu', $$('.card').length === 4);
 check('Hôm nay: bảng 9 phần', $$('.progtable tbody tr').length === 9);
 check('Hôm nay: 3 lộ trình', $$('.route').length === 3);
@@ -65,6 +65,13 @@ check('ghi chú lưu vào localStorage', window.localStorage.getItem('fe.notes')
 
 byText('.mode', 'Ghi chú')?.click();
 check('mục Ghi chú hiện 1 thẻ', $$('.notecard').length === 1);
+
+byText('.mode', 'Chế độ hỏng')?.click();
+check('Chế độ hỏng: liệt kê 12 câu', $$('.qrow').length === 12);
+$$('.qrow')[0]?.click();
+check('mở được một câu chế độ hỏng', Boolean($('.qtitle')));
+check('có đủ 9 mục', $$('.blk').length >= 9);
+check('có ô ghi chú', Boolean($('.notebox textarea')));
 
 byText('.mode', 'Trắc nghiệm')?.click();
 check('Trắc nghiệm: thẻ chọn bộ', $$('.tcard').length >= 8);
