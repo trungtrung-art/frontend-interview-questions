@@ -35,7 +35,7 @@ Bộ tài liệu này tập hợp **200+ câu hỏi phỏng vấn** Frontend v�
 | 09 | [09-algorithms.md](./09-algorithms.md) | Bảng tra cứu 49 thuật toán theo 10 nhóm | — |
 | 10 | [che-do-hong/](./che-do-hong/) | Câu hỏi theo chế độ hỏng trong production | 12 |
 
-**Tổng cộng: 265 câu hỏi** — 245 câu trắc nghiệm có chấm điểm và 20 câu behavioral
+**Tổng cộng: 277 câu hỏi** — 245 câu trắc nghiệm có chấm điểm, 20 câu behavioral và 12 câu chế độ hỏng
 
 ### Giáo án lý thuyết
 
@@ -270,7 +270,9 @@ rồi đối chiếu kết quả trên DOM lẫn trong `localStorage`. Nên ch�
 | `tools/vendor/` | marked và highlight.js nhúng sẵn |
 | `tools/e2e.mjs` | Kiểm thử trang đã build bằng DOM thật |
 | `tools/check-script-safety.mjs` | Soi chuỗi làm đóng thẻ `<script>` sớm |
+| `tools/check-che-do-hong.mjs` | Kiểm cấu trúc & chất lượng tối thiểu của `che-do-hong/` |
 | `tools/notes-to-md.mjs` | Sinh `notes/GHI-CHU.md` từ ghi chú |
+| `che-do-hong/` | Nguồn câu hỏi chế độ hỏng, gộp vào trang qua `build.mjs` |
 | `notes/` | Ghi chú và tiến độ cá nhân |
 | `docs/index.html` | Kết quả, được commit để GitHub Pages phục vụ |
 
