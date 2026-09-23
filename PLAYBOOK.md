@@ -404,6 +404,7 @@ Hỏi theo chủ đề anh thật sự quan tâm, đừng đọc thuộc cả da
 | [ly-thuyet/01-giao-an-4-ngay-phong-van-frontend.md](./ly-thuyet/01-giao-an-4-ngay-phong-van-frontend.md) | 133 câu có đáp án đầy đủ, chín phần | Nguồn chính để học |
 | [01-javascript-questions.md](./01-javascript-questions.md) → [08-testing-best-practices.md](./08-testing-best-practices.md) | ~255 câu trắc nghiệm bốn lựa chọn | Tự kiểm tra nhanh, lấp lỗ hổng nền |
 | [09-algorithms.md](./09-algorithms.md) | 49 thuật toán, độ phức tạp, link mô phỏng | Chuẩn bị vòng live coding |
+| [che-do-hong/](./che-do-hong/) | 12 câu chế độ hỏng, đào sâu tới cơ chế và cách chứng minh bằng DevTools | Luyện dạng câu chặn trả lời học thuộc — xem §4b |
 | [find-unclosed-tags.js](./find-unclosed-tags.js) | Một bài live coding giải chi tiết bằng stack | Luyện cách vừa code vừa nói |
 | [glossary.md](./glossary.md) | Từ vựng kỹ thuật Anh–Việt A→Z | Khi phỏng vấn bằng tiếng Anh |
 | [en/](./en/) | Bản tiếng Anh của tám file trắc nghiệm | Phỏng vấn công ty nước ngoài |
