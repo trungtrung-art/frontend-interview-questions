@@ -9,7 +9,7 @@ Mười hai chế độ hỏng quanh việc React quyết định render lại c
 ### Tình huống
 
 Dashboard nội bộ. `AuthProvider` bọc toàn cây, dưới nó 240 component, 38 trong số đó gọi
-`useContext(AuthContext)`. Provider giữ thêm state `lastPing` cho chấm "đang kết nối".
+`useContext(AuthContext)`. Provider giữ thêm state `lastPing` cho chấm "đang kết nối":
 
 ```tsx
 function AuthProvider({ children }) {
@@ -23,13 +23,13 @@ function AuthProvider({ children }) {
 }
 ```
 
-Profiler ghi 60 giây: 12 commit cách nhau đúng 5.000ms, mỗi commit 34ms, render lại đúng 38
-component, trong khi `user` giữ nguyên một tham chiếu suốt phiên đo. Bật CPU throttling 4x thì
-commit lên 140ms và gõ trùng nhịp ping là thấy ký tự hiện trễ.
+Profiler ghi 60 giây: 12 commit cách nhau đúng 5.000ms, mỗi commit 34ms và 96 component render
+lại, trong đó có đủ cả 38 consumer, còn `user` giữ nguyên một tham chiếu suốt phiên đo. Bật CPU
+throttling 4x thì commit lên 140ms và gõ trùng nhịp ping là thấy ký tự hiện trễ.
 
 ### Câu hỏi
 
-Vì sao 38 consumer render lại khi `user` không đổi? Truy tới chỗ React quyết định consumer nào
+Vì sao các consumer render lại khi `user` không đổi? Truy tới chỗ React quyết định consumer nào
 phải cập nhật, rồi nói rõ `useMemo` cho `value` sửa được gì, không sửa được gì.
 
 ### Thực sự đang xảy ra gì
@@ -41,46 +41,48 @@ React so context value cũ với mới bằng `Object.is`. Khác tham chiếu th
 tâm ruột giống nhau. Khi khác, React gọi `propagateContextChange`: duyệt cây fiber dưới Provider,
 tìm mọi fiber có context đó trong danh sách `dependencies` (do `readContext` ghi vào lúc consumer
 render), đánh lane cập nhật thẳng lên fiber consumer, rồi cộng lane đó vào `childLanes` của các
-fiber cha trên đường về. Cha vẫn bailout được nhưng buộc phải đi xuống tới consumer; consumer thì
-không.
+fiber cha trên đường về. Cha vẫn bailout được nhưng buộc phải đi xuống tới consumer.
 
-Hai chỗ hay bị bỏ sót. Một, việc đánh dấu diễn ra thẳng trên fiber consumer, không đi qua props —
+Hai chỗ hay bị bỏ sót. Một, việc đánh dấu diễn ra thẳng trên fiber consumer, không đi qua props
 nên `React.memo` bọc consumer không chặn được. Hai, React so cả object value chứ không so từng
 field, nên component chỉ đọc `setUser` bị đánh dấu y hệt component đọc `user`.
 
 `children` ở đây là prop, nên khi Provider render vì `lastPing` thì element `children` vẫn cùng
-tham chiếu và React bailout được cả nhánh. Tức 38 lần render này đến **chỉ** từ context — đó là lý
-do số component render đúng bằng số consumer chứ không bằng 240.
+tham chiếu và React bailout được, đi thẳng xuống các consumer. Đừng trông chờ Profiler hiện đúng
+38: consumer render lại thì con cháu cũng render theo, vì chúng nhận element mới và không có gì
+memo hoá. Dấu hiệu cần tìm là hình dạng chứ không phải con số — mọi component render lại đều là
+consumer hoặc nằm trong cây con của một consumer.
 
 ### Cách chứng minh
 
 React DevTools → tab **Profiler** → ⚙ → mục **Profiler** → bật **Record why each component
-rendered while profiling**. Ghi qua hai nhịp ping, chọn một consumer trong flamegraph, đọc mục
-**Why did this render?** ở panel phải:
+rendered while profiling**. Ghi qua hai nhịp ping, chọn một consumer, đọc mục **Why did this
+render?** ở panel phải:
 
-- **"Context changed"** mà không kèm "Props changed" → nguyên nhân là context, `useMemo` cho value
-  sẽ có tác dụng. Đây là bằng chứng cần.
-- **"The parent component rendered"** → cây bị render từ trên xuống, không phải context. `useMemo`
-  cho value không đổi được gì, đang sửa nhầm chỗ.
+- **"Context changed"** mà không kèm "Props changed" → nguyên nhân là context và `useMemo` cho
+  value sẽ có tác dụng. Đây là bằng chứng cần.
+- **"The parent component rendered"** → cây bị render từ trên xuống, không phải context; `useMemo`
+  cho value sẽ không đổi được gì.
 
-Thanh commit cho con số thứ hai: cứ 5.000ms một commit, và số component render trong commit bằng
-đúng số consumer → nguồn phát là Provider, không phải sự kiện người dùng.
+Thanh commit cho bằng chứng thứ hai: cứ 5.000ms một commit, và không component nào trong commit
+nằm ngoài các nhánh bắt đầu từ một consumer → nguồn phát là Provider, không phải sự kiện người
+dùng.
 
 ### Cách sửa
 
-`useMemo` cho value — `setUser` có tham chiếu ổn định suốt vòng đời component nên không cần vào deps:
+`useMemo` cho value — `setUser` có tham chiếu ổn định suốt vòng đời component, không cần vào deps:
 
 ```tsx
 const value = useMemo(() => ({ user, setUser }), [user]);
 ```
 
-Provider vẫn render mỗi 5 giây nhưng value giữ nguyên tham chiếu, `Object.is` trả `true`, React bỏ
-qua `propagateContextChange`.
+Provider vẫn render mỗi 5 giây nhưng value giữ nguyên tham chiếu, `Object.is` trả `true`, React
+bỏ qua `propagateContextChange`.
 
-Hướng thứ hai: tách `UserContext` (giá trị) khỏi `UserActionsContext` (hàm cập nhật, memo hoá với
-deps rỗng). Nút Đăng xuất chỉ cần `setUser` sẽ không render lại khi `user` đổi.
+Hướng thứ hai: tách `UserContext` (giá trị) khỏi `UserActionsContext` (hàm cập nhật, memo hoá deps
+rỗng). Nút Đăng xuất chỉ cần `setUser` sẽ không render lại khi `user` đổi.
 
-Và đưa `lastPing` ra khỏi `AuthProvider`: nó mới là thứ làm Provider render 12 lần mỗi phút.
+Và đưa `lastPing` ra khỏi `AuthProvider` — nó mới là thứ làm Provider render 12 lần mỗi phút.
 
 ### Vì sao cách sửa hiển nhiên lại sai
 
@@ -88,41 +90,40 @@ Và đưa `lastPing` ra khỏi `AuthProvider`: nó mới là thứ làm Provider
 component rồi `useMemo(() => ({ user, login }), [user, login])`: `login` mới mỗi render nên deps
 đổi mỗi render, `useMemo` không bao giờ trúng cache. Diff trông như đã sửa, Profiler vẫn báo
 "Context changed" y hệt. Phải `useCallback` cho `login` trước. Cách chữa cháy kế tiếp còn tệ hơn:
-bỏ `login` khỏi deps cho `useMemo` trúng — `login` đóng băng ở closure lần render đầu, đổi một lỗi
-hiệu năng nhìn thấy được lấy một lỗi dữ liệu cũ im lặng.
+bỏ `login` khỏi deps cho `useMemo` trúng — nó đóng băng ở closure lần render đầu, đổi một lỗi hiệu
+năng nhìn thấy được lấy một lỗi dữ liệu cũ im lặng.
 
 **`useMemo` vô nghĩa nếu cây con viết inline trong cùng component.** Nếu `App` vừa giữ state vừa
 viết `<Provider value={value}><Dashboard /></Provider>` thì `<Dashboard />` là element mới mỗi lần
-`App` render, `Dashboard` render lại bất kể value ổn định hay không — memo hoá value không đổi một
-con số nào trên Profiler. Phải nhận `children` làm prop trước.
+`App` render và render lại bất kể value ổn định hay không — memo hoá value không đổi một con số
+nào trên Profiler. Phải nhận `children` làm prop trước.
 
-**Tách context không phải lúc nào cũng lời.** Hai provider, hai hook, hai chỗ phải nhớ; với 3
-consumer thì chi phí đọc code lớn hơn 34ms tiết kiệm được. Nó chỉ đáng khi số consumer lớn và
-`user` đổi thường xuyên — đúng lúc `useMemo` hết tác dụng vì value đổi thật.
+**Tách context không phải lúc nào cũng lời.** Với 3 consumer thì chi phí đọc code lớn hơn 34ms
+tiết kiệm được. Nó chỉ đáng khi số consumer lớn và `user` đổi thường xuyên.
 
 ### Đánh đổi
 
 - `useMemo` thêm mảng deps phải bảo trì. Thêm field vào value mà quên deps thì consumer đọc giá
-  trị cũ — lỗi im lặng, khó tìm hơn hẳn lỗi render thừa.
+  trị cũ — lỗi im lặng, khó tìm hơn lỗi thừa render.
 - Không sửa gì cũng hợp lệ: 34ms mỗi 5 giây chỉ thành vấn đề nếu rơi trúng lúc người dùng tương
-  tác — đo INP trước khi đổi kiến trúc context.
+  tác — đo INP trước.
 
 ### Câu đào sâu
 
 - "`React.memo` bọc consumer có chặn được render do context không?" Chỗ hay gãy: trả lời "có" vì
   quen nghĩ `memo` chặn mọi render. Không chặn — `readContext` ghi fiber vào danh sách phụ thuộc,
   React đánh lane thẳng lên fiber đó, không qua đường so props mà `memo` kiểm. Hỏi tiếp: vậy `memo`
-  còn tác dụng gì? Có, nó chặn phần render đến từ cha.
+  còn tác dụng gì? Chặn phần render đến từ cha.
 - "Hạ Provider xuống gần nơi dùng có giảm được ảnh hưởng không?" Chỗ hay gãy: nói "đặt gần nơi
   dùng" như câu thần chú mà không nêu điều kiện — chỉ có tác dụng nếu không consumer nào nằm ngoài
   nhánh mới.
 
 ### Nối với
 
-- `CDH-01-03` — cùng gốc: giá trị tạo mới mỗi render làm React kết luận "đã đổi". Ở đó là deps của
-  `useEffect`, ở đây là context value.
+- `CDH-01-03` — cùng gốc: giá trị tạo mới mỗi render làm React kết luận "đã đổi". Ở đó là deps
+  của `useEffect`, ở đây là context value.
 - `CDH-01-02` — cùng câu hỏi "React dùng gì để quyết định giữ lại hay làm mới": `Object.is` cho
-  context value, `key` cộng `type` cho phần tử danh sách.
+  context value, `key` cộng `type` cho phần tử mảng.
 - Câu 24 và Câu 26 trong giáo án.
 
 ## CDH-01-02: Xoá dòng thứ hai, ô ghi chú của dòng thứ ba hiện nội dung vừa xoá
@@ -160,8 +161,9 @@ lẫn cây mới, cùng `type` là `PayrollRow`, nên dùng lại fiber đó. Fi
 props:
 
 - State checkbox nằm trong `memoizedState` của fiber.
-- Chữ người dùng gõ nằm trong thuộc tính `value` của node DOM thật. Vì input không controlled,
-  React không viết lại nó — `defaultValue` chỉ được đặt vào node một lần lúc mount.
+- Chữ người dùng gõ nằm trong `value` của node DOM thật. Ở các lần cập nhật React chỉ ghi lại
+  thuộc tính `defaultValue`, không ghi đè `node.value` một khi người dùng đã gõ (cờ dirty value
+  của input).
 
 Tên nhân viên đúng vì nó đọc từ `props.row.name`, mà props được thay mới. Đó là dấu hiệu nhận
 dạng: thứ đến từ props thì đúng, thứ nằm trong instance thì lệch, lệch đúng bằng số phần tử đã bị
@@ -180,10 +182,17 @@ bị gỡ khỏi DOM là dòng cuối bảng, không phải dòng người dùng
   lại cho dữ liệu khác. Kết luận xong, không cần đo thêm.
 - `State` trở về `false` → nguyên nhân không phải key, đi tìm chỗ khác.
 
-**2. Highlight updates.** ⚙ → **General** → bật **Highlight updates when components render**. Xoá
-dòng 2: với `key={index}`, 10 dòng từ vị trí 2 trở xuống đều nháy viền vì props đổi. Đổi sang
-`key={row.id}` rồi làm lại: 0 dòng nháy. Chênh lệch 10 với 0 là bằng chứng React ghép cặp theo vị
-trí chứ không theo dữ liệu.
+**2. Xem node DOM nào thật sự bị gỡ.** Elements panel → chuột phải vào `<tr>` của dòng **cuối
+bảng** → "Store as global variable", được `temp1`. Xoá dòng 2 rồi gõ `document.contains(temp1)`
+trong Console.
+
+- `false` → node bị gỡ là node của dòng cuối chứ không phải dòng vừa bấm xoá, đúng với việc React
+  ghép cặp hết theo key rồi bỏ fiber thừa ở đuôi.
+- Đổi sang `key={row.id}` và làm lại: `true` → lần này node bị gỡ đúng là node của dòng đã xoá.
+
+"Highlight updates when components render" **không** phân biệt được hai cách đặt key ở đây:
+`PayrollRow` không bọc `memo` và `onDelete` là arrow inline, nên mỗi lần cha render là cả 11 dòng
+đều render lại và đều nháy viền, dù key là gì.
 
 **3. Chạy lại kịch bản QA sau khi đổi key**, chỉ đổi một chỗ. Hai bước trên cho thấy cơ chế, bước
 này cho thấy đã sửa đúng cái gây ra triệu chứng.
@@ -211,10 +220,10 @@ miễn cặp đó duy nhất và không đổi khi sửa dòng.
 
 **`key={crypto.randomUUID()}` ngay trong `map`.** Triệu chứng biến mất ngay, kết quả tệ hơn hẳn
 ban đầu. Key mới ở **mỗi lần render** nên không key cũ nào khớp key mới: mỗi lần cha render, React
-unmount cả 12 fiber rồi mount 12 fiber mới và tạo lại 12 node DOM. Hậu quả đo được: mọi state
-trong dòng về mặc định kể cả khi người dùng chỉ gõ ở ô khác, ô đang nhập mất focus, Highlight
-updates nháy toàn bảng sau mỗi ký tự. Nó "hết lệch" chỉ vì không còn giữ gì để mà lệch.
-`key={Math.random()}` y hệt.
+unmount cả 12 fiber rồi mount 12 fiber mới và tạo lại 12 node DOM. Hậu quả đo được: chỉ cần bật
+một checkbox hoặc xoá một dòng là mọi ghi chú đang gõ dở và mọi checkbox của 11 dòng còn lại về
+mặc định, và ô đang nhập mất focus vì node DOM của nó bị gỡ. Nó "hết lệch" chỉ vì không còn giữ gì
+để mà lệch. `key={Math.random()}` y hệt.
 
 **`key={JSON.stringify(row)}`** khó thấy hơn: key ổn định cho tới khi người dùng sửa một field bất
 kỳ, lúc đó dòng bị unmount và mount lại ngay giữa thao tác gõ.
