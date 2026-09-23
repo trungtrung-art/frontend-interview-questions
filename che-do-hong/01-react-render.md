@@ -792,3 +792,285 @@ ngày React đổi cách quản cache.
 - `CDH-01-07` — cùng gốc "tham chiếu mới mỗi render", nạn nhân ở đó là `memo` chứ không phải cache.
 - `CDH-01-01` — object literal ở vị trí context value, cũng so bằng `Object.is`.
 - Câu 31 và Câu 23 trong giáo án.
+
+## CDH-01-07: Mở một thông báo làm cả 800 mục render lại, dù đã bọc `memo` từ ba tháng trước
+
+### Tình huống
+
+Trung tâm thông báo, 800 mục, mỗi mục dựng một khối nội dung giàu định dạng. Ba tháng trước có một
+commit "tối ưu danh sách thông báo" bọc `memo` cho mục.
+
+```tsx
+const NotificationItem = memo(function NotificationItem({ item, isOpen, onToggle }) { /* … */ });
+
+function NotificationList({ items }) {
+  const [openId, setOpenId] = useState(null);
+
+  return items.map((item) => (
+    <NotificationItem
+      key={item.id}
+      item={item}
+      isOpen={item.id === openId}
+      onToggle={() => setOpenId(item.id)}
+    />
+  ));
+}
+```
+
+Đang mở mục A, bấm mở mục B — kỳ vọng đúng 2 mục render lại. Profiler ghi commit đó: **800 mục đều
+render**, commit 340ms, mỗi mục self-time khoảng 0,4ms; CPU throttling 4x đẩy commit lên 1,3s. Dữ
+liệu `items` không đổi trong suốt thao tác.
+
+### Câu hỏi
+
+`memo` vẫn nằm đúng chỗ, vì sao nó không chặn được 798 mục còn lại? Và vì sao lúc này `memo` làm
+mọi thứ chậm hơn là bỏ hẳn nó đi?
+
+### Thực sự đang xảy ra gì
+
+`memo(Component)` không kèm hàm so sánh cho ra fiber `SimpleMemoComponent`. Khi cha render, React
+chạy `updateSimpleMemoComponent`: props cũ và mới `shallowEqual`, fiber không có lane cập nhật nào
+thì gọi `bailoutOnAlreadyFinishedWork` — bỏ qua cả cây con.
+
+`shallowEqual` đòi `Object.keys` hai bên cùng độ dài rồi so từng khoá bằng `Object.is`; lệch một
+khoá là trả `false` ngay, không so sâu.
+
+`onToggle={() => setOpenId(item.id)}` là biểu thức hàm nằm trong thân `NotificationList`, nên mỗi
+lần `NotificationList` render, JavaScript tạo **800 đối tượng hàm mới**. Hai hàm cùng thân, cùng
+biến bắt được, vẫn là hai đối tượng khác nhau — `(() => {}) === (() => {})` là `false`.
+`shallowEqual` hỏng ở khoá `onToggle` cho cả 800 mục, kể cả 798 mục có `item` giữ nguyên tham chiếu
+và `isOpen` giữ nguyên giá trị.
+
+Đến đây `memo` đắt hơn là không có `memo`: 800 lượt `shallowEqual` là chi phí thuần cộng thêm rồi
+vẫn render đủ 800. Chi tiết hay bị bỏ sót: `key` không nằm trong props — React tách nó ra lúc tạo
+element — nên `key={item.id}` đặt đúng cũng không tham gia phép so này.
+
+### Cách chứng minh
+
+**1. Profiler chỉ thẳng tên prop.** Profiler → ⚙ → **Record why each component rendered while
+profiling** → ghi → bấm mở mục B → chọn commit → chọn một `NotificationItem` **không phải** A hay
+B → mục **Why did this render?** ghi **"Props changed: onToggle"**, và chỉ mình `onToggle`. Thấy
+kèm **"item"** thì `items` đang bị tạo lại ở cha, sửa chỗ đó trước. Lưu ý: dòng này cho biết prop
+nào đổi tham chiếu nhưng **không** chứng minh `memo` đang được áp dụng — DevTools in "Props
+changed" cho cả component không bọc `memo`.
+
+**2. Thí nghiệm một dòng, tách hai khả năng.** Khai `const NOOP = () => {}` ngoài component, tạm
+truyền `onToggle={NOOP}` rồi ghi lại Profiler:
+
+- Số mục render tụt từ 800 xuống 2 → `memo` **có** hoạt động và `onToggle` chính là thứ phá nó.
+  Đây là bằng chứng quyết định vì nó loại được khả năng còn lại.
+- Vẫn 800 → bản đang render không đi qua `memo` (file có hai export, JSX dùng nhầm bản chưa bọc),
+  hoặc còn prop khác cũng đổi tham chiếu.
+
+**3. Nối số liệu với triệu chứng.** Vẫn commit đó, đổi **Flamegraph chart** sang **Ranked chart**:
+800 mục × 0,4ms ≈ 320ms, khớp gần hết 340ms của commit — gần như toàn bộ thời gian nằm ở những mục
+lẽ ra không phải render.
+
+### Cách sửa
+
+Đừng tạo closure ở cha. `setOpenId` ổn định suốt vòng đời component, nên truyền thẳng nó xuống và
+để mục tự dựng lời gọi:
+
+```tsx
+<NotificationItem key={item.id} item={item} isOpen={item.id === openId} onToggle={setOpenId} />
+```
+
+Trong `NotificationItem`: `<button onClick={() => onToggle(item.id)}>`. Arrow inline giờ nằm bên
+trong mục và là handler của phần tử host, nên nó **không** đi qua `shallowEqual` nào — React ghi
+props mới lên fiber, bộ điều phối sự kiện ở gốc đọc handler mới nhất lúc sự kiện xảy ra, không gắn
+gỡ listener trên từng node. Chi phí đúng bằng một lần cấp phát hàm.
+
+Cần gói thêm logic thì `useCallback` một lần ở cha với deps rỗng. Nếu chữ ký bắt buộc là
+`() => void`, memo hoá một bảng hàm theo id:
+`useMemo(() => new Map(items.map((it) => [it.id, () => setOpenId(it.id)])), [items])`.
+
+### Vì sao cách sửa hiển nhiên lại sai
+
+**Gọi `useCallback` ngay trong `map`.** Phản xạ tự nhiên: cần hàm ổn định cho mỗi mục thì gọi
+`useCallback` cho mỗi mục. Hook phải được gọi đúng số lần và đúng thứ tự ở mọi lần render, mà danh
+sách 800 mục lọc xuống 12 mục là số hook đổi giữa hai lần render — React ném "Rendered fewer hooks
+than expected". Số mục tạm thời cố định cũng chỉ là lỗi chờ ngày xảy ra.
+
+**Bọc thêm `memo` cho `NotificationList`.** Nó render vì state `openId` của **chính nó**, mà `memo`
+chỉ chặn phần render đến từ cha — thêm `memo` ở đây là trả phí `shallowEqual` cho một lần bailout
+không bao giờ tới.
+
+**Truyền hàm so sánh tuỳ biến để bỏ qua prop hàm.**
+
+```tsx
+memo(NotificationItem, (a, b) => a.item === b.item && a.isOpen === b.isOpen)
+```
+
+Số mục render tụt từ 800 xuống 2 ngay, Profiler đẹp hẳn, và đây là quả bom hẹn giờ. Hàm so sánh
+tuyên bố `onToggle` không quan trọng, nên mỗi lần bailout React giữ nguyên props cũ trên fiber: mục
+đó dùng mãi bản `onToggle` của lần render nó bailout lần cuối. Hôm nay `onToggle` chỉ gọi
+`setOpenId` nên không ai thấy gì; ngày nó cần đọc thêm một state khác — bộ lọc đang bật, quyền của
+người đăng nhập — mục đã bailout sẽ chạy bản cũ và ghi sai. Profiler không chỉ ra được lỗi này vì
+nó chỉ đo render.
+
+### Đánh đổi
+
+- `memo` chỉ lãi khi phần render tiết kiệm được lớn hơn phí `shallowEqual`. Mục là một dòng chữ
+  thì bọc `memo` lỗ, 800 mục nội dung giàu định dạng thì lời — phải đo, đừng bọc mặc định.
+- Bảng hàm theo id giữ 800 closure sống và tạo lại cả bảng mỗi lần `items` đổi; chỉ đáng khi không
+  sửa được chữ ký của bên nhận.
+
+### Câu đào sâu
+
+- "Arrow inline trên `<button onClick={…}>` có cùng vấn đề không?" Chỗ hay gãy: trả lời "có, arrow
+  inline nào cũng xấu". Không — handler của phần tử host không đi qua `shallowEqual` nào, React chỉ
+  ghi props mới lên fiber và bộ điều phối ở gốc đọc handler mới nhất khi sự kiện xảy ra. Quy tắc
+  đúng: arrow inline chỉ tốn khi nó là prop của component bọc `memo`, hoặc nằm trong mảng deps.
+- "Sau khi sửa, mở một mục vẫn thấy 2 mục render — giảm xuống 1 được không?" Chỗ hay gãy: nghĩ 2 là
+  còn thừa. Hai là đúng: mục đang mở phải đóng lại, mục mới phải mở ra, `isOpen` đổi thật ở cả hai.
+  Xuống 1 nghĩa là một mục hiển thị sai trạng thái.
+
+### Nối với
+
+- `CDH-01-06` — cùng gốc "tham chiếu mới mỗi render", nạn nhân ở đó là cache của `useMemo`.
+- `CDH-01-08` — hàm so sánh tuỳ biến ở đây tạo ra đúng lỗi closure cũ của câu đó, có chủ đích.
+- `CDH-01-02` — `key` so với props: một cái quyết định giữ hay thay fiber, một cái quyết định
+  render hay bailout.
+- Câu 94 và Câu 31 trong giáo án.
+
+## CDH-01-08: Cmd+S trả 200 và hiện "Đã lưu", nhưng payload đúng bằng nội dung lúc mở tài liệu
+
+### Tình huống
+
+Trình soạn bản nháp, phím tắt lưu đăng ký trên `window`.
+
+```tsx
+function DraftEditor({ docId, initialContent }) {
+  const [content, setContent] = useState(initialContent);
+
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const save = useCallback(() => api.saveDraft(docId, content), []);
+
+  useEffect(() => {
+    const onKey = (e) => { if (isSaveShortcut(e)) { e.preventDefault(); save(); } };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [save]);
+
+  return <textarea value={content} onChange={(e) => setContent(e.target.value)} />;
+}
+```
+
+Mở tài liệu dài 4.102 ký tự, sửa lên 5.630, bấm Cmd+S. Toast "Đã lưu nháp" hiện,
+`POST /api/drafts/94` trả 200, nhưng tab **Payload** cho thấy `content` dài đúng **4.102** ký tự,
+bằng đúng nội dung lúc mở. Console không dòng đỏ nào, lỗi lặp lại 100% số lần thử.
+
+### Câu hỏi
+
+Request trả 200, payload đúng định dạng, không exception. Giá trị `content` trong `save` đến từ
+đâu, và vì sao khai đủ deps lại làm `useCallback` mất hẳn tác dụng?
+
+### Thực sự đang xảy ra gì
+
+Mỗi lần React render một function component, nó gọi lại thân hàm, nên mọi biến khai trong thân —
+kể cả `content` mà `useState` trả về — là biến cục bộ của **lần gọi đó**. Không có "biến `content`
+của component": sau 40 lần render có 40 biến `content` riêng, và `save` đóng gói đúng biến của lần
+gọi đã tạo ra nó.
+
+`useCallback(fn, deps)` không làm hàm biết đọc state mới nhất; nó chỉ quyết định **trả về đối tượng
+hàm nào**. `updateCallback` so deps với deps lần trước bằng `Object.is`, giống nhau thì trả lại
+đúng đối tượng đã lưu trong `memoizedState` và **vứt** hàm vừa tạo ở lần render này. Với `[]` thì
+deps không bao giờ khác, nên thứ trả về mãi mãi là hàm của lần render đầu cùng scope nó bắt được.
+Chỗ hay hiểu ngược: hàm mới **vẫn được tạo** ở mỗi render, chỉ là bị bỏ đi — đó là phần chi phí
+`useCallback` luôn phải trả. Và vì `save` ổn định, effect deps `[save]` cũng không bao giờ chạy
+lại: listener `keydown` gắn đúng một lần, trỏ vào hàm của lần render đầu.
+
+Con số 4.102 chứ không phải 0 là vì `useState(initialContent)`. Nhờ thế lỗi đi qua được mọi phép
+kiểm "có lưu được không" — nội dung *có* được lưu, chỉ là bản cũ — và không exception nào vì chuỗi
+cũ vẫn hợp lệ, server trả 200.
+
+### Cách chứng minh
+
+**1. Đọc Payload, đừng đọc status.** Network panel → lọc **Fetch/XHR** → gõ thêm vài đoạn → Cmd+S
+→ chọn `POST /api/drafts/94` → tab **Payload**, so độ dài `content` ở đó với
+`document.querySelector('textarea').value.length` gõ trong Console. Ngắn hơn và đúng bằng số ký tự
+lúc mở tài liệu → client gửi giá trị bị đóng băng; bằng giá trị hiện tại mà bản lưu vẫn sai → lỗi ở
+server. Làm bước này đầu tiên: nó tách "client gửi sai" khỏi "server lưu sai".
+
+**2. Chỉ ra lần render nào bị đóng băng.** Hai dòng log, một ở thân component, một trong `save`:
+
+```tsx
+console.log('render, content dài', content.length);
+const save = useCallback(() => {
+  console.log('save thấy content dài', content.length);
+  return api.saveDraft(docId, content);
+}, []);
+```
+
+Gõ thêm rồi bấm Cmd+S: Console ra một loạt `render, content dài …` tăng dần tới 5630, dòng cuối là
+`save thấy content dài 4102`. Hàm chạy **bây giờ** mà đọc giá trị của lần render **đầu tiên** —
+bằng chứng trực tiếp. In ra 5630 thì closure không cũ, đi tìm chỗ khác.
+
+Muốn xác nhận lớp đóng băng thứ hai thì gõ `getEventListeners(window).keydown.length` trong
+Console, gõ thêm 50 ký tự rồi chạy lại: con số không đổi → effect chưa từng chạy lại.
+
+### Cách sửa
+
+**Khai đủ deps** — `useCallback(() => api.saveDraft(docId, content), [docId, content])` — là cách
+đúng và ngắn nhất. Hệ quả: `save` đổi tham chiếu mỗi ký tự nên effect gỡ và gắn lại listener mỗi ký
+tự; rẻ với một listener trên `window`, nhưng là dấu hiệu nên đi tiếp.
+
+**Giữ bản mới nhất trong một ô nhớ.** `save` vẫn ổn định nhưng đọc ô nhớ thay vì biến đóng băng:
+
+```tsx
+const contentRef = useRef(content);
+useEffect(() => { contentRef.current = content; });
+const save = useCallback(() => api.saveDraft(docId, contentRef.current), [docId]);
+```
+
+Đây là khuôn chuẩn cho hàm gắn vào hệ thống bên ngoài và sống lâu hơn một lần render. React 19.2
+thêm `useEffectEvent` đúng cho khuôn này — luôn đọc props/state mới nhất mà không phải dependency
+của effect — nhưng nó chỉ được gọi từ trong effect, nên nút "Lưu" gọi từ `onClick` vẫn phải dùng
+một trong hai cách trên.
+
+### Vì sao cách sửa hiển nhiên lại sai
+
+**Dùng dạng hàm của setter để "đọc state mới nhất":**
+`setContent((latest) => { api.saveDraft(docId, latest); return latest; })`.
+
+Chạy đúng ngay lần thử đầu nên rất dễ được giữ lại. Nhưng updater phải thuần vì React được phép gọi
+nó nhiều lần — `<StrictMode>` ở dev gọi hai lần là đủ ra hai request — nên đặt `fetch` trong đó là
+tự tạo lỗi gửi trùng. Dạng hàm giải bài "tính state mới từ state cũ", không giải bài "đọc state cho
+tác dụng phụ".
+
+**Nhồi mọi thứ vào deps rồi coi như xong.** Đúng về tính đúng đắn, nhưng `useCallback` lúc này
+không còn ổn định gì: hàm mới mỗi ký tự, vẫn tốn cấp phát và một vòng so deps mỗi render, và kéo
+theo mọi thứ nhận nó làm dep chạy lại. Câu hỏi đúng không phải "deps nào" mà "`useCallback` này còn
+lý do tồn tại không" — `save` không phải prop của component bọc `memo` thì bỏ hẳn nó đi.
+
+**Để nguyên dòng `eslint-disable`.** Đây là đường lỗi này vào codebase. Dòng disable gần như luôn
+được thêm vì "khai đủ deps thì effect chạy quá nhiều"; triệu chứng có thật, nhưng nó nói rằng
+effect đang trộn phần phản ứng theo dữ liệu với phần không phản ứng. Tắt rule là chọn lấy dữ liệu
+sai thay vì tách hai phần đó ra.
+
+### Đánh đổi
+
+- Khuôn ô nhớ đánh đổi tính tường minh: đọc code không thấy `save` phụ thuộc `content`, nên người
+  sau dễ quên cập nhật ref khi thêm giá trị mới — và nó cố ý đứng ngoài luồng dữ liệu của React nên
+  không rule lint nào kiểm giúp.
+- Khai đủ deps làm listener gắn lại mỗi ký tự: không đáng kể với một listener trên `window`, đáng
+  kể với một `IntersectionObserver` quan sát 200 node.
+
+### Câu đào sâu
+
+- "Đổi `useCallback(fn, [])` thành hàm thường khai trong thân component thì lỗi còn không?" Chỗ
+  hay gãy: trả lời "còn, vì vẫn là closure". Hết — hàm thường tạo lại mỗi render nên đọc `content`
+  mới nhất; đổi lại effect `[save]` chạy lại mỗi render. Lỗi chuyển từ "dữ liệu sai" sang "công
+  thừa": hai đánh đổi khác nhau, không phải một đúng một sai.
+- "Một `setInterval` đăng ký một lần luôn thấy `count` bằng 0 — cùng lỗi này hay lỗi khác?" Chỗ
+  hay gãy: coi đó là tật riêng của `setInterval`. Cùng một cơ chế: callback đăng ký một lần đóng
+  gói scope của lần render tạo ra nó. Nhận ra hai triệu chứng khác hẳn nhau mà cùng gốc là dấu
+  hiệu hiểu thật.
+
+### Nối với
+
+- `CDH-01-07` — hàm so sánh tuỳ biến cho `memo` tạo ra đúng lỗi này, chỉ khác là có chủ đích.
+- `CDH-01-05` — cùng mảng deps, hai hướng ngược nhau: thừa dep gây vòng lặp, thiếu dep gây dữ
+  liệu cũ.
+- `CDH-01-01` — bẫy "bỏ hàm khỏi deps cho `useMemo` trúng cache" ở đó dẫn thẳng tới lỗi này.
+- Câu 40 và Câu 6 trong giáo án.
