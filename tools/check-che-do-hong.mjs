@@ -18,21 +18,46 @@ const SECTIONS = [
 ];
 const MIN_CHARS = 2500;
 
-/** Tách một file thành danh sách câu, bỏ qua heading nằm trong khối code. */
+/**
+ * Tách một file thành danh sách câu, bỏ qua heading nằm trong khối code.
+ * Mỗi câu còn có `sections`: Map tên mục → mảng dòng thuộc mục đó (fence-aware,
+ * cùng cách xác định ranh giới với `heads`), để hai phép kiểm bên dưới đọc từ
+ * đó thay vì tự cắt lại bằng regex trên văn bản đã gộp phẳng.
+ */
 const parseFile = (text) => {
   const lines = text.split('\n');
   const out = [];
   let cur = null;
+  let curSection = null;
   let fence = false;
   for (const line of lines) {
-    if (/^\s*(```|~~~)/.test(line)) { fence = !fence; cur?.body.push(line); continue; }
+    if (/^\s*(```|~~~)/.test(line)) {
+      fence = !fence;
+      cur?.body.push(line);
+      curSection?.push(line);
+      continue;
+    }
     if (!fence) {
       const q = /^##\s+(CDH-\d{2}-\d{2}):\s*(.+)$/.exec(line);
-      if (q) { cur = { id: q[1], title: q[2].trim(), body: [], heads: [] }; out.push(cur); continue; }
+      if (q) {
+        cur = { id: q[1], title: q[2].trim(), body: [], heads: [], sections: new Map() };
+        out.push(cur);
+        curSection = null;
+        continue;
+      }
       const h = /^###\s+(.+)$/.exec(line);
-      if (h && cur) cur.heads.push(h[1].trim());
+      if (h && cur) {
+        const name = h[1].trim();
+        cur.heads.push(name);
+        curSection = [];
+        cur.sections.set(name, curSection);
+        // Không `continue`: dòng heading này vẫn rơi xuống push vào `body` như
+        // hành vi gốc (giữ nguyên cách tính MIN_CHARS), chỉ khác là `curSection`
+        // đã trỏ sang mục mới nên không còn bị tính lẫn vào mục trước đó.
+      }
     }
     cur?.body.push(line);
+    curSection?.push(line);
   }
   return out;
 };
@@ -63,20 +88,18 @@ for (const file of files) {
     const chars = q.body.join('\n').length;
     if (chars < MIN_CHARS) errors.push(`${where}: chỉ ${chars.toLocaleString()} ký tự, tối thiểu ${MIN_CHARS.toLocaleString()}`);
 
-    // mục Câu đào sâu phải có ít nhất 2 gạch đầu dòng
-    const text = q.body.join('\n');
-    const deep = /###\s+Câu đào sâu\s*\n([\s\S]*?)(?=\n###\s|\n##\s|$)/.exec(text);
-    const bullets = deep ? (deep[1].match(/^\s*[-*]\s+\S/gm) ?? []).length : 0;
+    // mục "Câu đào sâu" phải có ít nhất 2 gạch đầu dòng
+    const deepLines = q.sections.get('Câu đào sâu');
+    const bullets = deepLines ? (deepLines.join('\n').match(/^\s*[-*]\s+\S/gm) ?? []).length : 0;
     if (bullets < 2) errors.push(`${where}: mục "Câu đào sâu" chỉ có ${bullets} ý, cần ít nhất 2`);
   }
 }
 
 // link trong mục "Nối với" phải trỏ tới định danh có thật
 for (const [id, q] of all) {
-  const text = q.body.join('\n');
-  const sec = /###\s+Nối với\s*\n([\s\S]*?)(?=\n###\s|\n##\s|$)/.exec(text);
-  if (!sec) continue;
-  for (const m of sec[1].matchAll(/CDH-\d{2}-\d{2}/g)) {
+  const noiVoiLines = q.sections.get('Nối với');
+  if (!noiVoiLines) continue;
+  for (const m of noiVoiLines.join('\n').matchAll(/CDH-\d{2}-\d{2}/g)) {
     if (!all.has(m[0])) errors.push(`${q.file} ${id}: "Nối với" trỏ tới ${m[0]} không tồn tại`);
   }
 }
