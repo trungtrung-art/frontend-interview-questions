@@ -7,7 +7,7 @@
  *
  * Chạy sau khi sửa ghi chú, trước khi commit.
  */
-import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -58,6 +58,27 @@ for (const [file, topic, key] of [
   }
 }
 
+/* --- tiêu đề câu chế độ hỏng: state.notes gộp cả id giáo án lẫn id
+ * CDH-NN-NN, nên cần tra cứu riêng cho không gian id này (id, title,
+ * mảng — không cần phân tách 9 mục con như build.mjs làm) --- */
+const cdh = new Map();
+{
+  const cdhDir = join(ROOT, 'che-do-hong');
+  if (existsSync(cdhDir)) {
+    for (const f of readdirSync(cdhDir).filter(f => /^\d{2}-.+\.md$/.test(f)).sort()) {
+      let fileTitle = '', started = false, fence = false;
+      for (const line of read('che-do-hong', f).split('\n')) {
+        if (/^\s*(```|~~~)/.test(line)) { fence = !fence; continue; }
+        if (fence) continue;
+        const t = /^#\s+(.+)$/.exec(line);
+        if (t && !started) { fileTitle = t[1].trim(); continue; }
+        const q = /^##\s+(CDH-\d{2}-\d{2}):\s*(.+)$/.exec(line);
+        if (q) { started = true; cdh.set(q[1], { title: q[2].trim(), section: fileTitle }); }
+      }
+    }
+  }
+}
+
 const RATING = { known: 'biết rõ', vague: 'mơ hồ', unknown: 'chưa biết' };
 const notes = Object.entries(data.notes ?? {}).filter(([, text]) => text?.trim());
 const status = data.status ?? {};
@@ -80,7 +101,7 @@ if (notes.length) {
   out.push('---', '', '## Ghi chú theo phần', '');
   const bySection = new Map();
   for (const [id, text] of notes) {
-    const info = giaoan.get(id);
+    const info = giaoan.get(id) ?? cdh.get(id);
     const section = info?.section ?? 'Khác';
     if (!bySection.has(section)) bySection.set(section, []);
     bySection.get(section).push({ id, text, title: info?.title ?? '' });

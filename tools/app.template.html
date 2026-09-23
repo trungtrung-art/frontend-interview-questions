@@ -496,6 +496,13 @@ const QUESTIONS = SECTIONS.flatMap(({ questions }) => questions);
 const BY_ID = new Map(QUESTIONS.map(q => [q.id, q]));
 const shortSec = t => t.replace(/^Phần\s*[\d.]+:\s*/, '').replace(/^Phụ lục:\s*/, 'Phụ lục ');
 
+// state.notes gộp chung hai không gian id (giáo án "Câu N" và chế độ hỏng
+// "CDH-NN-NN"), nên ghi chú cần một tra cứu gộp cả hai để lấy tiêu đề và một
+// thứ tự gộp để sắp xếp: giáo án theo thứ tự của nó, rồi tới chế độ hỏng.
+const NOTE_BY_ID = new Map([...BY_ID, ...CDH_BY_ID]);
+const NOTE_ORDER = [...QUESTIONS.map(({ id }) => id), ...CDH.map(({ id }) => id)];
+const isCdhId = id => /^CDH-\d{2}-\d{2}$/.test(id);
+
 /* ===================== tiện ích ===================== */
 const ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 const esc = s => `${s}`.replace(/[&<>"']/g, c => ESCAPES[c]);
@@ -1029,7 +1036,7 @@ const viewNotes = () => {
   const w = el('div');
   const ids = Object.keys(state.notes)
     .filter(hasNote)
-    .sort((a, b) => QUESTIONS.findIndex(({ id }) => id === a) - QUESTIONS.findIndex(({ id }) => id === b));
+    .sort((a, b) => NOTE_ORDER.indexOf(a) - NOTE_ORDER.indexOf(b));
 
   w.appendChild(el('div', 'qhead', `<h2>Ghi chú của anh</h2><span class="meta">${ids.length} câu</span>`));
   if (!ids.length) {
@@ -1039,9 +1046,9 @@ const viewNotes = () => {
 
   for (const id of ids) {
     const card = el('button', 'notecard', `
-      <div class="h"><span class="id">${esc(id)}</span><span class="t">${esc(BY_ID.get(id)?.title ?? '')}</span></div>
+      <div class="h"><span class="id">${esc(id)}</span><span class="t">${esc(NOTE_BY_ID.get(id)?.title ?? '')}</span></div>
       <div class="b">${esc(state.notes[id])}</div>`);
-    card.onclick = () => go({ mode: 'giaoan', question: id });
+    card.onclick = () => go(isCdhId(id) ? { mode: 'cdh', cdhId: id } : { mode: 'giaoan', question: id });
     w.appendChild(card);
   }
   return w;
