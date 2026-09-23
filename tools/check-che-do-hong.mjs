@@ -127,3 +127,18 @@ if (errors.length) {
   process.exit(1);
 }
 console.log('Tất cả đạt yêu cầu.');
+
+// --stats: báo cáo số ký tự mỗi câu, đo đúng như phép kiểm MIN_CHARS ở trên
+// (q.body, không tính dòng heading "## CDH-NN-NN:"), cộng min/max toàn bộ.
+// Không đổi hành vi khi thiếu cờ này.
+if (process.argv.includes('--stats')) {
+  console.log('\nSố ký tự mỗi câu:');
+  let min = Infinity, max = -Infinity;
+  for (const [id, q] of all) {
+    const chars = q.body.join('\n').length;
+    console.log(`  ${id}: ${chars.toLocaleString()}`);
+    min = Math.min(min, chars);
+    max = Math.max(max, chars);
+  }
+  console.log(`\nMin–max: ${min.toLocaleString()}–${max.toLocaleString()}`);
+}

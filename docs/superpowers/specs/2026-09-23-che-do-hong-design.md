@@ -16,7 +16,7 @@ mô hình nhân quả đúng. Tài liệu tiếng Anh đã có (`lydiahallie/jav
 
 ## Mục tiêu
 
-Đưa số câu chế độ hỏng từ 14 lên **58–72** (tổng của bảng đợt bên dưới), ở độ sâu 6.000–8.500 ký tự mỗi câu (mảng 1 đạt 6.116–8.108), tổ chức theo
+Đưa số câu chế độ hỏng từ 14 lên **58–72** (tổng của bảng đợt bên dưới), ở độ sâu 6.000–8.500 ký tự mỗi câu (mảng 1 đạt 6.036–8.026, đo bằng `node tools/check-che-do-hong.mjs --stats`), tổ chức theo
 mảng kỹ thuật. Điểm khác biệt không nằm ở số lượng câu mà ở **cách tổ chức**: sắp theo chế độ
 hỏng trong production, không sắp theo chủ đề.
 
