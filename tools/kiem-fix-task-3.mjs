@@ -2,8 +2,13 @@
 /**
  * Kiểm hai chiều các finding của review Task 3 (CDH-01-05 đến 01-08).
  *   node tools/kiem-fix-task-3.mjs
- * Mỗi mệnh đề khẳng định một chuỗi SAI phải biến mất, hoặc một chuỗi ĐÚNG phải
- * có mặt trong che-do-hong/01-react-render.md. Thoát 0 khi tất cả đạt.
+ * Mỗi mệnh đề khẳng định một chuỗi SAI phải biến mất, hoặc một chuỗi MONG ĐỢI
+ * phải có mặt trong che-do-hong/01-react-render.md. Thoát 0 khi tất cả đạt.
+ *
+ * Giới hạn: script chỉ đọc byte trong file markdown, nên nó xác nhận việc thay
+ * chuỗi CÓ XẢY RA hay không. Nó không xác nhận được chuỗi đó có ĐÚNG SỰ THẬT
+ * không — ví dụ một nhãn DevTools viết sai vẫn cho kết quả đạt. Tính đúng đắn
+ * của nội dung phải kiểm bằng mã nguồn công cụ hoặc bằng tay.
  */
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -38,11 +43,19 @@ const cases = [
   ['present', 'R2 Important co duong vao cho Windows/Linux',      'Windows và Linux: menu ⋮ → More\ntools → Task Manager, hoặc `Shift+Esc`'],
   ['absent',  'R2 Keo vao   het "Hooks changed" in tran (05)',    '**"Hooks\nchanged"**'],
   ['absent',  'R2 Keo vao   het "Hooks changed" in tran (06)',    'có **"Hooks changed"**,'],
-  ['present', 'R2 Keo vao   co "Hooks changed: (…)" kem chu thich', '**"Hooks changed: (…)"**, trong ngoặc là chỉ số hook đã đổi'],
-  ['present', 'R2 Keo vao   co "Hooks changed: (…)" o CDH-01-06', 'có **"Hooks changed: (…)"**, không có dòng **"Props changed"**'],
+
   ['absent',  'R2 Cat lap   het cau lap hinh dang dung',          'Hình dạng đúng là **một** hàm dùng chung'],
   ['absent',  'R2 Cat lap   het cau lap "nhin y het nhau"',       'đếm thì hai trường hợp nhìn y hệt'],
   ['present', 'R2 Tuy chon  deps cua vi du co du onToggle',       '[onToggle, item.id]'],
+
+  // ── Fix round 3 ─────────────────────────────────────────────────────────────
+  // Nhan hooks cua DevTools di qua HookChangeSummary, khong dung .Key nen khong
+  // co ngoac: dang gon la `Hook 1 changed` / `Hooks 1 and 2 changed`, so dung
+  // truoc chu "changed" va hien thi 1-based.
+  ['absent',  'R3 Important het hinh dang "Hooks changed: (…)"',  'Hooks changed: (…)'],
+  ['absent',  'R3 Important het chu thich sai ve dau ngoac',      'trong ngoặc là chỉ số hook đã đổi'],
+  ['present', 'R3 Important co nhan that o CDH-01-05',            '**"Hooks 1 and 2 changed"** — DevTools đánh số hook từ 1'],
+  ['present', 'R3 Important co nhan that o CDH-01-06',            'có **"Hooks 1 and 2 changed"** (hook 1 là `hovered`, hook 2 là `useMemo`)'],
 ];
 
 let bad = 0;

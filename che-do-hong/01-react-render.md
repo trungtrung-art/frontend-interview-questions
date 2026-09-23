@@ -580,10 +580,10 @@ chạm gì → bấm một task trên track **Main**, đọc dòng trên cùng. 
 `Timer Fired` → đi tìm `setInterval`, không phải bài này.
 
 **2. Component nào là nguồn.** Profiler → ⚙ → **Record why each component rendered while
-profiling** → chọn một commit → chọn `OrderPanel` → mục **Why did this render?**.
-**"Hooks changed: (…)"**, trong ngoặc là chỉ số hook đã đổi y như cách DevTools in props → một
-hook state của chính nó tự đổi, nguồn ở ngay trong component này. **"The parent component
-rendered"** → cha mới là nguồn, lên một tầng rồi lặp lại bước này.
+profiling** → chọn một commit → chọn `OrderPanel` → mục **Why did this render?**. Thấy
+**"Hooks 1 and 2 changed"** — DevTools đánh số hook từ 1 theo thứ tự khai báo, ở đây hook 1 là
+`totals`, hook 2 là chính effect — thì một hook state của component tự đổi, nguồn nằm ngay trong
+nó. Thấy **"The parent component rendered"** thì cha mới là nguồn, lên một tầng rồi lặp lại.
 
 **3. Dep nào đổi.** Thêm tạm một effect không mảng deps, chỉ để so tham chiếu qua từng lần render:
 
@@ -728,9 +728,10 @@ commit — đọc **tỉ lệ** giữa hai bộ đếm.
 
 **2. Xác nhận đầu vào thật không đổi.** Profiler → ⚙ → **Record why each component rendered while
 profiling** → rê chuột → chọn một commit → chọn `RevenueReport` → mục **Why did this render?** chỉ
-có **"Hooks changed: (…)"**, không có dòng **"Props changed"** → `rows`, `from`, `to` giữ nguyên
-tham chiếu qua cả 31 commit, nên 43ms mỗi commit là công lặp lại nguyên vẹn. Thấy
-**"Props changed: (rows)"** thì cha đang tạo lại mảng `rows`; sửa ở cha trước, chưa đụng `useMemo`.
+có **"Hooks 1 and 2 changed"** (hook 1 là `hovered`, hook 2 là `useMemo`), không có dòng
+**"Props changed"** → `rows`, `from`, `to` giữ nguyên tham chiếu qua cả 31 commit, nên 43ms mỗi
+commit là công lặp lại nguyên vẹn. Thấy **"Props changed: (rows)"** thì cha đang tạo lại mảng
+`rows`; sửa ở cha trước, chưa đụng `useMemo`.
 
 **3. Phần đắt có đúng nằm trong `buildSeries` không.** Performance panel → Record trong lúc rê
 chuột → tab **Bottom-Up**, sắp theo **Self Time**. `buildSeries` đứng nhóm đầu → đúng chỗ. Không
