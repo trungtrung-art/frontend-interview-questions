@@ -309,11 +309,12 @@ kết quả của `ngu`.
 dưới cùng ("N requests"). 8 request cho 8 ký tự → không debounce, không huỷ. 2–3 request → đã có
 debounce, và con số này không nói gì về thứ tự, đừng dừng ở đây.
 
-**Chứng minh sai thứ tự.** Bật cột **Time** trong Network rồi so thời điểm bắt đầu cộng thời lượng
-của hai dòng: `q=ngu` gửi ở t=0 với Time 1.200ms thì kết thúc ở t=1.200, còn `q=nguyen+v` gửi ở
-t=700 với Time 180ms thì kết thúc ở t=880. Gửi sớm hơn mà kết thúc muộn hơn là bằng chứng trực
-tiếp response về không theo thứ tự gửi. Mạng nội bộ quá nhanh để tái hiện thì bật throttling trong
-Network panel (preset chậm, ví dụ `Slow 4G`) hoặc thêm độ trễ ngẫu nhiên ở API giả.
+**Chứng minh sai thứ tự.** Đọc cột **Waterfall** — rê chuột lên một thanh để thấy "Started at" và
+tổng thời lượng — rồi cộng hai số đó cho từng dòng: `q=ngu` bắt đầu ở t=0 và mất 1.200ms nên kết
+thúc ở t=1.200, còn `q=nguyen+v` bắt đầu ở t=700 và mất 180ms nên kết thúc ở t=880. Gửi sớm hơn mà
+kết thúc muộn hơn là bằng chứng trực tiếp response về không theo thứ tự gửi. Mạng nội bộ quá nhanh
+để tái hiện thì bật throttling trong Network panel (preset chậm, ví dụ `Slow 4G`) hoặc thêm độ trễ
+ngẫu nhiên ở API giả.
 
 **Chứng minh state bị ghi đè.** Log `'gửi', query` ở đầu effect và `'về', query, data.length`
 trong `.then`. `query` ở đây là biến đóng băng theo từng lần chạy effect nên nó cho biết response
@@ -443,9 +444,10 @@ bài → đọc hai dòng `POST .../views` kèm cột **Initiator**.
 **2. Đo trên production build.** `npm run build` rồi `npm run preview`, mở cùng bài: còn 1 request
 → phần "+1 ở dev" đúng là do StrictMode.
 
-**3. Đo phần lỗi thật.** Vẫn ở production build: mở bài → Back → Forward, đếm số `POST`. Ra 3 cho
-một bài thì lỗi còn nguyên, StrictMode chỉ là cái khuếch đại. Đây là phép đo quan trọng nhất: nó
-tách "triệu chứng ở dev" khỏi "lỗi ở production".
+**3. Đo phần lỗi thật.** Vẫn ở production build: mở bài → Back → Forward, đếm số `POST`. Ra 2 cho
+một bài thì lỗi còn nguyên — mỗi lần mount là một lần đếm, trong khi bài chỉ được xem một lần.
+StrictMode chỉ là cái khuếch đại. Đây là phép đo quan trọng nhất: nó tách "triệu chứng ở dev" khỏi
+"lỗi ở production".
 
 ### Cách sửa
 
@@ -517,4 +519,4 @@ nguyên khi đổi route) thì effect chạy lại, `done.current` đã là `tru
 - `CDH-01-03` — effect ở đó có cleanup đúng nên StrictMode không gây triệu chứng.
 - `CDH-01-02` — cùng chuyện instance: ở đó bị dùng lại ngoài ý muốn, ở đây bị mount lại nhiều hơn
   ứng viên tưởng.
-- Câu 39 trong giáo án.
+- Câu 35 và Câu 39 trong giáo án.
