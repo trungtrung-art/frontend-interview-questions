@@ -278,8 +278,8 @@ nhưng không sửa được việc đó?
 Hai vấn đề chồng lên nhau, gốc khác nhau.
 
 **Số request.** `query` nằm trong deps. Mỗi ký tự làm `query` đổi, React chạy cleanup của lần
-trước rồi chạy effect mới. 8 ký tự là 8 lần deps đổi, 8 lần `fetch` — đúng hành vi của `useEffect`,
-không phải lỗi React.
+trước — ở đây không có gì để chạy — rồi chạy effect mới. 8 ký tự là 8 lần deps đổi, 8 lần `fetch`,
+đúng hành vi của `useEffect`.
 
 **Thứ tự kết quả.** Effect cũ chỉ bị bỏ ở phía React. `fetch` thì đã bay ra mạng, và chuỗi
 `.then(setResults)` vẫn giữ tham chiếu tới `setResults` nên vẫn chạy khi response về. React không
@@ -378,3 +378,134 @@ chung gọi `setError` thì mỗi ký tự gõ sẽ nháy một lần "Lỗi m�
 - `CDH-01-01` — cùng chủ đề deps: ở đó object mới làm React tưởng đã đổi, ở đây deps đổi thật và
   vấn đề nằm ở phần dọn dẹp.
 - Câu 11 và Câu 12 trong giáo án.
+
+## CDH-01-04: Bộ đếm lượt xem tăng 2 mỗi lần mở bài, nhưng chỉ ở máy dev
+
+### Tình huống
+
+Trang chi tiết bài viết của blog nội bộ:
+
+```tsx
+useEffect(() => {
+  fetch(`/api/posts/${postId}/views`, { method: 'POST' });
+}, [postId]);
+```
+
+Ở máy dev, mở bài 17 thì bảng `post_views` thêm 2 dòng, `views` nhảy từ 41 lên 43, và Network
+panel thấy 2 request `POST /api/posts/17/views` cùng payload cách nhau 3ms. Trên bản production đã
+deploy, mở đúng bài đó thì thêm đúng 1 dòng. Một tuần sau, log production cho thấy tổng `views`
+cao hơn số phiên trong analytics khoảng 1,8 lần, tập trung ở nhóm hay bấm nút Back.
+
+### Câu hỏi
+
+Vì sao dev tăng 2 mà production tăng 1, và vì sao gỡ `<StrictMode>` là cách sửa sai kể cả khi nó
+làm con số ở dev đúng ngay?
+
+### Thực sự đang xảy ra gì
+
+Từ React 18, `<StrictMode>` ở **môi trường phát triển** cố tình mount hai lần: chạy effect, chạy
+cleanup, rồi chạy effect lại. Production build không làm việc này, nên chênh lệch dev/production
+ở đây là đúng theo thiết kế.
+
+Lần chạy lại là để React kiểm xem effect có chịu được việc bị gỡ rồi gắn lại không. Effect viết
+đúng thì cleanup hoàn tác hết những gì nó đã làm, nên chạy hai lần cho cùng kết quả như chạy một
+lần. Effect này không có cleanup và cũng **không thể** có — một `POST` đã tới server thì không
+rút lại được.
+
+Nên "+2 ở dev" không phải lỗi của StrictMode. Nó chỉ làm lộ một điều đã đúng từ trước: component
+ghi một tác dụng phụ không hoàn tác được vào mỗi lần effect chạy, mà số lần chạy do React quyết
+định chứ không do lập trình viên.
+
+Ở production, số lần đó bằng 1 cho **mỗi lần mount**, và mount không chỉ xảy ra một lần: Back rồi
+Forward với client-side routing làm component unmount rồi mount lại, `key` ở cha đổi cũng vậy.
+React 19.2 còn thêm `<Activity>` — cây bị ẩn thì cleanup chạy, hiện lại thì effect chạy lại, ở
+production chứ không riêng dev. Tỉ lệ 1,8 lần trong log là tổng của những lần đó.
+
+### Cách chứng minh
+
+**1. Xác nhận đúng là StrictMode, không phải gọi hai chỗ.** Network panel → lọc `Fetch/XHR` → mở
+bài → đọc hai dòng `POST .../views` kèm cột **Initiator**.
+
+- Cùng URL, cùng body, cách nhau dưới 10ms, cùng một Initiator → StrictMode.
+- Cách nhau hàng trăm ms, hoặc khác `postId`, hoặc khác Initiator → **không** phải StrictMode:
+  component render ở hai chỗ, hoặc một effect khác cũng gọi. Kiểm chéo ở Components panel, chỉ được
+  có một node `PostDetail`.
+
+**2. Đo trên production build.** `npm run build` rồi `npm run preview`, mở cùng bài: còn 1 request
+→ phần "+1 ở dev" đúng là do StrictMode.
+
+**3. Đo phần lỗi thật.** Vẫn ở production build: mở bài → Back → Forward, đếm số `POST`. Ra 3 cho
+một bài thì lỗi còn nguyên, StrictMode chỉ là cái khuếch đại. Đây là phép đo quan trọng nhất: nó
+tách "triệu chứng ở dev" khỏi "lỗi ở production".
+
+### Cách sửa
+
+Gốc vấn đề: đếm lượt xem không phải việc của vòng đời render.
+
+**Đưa tác dụng phụ ra khỏi client** là hướng sạch nhất — đếm ở server khi phục vụ request trang.
+Không có effect thì không có chuyện chạy lại.
+
+**Hoặc làm nó idempotent**, bằng khoá khử trùng mô tả *lượt xem* chứ không mô tả lần chạy effect:
+
+```tsx
+headers: { 'Idempotency-Key': `${sessionId}:${postId}` }
+```
+
+`sessionId` sinh một lần mỗi phiên, cất ngoài component. Server thấy khoá đã ghi thì bỏ qua, nên
+StrictMode chạy hai lần cũng chỉ ra một dòng, Back/Forward trong cùng phiên cũng vậy.
+
+**Hoặc gắn vào sự kiện thật:** nếu "lượt xem" nghĩa là người dùng có đọc, bắn nó từ
+`IntersectionObserver` khi thân bài hiện trên màn hình quá 2 giây — sự kiện do người dùng gây ra,
+không do React quyết định.
+
+### Vì sao cách sửa hiển nhiên lại sai
+
+**Gỡ `<StrictMode>` khỏi `main.tsx`.** Con số ở dev đúng ngay, và đó là toàn bộ thứ nhận được.
+Mất đúng công cụ phát hiện loại lỗi này: mọi effect thiếu cleanup viết sau đó — listener không gỡ,
+`setInterval` không clear, subscription không huỷ — đều chạy êm ở dev cho tới khi rò rỉ ở
+production. Lỗi thật thì không đụng tới: tỉ lệ 1,8 lần trong log production không đổi chút nào, vì
+production chưa bao giờ chạy StrictMode.
+
+**Chặn bằng cờ `useRef`** — bản chép đi chép lại nhiều nhất:
+
+```tsx
+const done = useRef(false);
+useEffect(() => {
+  if (done.current) return;
+  done.current = true;
+  fetch(`/api/posts/${postId}/views`, { method: 'POST' });
+}, [postId]);
+```
+
+Sai ở hai tầng. Một, `ref` sống qua cả cleanup lẫn lần chạy lại của StrictMode nên nó chỉ bịt
+miệng bài kiểm — y như tắt StrictMode nhưng khó nhận ra hơn vì StrictMode vẫn còn bật. Hai, nó phá
+hành vi đúng của deps: `postId` đổi mà component không unmount (bài mở trong modal, layout giữ
+nguyên khi đổi route) thì effect chạy lại, `done.current` đã là `true`, bài thứ hai không bao giờ
+được đếm. Đổi lỗi đếm thừa lấy lỗi đếm thiếu, mà đếm thiếu thì không ai báo.
+
+### Đánh đổi
+
+- Khử trùng bằng `Idempotency-Key` cần server lưu khoá đã thấy: thêm một bảng hoặc key Redis có
+  TTL. Đổi độ phức tạp hạ tầng lấy tính đúng.
+- Khoá theo `(phiên, bài)` còn đổi cả định nghĩa sản phẩm: mở lại bài 5 lần trong phiên tính 1 lượt
+  thay vì 5 — phải chốt với người đặt yêu cầu.
+- Đếm ở server chính xác nhất nhưng bỏ lỡ điều hướng phía client.
+
+### Câu đào sâu
+
+- "StrictMode còn gọi hai lần những gì ngoài effect?" Chỗ hay gãy: chỉ nhớ effect. Còn hàm render,
+  hàm khởi tạo của `useState`, hàm updater truyền vào `setState` và hàm tính của `useMemo` — để lộ
+  code không thuần trong lúc render.
+- "Effect này đã idempotent rồi thì còn cần cleanup không?" Chỗ hay gãy: gộp hai khái niệm làm một.
+  Idempotent là chạy nhiều lần cho cùng kết quả, cleanup là hoàn tác. `fetch` đang bay vẫn nên huỷ
+  trong cleanup.
+- "Bỏ `<StrictMode>` rồi thì ở production React có bao giờ tự chạy lại effect không?" Chỗ hay gãy:
+  trả lời chắc nịch "không bao giờ". Có — `<Activity>` ẩn một cây thì cleanup chạy, hiện lại thì
+  effect chạy lại; và mọi lần mount lại do điều hướng đều là một lần chạy nữa.
+
+### Nối với
+
+- `CDH-01-03` — effect ở đó có cleanup đúng nên StrictMode không gây triệu chứng.
+- `CDH-01-02` — cùng chuyện instance: ở đó bị dùng lại ngoài ý muốn, ở đây bị mount lại nhiều hơn
+  ứng viên tưởng.
+- Câu 39 trong giáo án.
