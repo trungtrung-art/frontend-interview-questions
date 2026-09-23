@@ -33,8 +33,9 @@ Bộ tài liệu này tập hợp **200+ câu hỏi phỏng vấn** Frontend v�
 | 07 | [07-html-css-advanced.md](./07-html-css-advanced.md) | Accessibility, Flexbox, Grid, Modern CSS | 35 |
 | 08 | [08-testing-best-practices.md](./08-testing-best-practices.md) | Testing strategies, React Testing Library | 35 |
 | 09 | [09-algorithms.md](./09-algorithms.md) | Bảng tra cứu 49 thuật toán theo 10 nhóm | — |
+| 10 | [che-do-hong/](./che-do-hong/) | Câu hỏi theo chế độ hỏng trong production | 12 |
 
-**Tổng cộng: 265 câu hỏi** — 245 câu trắc nghiệm có chấm điểm và 20 câu behavioral
+**Tổng cộng: 277 câu hỏi** — 245 câu trắc nghiệm có chấm điểm, 20 câu behavioral và 12 câu chế độ hỏng
 
 ### Giáo án lý thuyết
 
@@ -242,16 +243,20 @@ chuyển sang nút xuất/nhập JSON thủ công. Xem thêm [notes/README.md](.
 ### Kiểm thử
 
 ```bash
-node tools/check-script-safety.mjs   # không cần cài gì
+npm install                    # chỉ cần một lần, cài jsdom
 
-npm install jsdom                    # chỉ cần một lần
-node tools/e2e.mjs
+npm run check                  # cấu trúc & chất lượng tối thiểu của che-do-hong/, không cần cài gì
+npm run check:script-safety    # không cần cài gì
+npm run e2e                    # cần đã `npm install`
 ```
 
-`check-script-safety.mjs` soi các chuỗi `<script`, `</script` và `<!--` còn sót trong khối
+`check:script-safety` soi các chuỗi `<script`, `</script` và `<!--` còn sót trong khối
 `<script>`. Nội dung nhúng có đủ cả ba (code ví dụ dạy về `defer`, `async`, XSS), mà chỉ cần
 một chuỗi lọt là trình duyệt đóng thẻ sai chỗ và đổ nửa file ra màn hình thành chữ.
 `build.mjs` cũng tự chạy phép kiểm này và từ chối ghi file nếu có chuỗi lọt.
+
+`check` soi `che-do-hong/`: đủ 9 mục đúng thứ tự, định danh không trùng, độ dài tối thiểu,
+và mọi link trong "Nối với" trỏ tới định danh có thật.
 
 Mở trang bằng DOM thật, bấm qua từng chế độ, làm thử một câu trắc nghiệm và viết một ghi chú,
 rồi đối chiếu kết quả trên DOM lẫn trong `localStorage`. Nên chạy sau mỗi lần `node build.mjs`.
@@ -265,7 +270,9 @@ rồi đối chiếu kết quả trên DOM lẫn trong `localStorage`. Nên ch�
 | `tools/vendor/` | marked và highlight.js nhúng sẵn |
 | `tools/e2e.mjs` | Kiểm thử trang đã build bằng DOM thật |
 | `tools/check-script-safety.mjs` | Soi chuỗi làm đóng thẻ `<script>` sớm |
+| `tools/check-che-do-hong.mjs` | Kiểm cấu trúc & chất lượng tối thiểu của `che-do-hong/` |
 | `tools/notes-to-md.mjs` | Sinh `notes/GHI-CHU.md` từ ghi chú |
+| `che-do-hong/` | Nguồn câu hỏi chế độ hỏng, gộp vào trang qua `build.mjs` |
 | `notes/` | Ghi chú và tiến độ cá nhân |
 | `docs/index.html` | Kết quả, được commit để GitHub Pages phục vụ |
 

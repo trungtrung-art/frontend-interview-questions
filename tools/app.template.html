@@ -226,6 +226,12 @@ h3.blk{font-size:13px; letter-spacing:.08em; text-transform:uppercase; color:var
   font-size:.875em; background:var(--sunk); padding:1.5px 5px; border-radius:3px;
   border:1px solid var(--line-soft);
 }
+.prose .cdhlink{
+  font-family:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+  font-size:.875em; background:var(--sunk); padding:1.5px 5px; border-radius:3px;
+  border:1px solid var(--line-soft); color:var(--accent); cursor:pointer;
+}
+.prose .cdhlink:hover{border-color:var(--accent); background:var(--accent-soft)}
 .prose pre{
   background:var(--sunk); border:1px solid var(--line); border-radius:var(--radius);
   padding:14px 16px; overflow-x:auto; margin:0 0 16px; font-size:12.8px; line-height:1.6;
@@ -445,6 +451,14 @@ const MD = { giaoan: __MD_GIAOAN__, playbook: __MD_PLAYBOOK__, algo: __MD_ALGO__
 const QUIZ = __QUIZ_DATA__;
 const QUIZ_BY_ID = new Map(QUIZ.map(q => [q.id, q]));
 const QUIZ_TOPICS = [...new Set(QUIZ.map(({ topic }) => topic))];
+const CDH = __CDH_DATA__;
+const CDH_BY_ID = new Map(CDH.map(q => [q.id, q]));
+const CDH_FILES = [...new Map(CDH.map(q => [q.file, q.fileTitle])).entries()];
+const CDH_ORDER = [
+  'Tình huống', 'Câu hỏi', 'Thực sự đang xảy ra gì', 'Cách chứng minh',
+  'Cách sửa', 'Vì sao cách sửa hiển nhiên lại sai', 'Đánh đổi',
+  'Câu đào sâu', 'Nối với',
+];
 
 /* ===================== phân tách giáo án ===================== */
 const parseGiaoAn = md => {
@@ -481,6 +495,13 @@ const DOCSECS = ALL_SECS
 const QUESTIONS = SECTIONS.flatMap(({ questions }) => questions);
 const BY_ID = new Map(QUESTIONS.map(q => [q.id, q]));
 const shortSec = t => t.replace(/^Phần\s*[\d.]+:\s*/, '').replace(/^Phụ lục:\s*/, 'Phụ lục ');
+
+// state.notes gộp chung hai không gian id (giáo án "Câu N" và chế độ hỏng
+// "CDH-NN-NN"), nên ghi chú cần một tra cứu gộp cả hai để lấy tiêu đề và một
+// thứ tự gộp để sắp xếp: giáo án theo thứ tự của nó, rồi tới chế độ hỏng.
+const NOTE_BY_ID = new Map([...BY_ID, ...CDH_BY_ID]);
+const NOTE_ORDER = [...QUESTIONS.map(({ id }) => id), ...CDH.map(({ id }) => id)];
+const isCdhId = id => /^CDH-\d{2}-\d{2}$/.test(id);
 
 /* ===================== tiện ích ===================== */
 const ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
@@ -548,6 +569,7 @@ const state = {
   section: null,
   question: null,
   docsec: null,
+  cdhId: null,
   filter: 'all',
   query: '',
   route: LS.get('route', null),
@@ -634,6 +656,7 @@ const nextQuestion = () => {
 const MODES = [
   { id: 'today', label: 'Hôm nay' },
   { id: 'giaoan', label: 'Giáo án' },
+  { id: 'cdh', label: 'Chế độ hỏng' },
   { id: 'playbook', label: 'Playbook' },
   { id: 'quiz', label: 'Trắc nghiệm' },
   { id: 'algo', label: 'Thuật toán' },
@@ -647,6 +670,7 @@ const modeTick = id => {
   }
   if (id === 'quiz') return `${qzDone()}/${QUIZ.length}`;
   if (id === 'notes') return `${noteCount()}`;
+  if (id === 'cdh') return `${CDH.filter(q => statOf(q.id) !== 'none').length}/${CDH.length}`;
   return '';
 };
 
@@ -700,6 +724,7 @@ const go = patch => {
     state.docsec = null;
   }
   if (patch.mode && patch.mode !== 'quiz') state.quiz = null;
+  if (patch.mode && patch.mode !== 'cdh') state.cdhId = null;
   closeRail();
   draw();
   toTop();
@@ -718,6 +743,7 @@ const draw = () => {
   const views = {
     today: viewToday,
     giaoan: viewList,
+    cdh: viewCdh,
     playbook: () => viewDoc(MD.playbook),
     quiz: viewQuiz,
     algo: () => viewDoc(MD.algo),
@@ -929,6 +955,28 @@ const viewList = () => {
 /* ===================== màn hình: một câu ===================== */
 const RATINGS = [['known', 'Biết rõ'], ['vague', 'Mơ hồ'], ['unknown', 'Chưa biết']];
 
+const noteBox = (id) => {
+  const box = el('div', 'notebox', '<div class="nhead"><span class="t">Ghi chú của anh</span><span class="st"></span></div>');
+  const status = box.querySelector('.st');
+  const area = el('textarea');
+  area.placeholder = 'Viết lại bằng lời của mình, ghi chỗ chưa hiểu, hoặc dán ví dụ từ dự án thật…';
+  area.value = state.notes[id] ?? '';
+  area.setAttribute('aria-label', `Ghi chú cho ${id}`);
+  let timer = null;
+  area.oninput = () => {
+    state.notes[id] = area.value;
+    saveNotes();
+    status.textContent = 'đang lưu…';
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      status.textContent = 'đã lưu';
+      setTimeout(() => { status.textContent = ''; }, 1600);
+    }, 700);
+  };
+  box.appendChild(area);
+  return box;
+};
+
 const viewQuestion = q => {
   const w = el('div', 'reading');
   if (!q) {
@@ -964,25 +1012,7 @@ const viewQuestion = q => {
   w.appendChild(rate);
   w.appendChild(render(q.body.join('\n')));
 
-  const box = el('div', 'notebox', '<div class="nhead"><span class="t">Ghi chú của anh</span><span class="st"></span></div>');
-  const status = box.querySelector('.st');
-  const area = el('textarea');
-  area.placeholder = 'Viết lại bằng lời của mình, ghi chỗ chưa hiểu, hoặc dán ví dụ từ dự án thật…';
-  area.value = state.notes[q.id] ?? '';
-  area.setAttribute('aria-label', `Ghi chú cho ${q.id}`);
-  let timer = null;
-  area.oninput = () => {
-    state.notes[q.id] = area.value;
-    saveNotes();
-    status.textContent = 'đang lưu…';
-    clearTimeout(timer);
-    timer = setTimeout(() => {
-      status.textContent = 'đã lưu';
-      setTimeout(() => { status.textContent = ''; }, 1600);
-    }, 700);
-  };
-  box.appendChild(area);
-  w.appendChild(box);
+  w.appendChild(noteBox(q.id));
 
   const nav = el('div', 'qnav');
   for (const [dir, target, cls] of [['Câu trước', QUESTIONS[idx - 1], 'navbtn'], ['Câu sau', QUESTIONS[idx + 1], 'navbtn next']]) {
@@ -1002,11 +1032,18 @@ const viewDoc = md => {
   return w;
 };
 
+// id không nằm trong không gian nào (câu đã bị xoá/đổi số) phải xếp về CUỐI,
+// không phải đầu — indexOf trả -1 cho id lạ, nên dồn -1 thành +Infinity trước
+// khi so sánh. sort() ổn định (stable) theo đặc tả ES2019+, nên các id lạ giữ
+// nguyên thứ tự tương đối với nhau.
+const noteOrderOf = id => { const i = NOTE_ORDER.indexOf(id); return i === -1 ? Infinity : i; };
+const noteTitleOf = id => NOTE_BY_ID.get(id)?.title ?? `${id} · câu không còn tồn tại`;
+
 const viewNotes = () => {
   const w = el('div');
   const ids = Object.keys(state.notes)
     .filter(hasNote)
-    .sort((a, b) => QUESTIONS.findIndex(({ id }) => id === a) - QUESTIONS.findIndex(({ id }) => id === b));
+    .sort((a, b) => noteOrderOf(a) - noteOrderOf(b));
 
   w.appendChild(el('div', 'qhead', `<h2>Ghi chú của anh</h2><span class="meta">${ids.length} câu</span>`));
   if (!ids.length) {
@@ -1016,9 +1053,9 @@ const viewNotes = () => {
 
   for (const id of ids) {
     const card = el('button', 'notecard', `
-      <div class="h"><span class="id">${esc(id)}</span><span class="t">${esc(BY_ID.get(id)?.title ?? '')}</span></div>
+      <div class="h"><span class="id">${esc(id)}</span><span class="t">${esc(noteTitleOf(id))}</span></div>
       <div class="b">${esc(state.notes[id])}</div>`);
-    card.onclick = () => go({ mode: 'giaoan', question: id });
+    card.onclick = () => go(isCdhId(id) ? { mode: 'cdh', cdhId: id } : { mode: 'giaoan', question: id });
     w.appendChild(card);
   }
   return w;
@@ -1175,6 +1212,86 @@ const viewQuizDone = () => {
   back.onclick = () => { state.quiz = null; draw(); };
   actions.appendChild(back);
   w.appendChild(actions);
+  return w;
+};
+
+/* ===================== chế độ hỏng ===================== */
+const viewCdh = () => {
+  if (state.cdhId) return viewCdhOne(CDH_BY_ID.get(state.cdhId));
+  const w = el('div');
+  w.appendChild(el('div', 'qhead',
+    `<h2>Chế độ hỏng</h2><span class="meta">${CDH.length} câu · ${CDH_FILES.length} mảng</span>`));
+  w.appendChild(el('div', 'hero', `<p>Mỗi câu bắt đầu từ một triệu chứng có số liệu cụ thể rồi
+    truy ngược về cơ chế. Khác với trắc nghiệm, những câu này không học thuộc được.</p>`));
+  for (const [file, fileTitle] of CDH_FILES) {
+    w.appendChild(el('h3', 'blk', esc(fileTitle)));
+    const list = el('div', 'qlist');
+    for (const q of CDH.filter(x => x.file === file)) {
+      const btn = el('button', 'qrow', `
+        <span class="id">${esc(q.id.replace('CDH-', ''))}</span>
+        <span class="ttl">${esc(q.title)}</span>
+        <span class="tags">${hasNote(q.id) ? '<span class="hasnote">ghi chú</span>' : ''}<span class="pip" data-st="${statOf(q.id)}"></span></span>`);
+      btn.dataset.st = statOf(q.id);
+      btn.onclick = () => go({ mode: 'cdh', cdhId: q.id });
+      list.appendChild(btn);
+    }
+    w.appendChild(list);
+  }
+  return w;
+};
+
+const viewCdhOne = (q) => {
+  const w = el('div', 'reading');
+  if (!q) { w.appendChild(el('div', 'empty', 'Không tìm thấy câu này.')); return w; }
+
+  const crumb = el('div', 'crumb');
+  const back = el('button', '', '← Danh sách');
+  back.onclick = () => go({ mode: 'cdh', cdhId: null });
+  crumb.append(back, '·', esc(q.fileTitle));
+  w.appendChild(crumb);
+
+  w.appendChild(el('div', 'qid', esc(q.id)));
+  w.appendChild(el('h2', 'qtitle', esc(q.title)));
+
+  const rate = el('div', 'rate', '<span class="lbl">Tự chấm</span>');
+  for (const [value, label] of RATINGS) {
+    const btn = el('button', 'rbtn', label);
+    btn.dataset.v = value;
+    btn.setAttribute('aria-pressed', statOf(q.id) === value);
+    btn.onclick = () => {
+      if (state.status[q.id] === value) delete state.status[q.id];
+      else state.status[q.id] = value;
+      saveProgress();
+      draw();
+    };
+    rate.appendChild(btn);
+  }
+  w.appendChild(rate);
+
+  for (const name of CDH_ORDER) {
+    const body = q.sections[name];
+    if (!body) continue;
+    w.appendChild(el('h3', 'blk', esc(name)));
+    const box = render(body);
+    if (name === 'Nối với') {
+      for (const a of box.querySelectorAll('a')) {
+        const id = (a.getAttribute('href') ?? '').replace('#', '').toUpperCase();
+        if (!CDH_BY_ID.has(id)) continue;
+        a.href = '#';
+        a.onclick = (e) => { e.preventDefault(); go({ mode: 'cdh', cdhId: id }); };
+      }
+      for (const code of box.querySelectorAll('code')) {
+        const id = code.textContent.trim();
+        if (!/^CDH-\d{2}-\d{2}$/.test(id) || !CDH_BY_ID.has(id)) continue;
+        const btn = el('button', 'cdhlink', esc(id));
+        btn.onclick = () => go({ mode: 'cdh', cdhId: id });
+        code.replaceWith(btn);
+      }
+    }
+    w.appendChild(box);
+  }
+
+  w.appendChild(noteBox(q.id));
   return w;
 };
 

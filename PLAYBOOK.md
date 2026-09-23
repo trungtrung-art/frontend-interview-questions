@@ -14,6 +14,7 @@ Mọi số câu trong playbook này trỏ thẳng tới câu tương ứng trong
 | 2 | [Bản đồ chủ đề → câu hỏi](#2-bản-đồ-chủ-đề--câu-hỏi) | Khi ôn, để biết đọc câu nào |
 | 3 | [Sáu dạng câu hỏi và khung trả lời](#3-sáu-dạng-câu-hỏi-và-khung-trả-lời) | Khi luyện nói |
 | 4 | [Bẫy hay trượt ở vòng Senior](#4-bẫy-hay-trượt-ở-vòng-senior) | Đọc kỹ 1 ngày trước |
+| 4b | [Luyện theo chế độ hỏng](#4b-luyện-theo-chế-độ-hỏng) | Khi đã nắm lý thuyết, luyện phần đào sâu |
 | 5 | [Cây follow-up](#5-cây-follow-up) | Khi tự kiểm tra độ sâu |
 | 6 | [Số liệu và tên riêng phải thuộc](#6-số-liệu-và-tên-riêng-phải-thuộc) | Liếc 30 phút trước |
 | 7 | [Sáu câu chuyện dự án cần chuẩn bị](#7-sáu-câu-chuyện-dự-án-cần-chuẩn-bị) | Viết trước, đừng ứng biến |
@@ -265,6 +266,18 @@ Mỗi dòng là một câu trả lời nghe có vẻ đúng nhưng để lộ l�
 
 ---
 
+## 4b. Luyện theo chế độ hỏng
+
+26 câu dạng "đáng lẽ phải chạy mà lại hỏng" — 14 câu nằm trong giáo án và 12 câu trong
+[che-do-hong/](./che-do-hong/). Đây là dạng câu người phỏng vấn dùng để chặn câu trả lời học
+thuộc, nên luyện riêng.
+
+Cách luyện: đọc phần **Tình huống** rồi dừng lại, tự trả lời trước khi mở phần **Thực sự đang
+xảy ra gì**. Nếu không nói được cách chứng minh bằng DevTools thì coi như chưa thuộc, dù đã
+đoán đúng nguyên nhân.
+
+---
+
 ## 5. Cây Follow-up
 
 Câu mở đầu thường dễ. Điểm số quyết định ở nhánh thứ hai và thứ ba. Tự hỏi mình theo các cây dưới đây — nếu gãy ở đâu thì đọc lại câu ghi kèm.
@@ -391,6 +404,7 @@ Hỏi theo chủ đề anh thật sự quan tâm, đừng đọc thuộc cả da
 | [ly-thuyet/01-giao-an-4-ngay-phong-van-frontend.md](./ly-thuyet/01-giao-an-4-ngay-phong-van-frontend.md) | 133 câu có đáp án đầy đủ, chín phần | Nguồn chính để học |
 | [01-javascript-questions.md](./01-javascript-questions.md) → [08-testing-best-practices.md](./08-testing-best-practices.md) | ~255 câu trắc nghiệm bốn lựa chọn | Tự kiểm tra nhanh, lấp lỗ hổng nền |
 | [09-algorithms.md](./09-algorithms.md) | 49 thuật toán, độ phức tạp, link mô phỏng | Chuẩn bị vòng live coding |
+| [che-do-hong/](./che-do-hong/) | 12 câu chế độ hỏng, đào sâu tới cơ chế và cách chứng minh bằng DevTools | Luyện dạng câu chặn trả lời học thuộc — xem §4b |
 | [find-unclosed-tags.js](./find-unclosed-tags.js) | Một bài live coding giải chi tiết bằng stack | Luyện cách vừa code vừa nói |
 | [glossary.md](./glossary.md) | Từ vựng kỹ thuật Anh–Việt A→Z | Khi phỏng vấn bằng tiếng Anh |
 | [en/](./en/) | Bản tiếng Anh của tám file trắc nghiệm | Phỏng vấn công ty nước ngoài |

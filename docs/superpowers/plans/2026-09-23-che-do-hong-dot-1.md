@@ -193,7 +193,7 @@ Expected: thoát mã 1, in ra 4 lỗi — thiếu mục, dưới 2.500 ký tự,
 
 `che-do-hong/README.md`:
 
-```markdown
+````markdown
 # Câu hỏi chế độ hỏng
 
 Bộ câu hỏi tổ chức theo **chế độ hỏng trong production**, không theo chủ đề. Mỗi câu bắt đầu từ
@@ -227,17 +227,17 @@ node tools/check-che-do-hong.mjs
 
 Soi đủ 9 mục và đúng thứ tự, định danh không trùng, độ dài tối thiểu 2.500 ký tự, mục
 "Câu đào sâu" có ít nhất 2 ý, và mọi link trong "Nối với" trỏ tới định danh có thật.
-```
+````
 
 `che-do-hong/01-react-render.md`:
 
-```markdown
+````markdown
 # Mảng 1 — React render và cập nhật
 
 Mười hai chế độ hỏng quanh việc React quyết định render lại cái gì và khi nào.
 
 ---
-```
+````
 
 - [ ] **Step 5: Chạy trên thư mục thật**
 
@@ -504,12 +504,33 @@ Trong phần báo cáo cuối file, thêm:
 console.log(`  chế độ hỏng    ${cdh.length} câu`);
 ```
 
-- [ ] **Step 3: Chạy build để xác nhận phân tách đúng**
+- [ ] **Step 3: Xác nhận phân tách đúng, chưa chạy build đầy đủ**
 
-Run: `node build.mjs`
-Expected: dòng `chế độ hỏng    12 câu`. Nếu ra 0 thì regex heading sai; nếu ra số khác 12 thì file có câu viết sai khuôn.
+Chạy `node build.mjs` lúc này sẽ ném `Template thiếu chỗ cắm __CDH_DATA__` **trước khi** in
+báo cáo, nên không kiểm được số câu bằng cách đó. Kiểm riêng phần phân tách:
 
-Build sẽ **lỗi** ở bước này vì template chưa có `__CDH_DATA__` — đó là đúng, sang bước sau.
+```bash
+node --input-type=module -e "
+const m = await import('./build.mjs').catch(e => { console.log('build ném:', e.message); });
+" 2>/dev/null || true
+
+node --input-type=module -e "
+import { readFileSync, readdirSync } from 'node:fs';
+const SEC = ['Tình huống','Câu hỏi','Thực sự đang xảy ra gì','Cách chứng minh','Cách sửa','Vì sao cách sửa hiển nhiên lại sai','Đánh đổi','Câu đào sâu','Nối với'];
+let n = 0, bad = [];
+for (const f of readdirSync('che-do-hong').filter(x => /^\\d{2}-.+\\.md\$/.test(x))) {
+  const text = readFileSync('che-do-hong/' + f, 'utf8');
+  for (const m of text.matchAll(/^## (CDH-\\d{2}-\\d{2}):/gm)) n++;
+  for (const s of SEC) if (!text.includes('### ' + s)) bad.push(f + ' thiếu ' + s);
+}
+console.log('phân tách được', n, 'câu');
+if (bad.length) { console.log(bad.join('\\n')); process.exit(1); }
+"
+```
+
+Expected: `phân tách được 12 câu`, không dòng nào báo thiếu mục.
+
+Việc chạy `node build.mjs` đầy đủ nằm ở Step 7, sau khi template đã có chỗ cắm.
 
 - [ ] **Step 4: Thêm state và dọn state khi đổi chế độ**
 
