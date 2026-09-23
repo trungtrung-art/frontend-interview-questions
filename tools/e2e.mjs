@@ -73,6 +73,12 @@ check('mở được một câu chế độ hỏng', Boolean($('.qtitle')));
 check('có đủ 9 mục', $$('.blk').length >= 9);
 check('có ô ghi chú', Boolean($('.notebox textarea')));
 
+const cdhLink = $('.cdhlink');
+const cdhTarget = cdhLink?.textContent.trim() ?? '';
+check('mục "Nối với" có phần tử bấm được mang định danh CDH', /^CDH-\d{2}-\d{2}$/.test(cdhTarget));
+cdhLink?.click();
+check('bấm "Nối với" chuyển đúng sang câu đó', $('.qid')?.textContent.trim() === cdhTarget);
+
 byText('.mode', 'Trắc nghiệm')?.click();
 check('Trắc nghiệm: thẻ chọn bộ', $$('.tcard').length >= 8);
 byText('.chip', '10 câu')?.click();

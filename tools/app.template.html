@@ -226,6 +226,12 @@ h3.blk{font-size:13px; letter-spacing:.08em; text-transform:uppercase; color:var
   font-size:.875em; background:var(--sunk); padding:1.5px 5px; border-radius:3px;
   border:1px solid var(--line-soft);
 }
+.prose .cdhlink{
+  font-family:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+  font-size:.875em; background:var(--sunk); padding:1.5px 5px; border-radius:3px;
+  border:1px solid var(--line-soft); color:var(--accent); cursor:pointer;
+}
+.prose .cdhlink:hover{border-color:var(--accent); background:var(--accent-soft)}
 .prose pre{
   background:var(--sunk); border:1px solid var(--line); border-radius:var(--radius);
   padding:14px 16px; overflow-x:auto; margin:0 0 16px; font-size:12.8px; line-height:1.6;
@@ -1259,6 +1265,13 @@ const viewCdhOne = (q) => {
         if (!CDH_BY_ID.has(id)) continue;
         a.href = '#';
         a.onclick = (e) => { e.preventDefault(); go({ mode: 'cdh', cdhId: id }); };
+      }
+      for (const code of box.querySelectorAll('code')) {
+        const id = code.textContent.trim();
+        if (!/^CDH-\d{2}-\d{2}$/.test(id) || !CDH_BY_ID.has(id)) continue;
+        const btn = el('button', 'cdhlink', esc(id));
+        btn.onclick = () => go({ mode: 'cdh', cdhId: id });
+        code.replaceWith(btn);
       }
     }
     w.appendChild(box);
