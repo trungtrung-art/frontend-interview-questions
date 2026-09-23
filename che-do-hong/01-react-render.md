@@ -541,9 +541,10 @@ function OrderPanel({ orders }) {
 }
 ```
 
-Chrome Task Manager (Shift+Esc): cột **CPU** của tab đứng quanh 70 trong khi không ai chạm vào
-trang. Profiler ghi 3 giây: **412 commit** cách đều nhau, mỗi commit 2–4ms và chỉ chứa đúng
-`OrderPanel` cùng `Summary`. Bản production không in gì ra Console.
+Chrome Task Manager (menu ⋮ → More tools → Task Manager; Windows và Linux có thêm phím tắt
+Shift+Esc, macOS thì không): cột **CPU** của tab đứng quanh 70 trong khi không ai chạm vào trang.
+Profiler ghi 3 giây: **412 commit** cách đều nhau, mỗi commit 2–4ms và chỉ chứa đúng `OrderPanel`
+cùng `Summary`. Bản production không in gì ra Console.
 
 ### Câu hỏi
 
@@ -574,9 +575,9 @@ xảy ra khi vòng lặp chạy đồng bộ, qua `useLayoutEffect`.
 ### Cách chứng minh
 
 **1. React tự nuôi vòng lặp, hay có timer bắn state?** Performance panel → Record 3 giây, không
-chạm gì → bấm một task trên track **Main**, đọc dòng trên cùng. Sự kiện **Message** gọi
-`performWorkUntilDeadline` → Scheduler của React tự lên lịch vòng tiếp theo. **Timer Fired** → đi
-tìm `setInterval`, không phải bài này.
+chạm gì → bấm một task trên track **Main**, đọc dòng trên cùng. Dòng đó là `Event: message` gọi
+`performWorkUntilDeadline` → Scheduler của React tự lên lịch vòng tiếp theo. Dòng đó là
+`Timer Fired` → đi tìm `setInterval`, không phải bài này.
 
 **2. Component nào là nguồn.** Profiler → ⚙ → **Record why each component rendered while
 profiling** → chọn một commit → chọn `OrderPanel` → mục **Why did this render?**. **"Hooks
@@ -686,8 +687,9 @@ function RevenueReport({ rows, from, to }) {
 ```
 
 Rê chuột ngang biểu đồ 2 giây: Profiler ghi 31 commit, `RevenueReport` self-time 41–46ms mỗi
-commit, tooltip bám trễ sau con trỏ, INP đo được 296ms (ngưỡng "tốt" là 200ms). Suốt 2 giây đó
-`rows`, `from`, `to` không đổi — không refetch, không ai chạm vào bộ lọc ngày.
+commit, tooltip bám trễ thấy rõ sau con trỏ. Track **Frames** của Performance panel cho thấy khung
+hình dài 60–70ms suốt thao tác, tức khoảng 15 khung mỗi giây thay vì 60. Suốt 2 giây đó `rows`,
+`from`, `to` không đổi — không refetch, không ai chạm vào bộ lọc ngày.
 
 ### Câu hỏi
 
@@ -726,8 +728,8 @@ commit — đọc **tỉ lệ** giữa hai bộ đếm.
 **2. Xác nhận đầu vào thật không đổi.** Profiler → ⚙ → **Record why each component rendered while
 profiling** → rê chuột → chọn một commit → chọn `RevenueReport` → mục **Why did this render?** chỉ
 có **"Hooks changed"**, không có dòng **"Props changed"** → `rows`, `from`, `to` giữ nguyên tham
-chiếu qua cả 31 commit, nên 43ms mỗi commit là công lặp lại nguyên vẹn. Thấy **"Props changed:
-rows"** thì cha đang tạo lại mảng `rows`; sửa ở cha trước, đừng đụng vào `useMemo`.
+chiếu qua cả 31 commit, nên 43ms mỗi commit là công lặp lại nguyên vẹn. Thấy
+**"Props changed: (rows)"** thì cha đang tạo lại mảng `rows`; sửa ở cha trước, chưa đụng `useMemo`.
 
 **3. Phần đắt có đúng nằm trong `buildSeries` không.** Performance panel → Record trong lúc rê
 chuột → tab **Bottom-Up**, sắp theo **Self Time**. `buildSeries` đứng nhóm đầu → đúng chỗ. Không
@@ -782,10 +784,9 @@ ngày React đổi cách quản cache.
 
 ### Câu đào sâu
 
-- "`useMemo` có bảo đảm hàm tính chỉ chạy khi deps đổi không?" Chỗ hay gãy: trả lời "có". React
-  nói đây là gợi ý tối ưu và được phép vứt cache; ở dev có `<StrictMode>` React còn cố tình gọi hàm
-  tính thêm lần nữa để lộ code không thuần. Code dựa vào "chỉ chạy một lần" là sai kể cả khi hôm
-  nay nó chạy đúng.
+- "`useMemo` có bảo đảm hàm tính chỉ chạy khi deps đổi không?" Chỗ hay gãy: trả lời "có". Ngoài
+  việc React được phép vứt cache, ở dev có `<StrictMode>` nó còn cố tình gọi hàm tính thêm lần nữa
+  để lộ code không thuần. Code dựa vào "chỉ chạy một lần" là sai kể cả khi hôm nay chạy đúng.
 - "`rows` đến từ React Query — nó có giữ nguyên tham chiếu qua các lần refetch không?" Chỗ hay gãy:
   đoán bừa một trong hai chiều. Có một cơ chế cụ thể quyết định: `structuralSharing`, mặc định bật,
   giữ nguyên tham chiếu khi dữ liệu mới bằng dữ liệu cũ. Tắt nó, hoặc `select` trả object mới mỗi
@@ -854,10 +855,10 @@ element — nên `key={item.id}` đặt đúng cũng không tham gia phép so n�
 
 **1. Profiler chỉ thẳng tên prop.** Profiler → ⚙ → **Record why each component rendered while
 profiling** → ghi → bấm mở mục B → chọn commit → chọn một `NotificationItem` **không phải** A hay
-B → mục **Why did this render?** ghi **"Props changed: onToggle"**, và chỉ mình `onToggle`. Thấy
-kèm **"item"** thì `items` đang bị tạo lại ở cha, sửa chỗ đó trước. Lưu ý: dòng này cho biết prop
-nào đổi tham chiếu nhưng **không** chứng minh `memo` đang được áp dụng — DevTools in "Props
-changed" cho cả component không bọc `memo`.
+B → mục **Why did this render?** ghi **"Props changed: (onToggle)"**, và chỉ mình `onToggle`. Thấy
+kèm `item` trong ngoặc thì `items` đang bị tạo lại ở cha, sửa chỗ đó trước. Lưu ý: dòng này cho
+biết prop nào đổi tham chiếu nhưng **không** chứng minh `memo` đang được áp dụng — DevTools in
+**"Props changed"** cho cả component không bọc `memo`.
 
 **2. Thí nghiệm tách hai khả năng.** Sửa đúng hai chỗ rồi ghi lại Profiler với **cùng** thao tác
 (đang mở A, bấm mở B): ở cha truyền `onToggle={setOpenId}` — tham chiếu ổn định — và trong mục gọi
@@ -897,6 +898,13 @@ Cần gói thêm logic thì `useCallback` một lần ở cha với deps rỗng.
 sách 800 mục lọc xuống 12 mục là số hook đổi giữa hai lần render — React ném "Rendered fewer hooks
 than expected". Số mục tạm thời cố định cũng chỉ là lỗi chờ ngày xảy ra.
 
+Và giả sử vượt được quy tắc hook — chẳng hạn chuyển `useCallback` vào trong chính
+`NotificationItem` — thì `useCallback(() => onToggle(item.id), [item.id])` vẫn cho **mỗi mục một
+hàm riêng**: 800 ô hook, 800 mảng deps, 800 closure phải giữ sống, chỉ để khỏi tạo lại 800 hàm.
+Trong khi arrow inline đặt bên trong một mục đã bọc `memo` vốn không tốn gì, vì mục chỉ render khi
+props của nó đổi thật. Hình dạng đúng là **một** hàm dùng chung cho cả 800 mục và id đưa vào lúc
+gọi, không phải 800 hàm ổn định.
+
 **Bọc thêm `memo` cho `NotificationList`.** Nó render vì state `openId` của **chính nó**, mà `memo`
 chỉ chặn phần render đến từ cha — thêm `memo` ở đây là trả phí `shallowEqual` cho một lần bailout
 không bao giờ tới.
@@ -908,11 +916,11 @@ memo(NotificationItem, (a, b) => a.item === b.item && a.isOpen === b.isOpen)
 ```
 
 Số mục render tụt từ 800 xuống 2 ngay, Profiler đẹp hẳn, và đây là quả bom hẹn giờ. Hàm so sánh
-tuyên bố `onToggle` không quan trọng, nên mỗi lần bailout React giữ nguyên props cũ trên fiber: mục
-đó dùng mãi bản `onToggle` của lần render nó bailout lần cuối. Hôm nay `onToggle` chỉ gọi
-`setOpenId` nên không ai thấy gì; ngày nó cần đọc thêm một state khác — bộ lọc đang bật, quyền của
-người đăng nhập — mục đã bailout sẽ chạy bản cũ và ghi sai. Profiler không chỉ ra được lỗi này vì
-nó chỉ đo render.
+tuyên bố `onToggle` không quan trọng, nên mỗi lần bailout React giữ nguyên props cũ trên fiber:
+mục đó dùng mãi bản `onToggle` của lần render cuối cùng mà nó **thật sự chạy**, tức lần ngay
+trước khi chuỗi bailout bắt đầu. Hôm nay `onToggle` chỉ gọi `setOpenId` nên không ai thấy gì; ngày
+nó cần đọc thêm một state khác — bộ lọc đang bật, quyền của người đăng nhập — mục đã bailout sẽ
+chạy bản cũ và ghi sai. Profiler không chỉ ra được lỗi này vì nó chỉ đo render.
 
 ### Đánh đổi
 
@@ -924,9 +932,8 @@ nó chỉ đo render.
 ### Câu đào sâu
 
 - "Arrow inline trên `<button onClick={…}>` có cùng vấn đề không?" Chỗ hay gãy: trả lời "có, arrow
-  inline nào cũng xấu". Không — handler của phần tử host không đi qua `shallowEqual` nào, React chỉ
-  ghi props mới lên fiber và bộ điều phối ở gốc đọc handler mới nhất khi sự kiện xảy ra. Quy tắc
-  đúng: arrow inline chỉ tốn khi nó là prop của component bọc `memo`, hoặc nằm trong mảng deps.
+  inline nào cũng xấu". Không, vì lý do đã nêu ở mục Cách sửa. Quy tắc đúng: arrow inline chỉ tốn
+  khi nó là prop của component bọc `memo`, hoặc nằm trong mảng deps.
 - "Sau khi sửa, mở một mục vẫn thấy 2 mục render — giảm xuống 1 được không?" Chỗ hay gãy: nghĩ 2 là
   còn thừa. Hai là đúng: mục đang mở phải đóng lại, mục mới phải mở ra, `isOpen` đổi thật ở cả hai.
   Xuống 1 nghĩa là một mục hiển thị sai trạng thái.
@@ -1012,14 +1019,25 @@ Gõ thêm rồi bấm Cmd+S: Console ra một loạt `render, content dài …` 
 `save thấy content dài 4102`. Hàm chạy **bây giờ** mà đọc giá trị của lần render **đầu tiên** —
 bằng chứng trực tiếp. In ra 5630 thì closure không cũ, đi tìm chỗ khác.
 
-Muốn xác nhận lớp đóng băng thứ hai thì gõ `getEventListeners(window).keydown.length` trong
-Console, gõ thêm 50 ký tự rồi chạy lại: con số không đổi → effect chưa từng chạy lại.
+**3. Lớp đóng băng thứ hai.** So **danh tính** hàm listener, đừng đếm số listener: effect có
+cleanup gỡ bản cũ, nên số đếm là 1 dù effect chạy lại hay không — đếm thì hai trường hợp nhìn y hệt
+nhau. Trong Console:
+
+```js
+window.__l = getEventListeners(window).keydown[0].listener;
+// gõ thêm 50 ký tự vào ô soạn thảo, rồi:
+getEventListeners(window).keydown[0].listener === window.__l;
+```
+
+`true` → effect chưa từng chạy lại, listener vẫn đúng là hàm của lần render đầu. `false` → effect
+có chạy lại, tầng này không phải chỗ giá trị bị đóng băng. Nếu thư viện khác cũng nghe `keydown`
+trên `window` thì bung mảng ra, chọn đúng entry có thân hàm là `onKey` thay vì lấy phần tử `[0]`.
 
 ### Cách sửa
 
 **Khai đủ deps** — `useCallback(() => api.saveDraft(docId, content), [docId, content])` — là cách
-đúng và ngắn nhất. Hệ quả: `save` đổi tham chiếu mỗi ký tự nên effect gỡ và gắn lại listener mỗi ký
-tự; rẻ với một listener trên `window` nhưng là dấu hiệu nên đi tiếp.
+đúng và ngắn nhất. Hệ quả: `save` đổi tham chiếu mỗi ký tự nên effect gỡ và gắn lại listener mỗi
+ký tự — đó là dấu hiệu nên đi tiếp.
 
 **Giữ bản mới nhất trong một ô nhớ.** `save` vẫn ổn định nhưng đọc ô nhớ thay vì biến đóng băng:
 
@@ -1060,8 +1078,8 @@ sai thay vì tách hai phần đó ra.
 - Khuôn ô nhớ đánh đổi tính tường minh: đọc code không thấy `save` phụ thuộc `content`, nên người
   sau dễ quên cập nhật ref khi thêm giá trị mới — và nó cố ý đứng ngoài luồng dữ liệu của React nên
   không rule lint nào kiểm giúp.
-- Khai đủ deps làm listener gắn lại mỗi ký tự: không đáng kể với một listener trên `window`, đáng
-  kể với một `IntersectionObserver` quan sát 200 node.
+- Chi phí gắn lại listener mỗi ký tự không đáng kể với một listener trên `window`, nhưng đáng kể
+  với một `IntersectionObserver` quan sát 200 node.
 
 ### Câu đào sâu
 
