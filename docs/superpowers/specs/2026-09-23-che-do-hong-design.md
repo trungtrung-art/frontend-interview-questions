@@ -16,9 +16,13 @@ mô hình nhân quả đúng. Tài liệu tiếng Anh đã có (`lydiahallie/jav
 
 ## Mục tiêu
 
-Đưa số câu chế độ hỏng từ 14 lên **58–72** (tổng của bảng đợt bên dưới), ở độ sâu 4.000–6.000 ký tự mỗi câu, tổ chức theo
+Đưa số câu chế độ hỏng từ 14 lên **58–72** (tổng của bảng đợt bên dưới), ở độ sâu 6.000–8.500 ký tự mỗi câu (mảng 1 đạt 6.116–8.108), tổ chức theo
 mảng kỹ thuật. Điểm khác biệt không nằm ở số lượng câu mà ở **cách tổ chức**: sắp theo chế độ
 hỏng trong production, không sắp theo chủ đề.
+
+Khoảng ký tự trên là ngưỡng chặn việc độn chữ cho dài ra, không phải giới hạn cứng — khi 7 tiêu
+chí ở mục "Thế nào là xong" bên dưới đòi hỏi nhiều hơn (ví dụ thêm một bước chứng minh hoặc một
+cái bẫy thật), tiêu chí được ưu tiên hơn con số.
 
 ### Thế nào là xong (cho một câu)
 
@@ -60,7 +64,7 @@ che-do-hong/
   07-build-deploy.md           Build và deploy
 ```
 
-Mỗi file 8–12 câu, khoảng 50–60KB. Không gộp vào `ly-thuyet/01-giao-an...` vì file đó đã 405KB.
+Mỗi file 8–12 câu, khoảng 100–110KB (mảng 1: 103KB cho 12 câu). Không gộp vào `ly-thuyet/01-giao-an...` vì file đó đã 405KB.
 
 **Định danh câu:** `CDH-<số file>-<số thứ tự trong file>`, cả hai đều hai chữ số. Ví dụ câu thứ
 ba trong `01-react-render.md` là `CDH-01-03`. Không dùng lại dãy "Câu N" của giáo án để tránh
