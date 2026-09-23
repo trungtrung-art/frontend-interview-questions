@@ -1099,3 +1099,313 @@ sai thay vì tách hai phần đó ra.
   liệu cũ.
 - `CDH-01-01` — bẫy "bỏ hàm khỏi deps cho `useMemo` trúng cache" ở đó dẫn thẳng tới lỗi này.
 - Câu 40 và Câu 6 trong giáo án.
+
+## CDH-01-09: Gõ một ký tự vào ô lọc, Ranked chart đếm 312 component trong một commit
+
+### Tình huống
+
+Trang "Hợp đồng" của tool nội bộ. Ô lọc theo tên nằm ở đầu trang, state giữ ở component gốc của
+route:
+
+```tsx
+function ContractsPage() {
+  const { data: contracts } = useContracts();      // giữ nguyên tham chiếu khi chưa refetch
+  const [filter, setFilter] = useState('');
+  const visible = contracts.filter((c) => c.name.includes(filter));
+
+  return (
+    <Layout>
+      <FilterBar value={filter} onChange={setFilter} />
+      <SummaryChart contracts={contracts} />
+      <ContractTable rows={visible} />
+      <SideNotes />
+    </Layout>
+  );
+}
+```
+
+Gõ 7 ký tự: Profiler ghi 7 commit, mỗi commit 180ms. Ranked chart của một commit liệt kê **312
+component**, trong đó 128 thuộc cây `SummaryChart` — biểu đồ doanh thu theo tháng, không đọc
+`filter`, dữ liệu không đổi suốt thao tác. Track **Interactions** của Performance panel cho mỗi
+lần gõ một thanh 210ms, trên ngưỡng 200ms của INP "tốt".
+
+### Câu hỏi
+
+Ba trong bốn nhánh con không đọc `filter`, vì sao chúng vẫn render? Truy tới điều kiện React dùng
+để bỏ qua một cây con, rồi nói rõ vì sao khuôn nhận `children` thoả được điều kiện đó còn viết
+`<SummaryChart />` thẳng trong thân hàm thì không.
+
+### Thực sự đang xảy ra gì
+
+`setFilter` đánh lane cập nhật lên fiber `ContractsPage`, React đi xuống tới đó và chạy lại thân
+hàm. Chỗ quyết định nằm ở `beginWork` của **từng con**. React so `current.memoizedProps` với
+`workInProgress.pendingProps` bằng `!==` — so **tham chiếu của object props**, không so từng khoá.
+Bằng nhau, fiber không có lane nào và `childLanes` rỗng thì `bailoutOnAlreadyFinishedWork` trả
+`null` và React bỏ qua trọn cây con. Khác nhau thì `didReceiveUpdate` bật và thân hàm của con chạy.
+
+Mỗi lời gọi `jsx()` trong thân `ContractsPage` tạo một element mới kèm một object props mới. Sau
+khi `ContractsPage` chạy lại, cả bốn con đều có `pendingProps` khác `memoizedProps` — kể cả
+`SideNotes` không nhận prop nào, vì `{}` vẫn là hai object khác nhau. Không con nào bailout được,
+mỗi con lại tạo element mới cho cháu, tầng dưới lặp lại tới lá. 312 là toàn bộ cây dưới
+`ContractsPage`; 180ms gần như toàn bộ là 312 lượt chạy thân hàm và tạo element, phần ghi vào
+DOM nhỏ vì diff kết luận hầu hết node không đổi.
+
+`memo` tồn tại để chen một phép `shallowEqual` vào trước điều kiện đó. Nhưng khuôn `children`
+không cần `memo` mà vẫn bailout được, vì nó thoả thẳng vế `oldProps === newProps`: element
+`<SummaryChart contracts={contracts} />` do một component **không render lần này** tạo ra rồi
+truyền xuống qua prop `children` thì `pendingProps` của nó đúng là object props cũ.
+
+### Cách chứng minh
+
+**1. Đếm và khoanh vùng.** Profiler → ghi một lần gõ → chọn một commit → đổi **Flamegraph chart**
+sang **Ranked chart**. Danh sách chỉ chứa component đã render: 312 dòng, nhóm `SummaryChart` cộng
+lại khoảng 62ms. Chỉ thấy `FilterBar` và `ContractTable` → cây đã bị chặn đúng chỗ, bài này không
+xảy ra.
+
+**2. Phân biệt render lan với dữ liệu đổi.** Profiler → ⚙ → mục **Profiler** → bật **Record why
+each component rendered while profiling** → ghi lại → chọn `SummaryChart` → mục **Why did this
+render?**.
+
+- Chỉ có **"The parent component rendered"**, không dòng nào khác → không prop nào đổi tham chiếu,
+  không hook nào đổi; nó render thuần tuý vì cha render. Đây là bằng chứng cần: chặn ở ranh giới
+  này sẽ xoá hẳn 128 component khỏi commit.
+- **"Props changed: (contracts)"** → hook dữ liệu đang trả mảng mới mỗi lần render. Sửa chỗ đó
+  trước; chừng nào còn thế thì cả `memo` lẫn `children` đều vô hiệu.
+
+**3. Nối với thứ người dùng thấy.** Performance panel → Record → gõ 7 ký tự → track
+**Interactions**: 7 thanh 210ms, mỗi thanh nằm chồng lên một task dài trên track **Main**. Thanh
+dưới 200ms mà vẫn bị kêu trễ thì phần trễ nằm chỗ khác, không phải commit.
+
+### Cách sửa
+
+Hạ `filter` xuống tổ tiên chung gần nhất của **những nơi thật sự dùng nó** — ô nhập và bảng. Nếu
+bố cục bắt ô lọc phải ở trên cùng, tách phần giữ state ra và nhận phần còn lại làm `children`:
+
+```tsx
+function ContractsPage() {
+  const { data: contracts } = useContracts();
+  return (
+    <FilterShell contracts={contracts}>
+      <SummaryChart contracts={contracts} />
+      <SideNotes />
+    </FilterShell>
+  );
+}
+
+function FilterShell({ contracts, children }) {
+  const [filter, setFilter] = useState('');
+  return (
+    <>
+      <FilterBar value={filter} onChange={setFilter} />
+      <ContractTable rows={contracts.filter((c) => c.name.includes(filter))} />
+      {children}
+    </>
+  );
+}
+```
+
+`setFilter` giờ chỉ render lại `FilterShell`. `ContractsPage` không chạy, nên hai element trong
+`children` vẫn đúng là hai đối tượng cũ: `oldProps === newProps`, React bỏ qua cả hai cây con.
+Ranked chart tụt từ 312 xuống 184 mà không thêm `memo` nào.
+
+### Vì sao cách sửa hiển nhiên lại sai
+
+**Bọc `memo` cho bốn con thay vì hạ state.** Nó có tác dụng thật — `SummaryChart` và `SideNotes`
+biến khỏi commit — nên rất dễ dừng ở đây. Hai vấn đề. Một, nó bảo vệ đúng những con rẻ: `rows` là
+mảng mới mỗi lần lọc nên `shallowEqual` hỏng ở đúng con đắt nhất, 180ms xuống 112ms rồi dừng. Hai,
+nó là điều kiện ngầm trên mọi prop và không có gì canh giữ: ngày ai đó thêm
+`onExport={() => exportCsv(visible)}` vào `<SummaryChart>`, 128 component quay lại commit, không
+test nào đỏ.
+
+**Tách `FilterBar` thành component riêng nhưng vẫn để `useState` ở `ContractsPage`.** Nước đi nửa
+vời hay gặp nhất, vì "tách component" nghe đúng như việc cần làm. Ranked chart không đổi một dòng:
+phạm vi render do chỗ đặt `useState` quyết định, không phải chỗ đặt JSX.
+
+**Debounce `setFilter` 300ms.** Profiler đẹp ngay, 7 commit còn 1. Nhưng `<input value={filter}>`
+là ô nhập controlled, mà `filter` giờ đi sau người dùng 300ms. Chừng nào không có gì khác render
+thì DOM giữ nguyên chữ đã gõ; nhưng một lần render khác chen vào cửa sổ 300ms đó — query
+refetch, widget cạnh bên cập nhật — là React ghi lại `node.value` theo prop `value` đang cũ và
+nuốt mất mấy ký tự. Lỗi mất chữ không tái hiện đều, gây ra bởi một dòng trông vô hại. Công cụ đúng
+cho ý định này là `useDeferredValue`.
+
+### Đánh đổi
+
+- Hạ state xuống làm nó khó với tới từ ngoài: nút "Xoá bộ lọc" ở thanh công cụ trên cùng không đọc
+  được `filter` nữa — hoặc nâng lại, hoặc đưa giá trị lọc lên URL.
+- Khuôn `children` chỉ đứng vững chừng nào component bọc không tự dựng lại `children`. Một dòng
+  `React.cloneElement(children, …)` là hết tác dụng, mà không lint nào cảnh báo.
+- Sửa xong thì `ContractTable` vẫn render mỗi ký tự — đó là phần việc thật, và là bài đo tiếp theo.
+
+### Câu đào sâu
+
+- "Bọc `memo` cho cả bốn con có tương đương hạ state không?" Chỗ hay gãy: trả lời "tương đương,
+  chỉ khác cách viết". Không: `memo` không chặn được con có prop đổi thật, mà đó lại là con đắt
+  nhất; và nó hỏng im lặng khi ai đó thêm prop mới.
+- "Vì sao `{children}` bailout được còn `<SummaryChart />` viết thẳng thì không, khi cả hai đều
+  là prop?" Chỗ hay gãy: trả lời "vì `children` đặc biệt". Khác ở chỗ **ai tạo ra element**: cái
+  trong `children` do một component không render lần này tạo ra, nên React thấy đúng object props
+  cũ và bỏ qua cả cây con.
+- "`useDeferredValue` khác debounce chỗ nào?" Chỗ hay gãy: coi hai cái là một. Debounce hoãn việc
+  **đặt** state nên ô nhập trễ theo; `useDeferredValue` đặt state ngay và chỉ render bản cũ của
+  phần đắt ở lane thấp, mà lane đó bị ngắt được khi người dùng gõ tiếp.
+
+### Nối với
+
+- `CDH-01-07` — cùng ranh giới bailout, ở đó `memo` bọc đúng chỗ nhưng bị một prop hàm vô hiệu.
+- `CDH-01-01` — cũng dựa vào `children` để bailout, ở đó phục vụ việc chặn render từ Provider.
+- Câu 28 và Câu 82 trong giáo án.
+
+## CDH-01-10: Nâng lên React 18 xong, khung chat cuộn thiếu đúng 64px sau mỗi tin nhắn
+
+### Tình huống
+
+App hỗ trợ khách hàng. PR "nâng React 17 lên 18" đổi `ReactDOM.render` sang `createRoot`, không
+sửa dòng nào trong màn hình chat.
+
+```tsx
+async function onSend(text) {
+  const saved = await api.send(text);
+  setMessages((m) => [...m, saved]);
+  setDraft('');
+  const el = listRef.current;
+  el.scrollTop = el.scrollHeight;     // cuộn xuống tin mới nhất
+}
+```
+
+Từ hôm merge, gửi tin xong khung chat dừng cách đáy đúng **64px** — bằng chiều cao một dòng tin —
+nên tin vừa gửi bị khuất. Lặp lại 100% số lần thử, cả dev lẫn production; nút "Cuộn xuống cuối"
+bấm tay vẫn đúng. Profiler ghi một lần gửi: trước PR **2 commit**, sau PR **1 commit**.
+
+### Câu hỏi
+
+Không dòng nào trong file này bị sửa, vì sao hành vi đổi? Nói rõ `setState` dựa vào cái gì để
+quyết định render ngay hay render sau, và vì sao con số thiếu đúng bằng một dòng.
+
+### Thực sự đang xảy ra gì
+
+`setState` không render. Nó ghi một `update` vào hàng đợi của hook rồi gọi `scheduleUpdateOnFiber`.
+Việc render xảy ra **khi nào** do lane của cập nhật và ngữ cảnh lúc gọi quyết định.
+
+**React 17, root cũ.** React chỉ bọc `batchedUpdates` quanh bộ điều phối sự kiện tổng hợp của
+chính nó. Phần hàm chạy sau `await` nằm ngoài vùng bọc đó, nên cập nhật vào `SyncLane` và cuối
+`scheduleUpdateOnFiber` React flush thẳng hàng đợi đồng bộ: render và commit xong **trước khi**
+`setMessages` trả về. Hai lời gọi liên tiếp là hai commit — con số 2 trên Profiler — và tới dòng
+`el.scrollHeight` thì DOM đã có dòng tin mới.
+
+**React 18, `createRoot`.** Gom cập nhật không còn phụ thuộc "đang trong event handler hay không".
+Cập nhật phát sinh ngoài sự kiện nhận `DefaultLane`, và `ensureRootIsScheduled` đăng ký một task
+với Scheduler thay vì flush ngay. Scheduler chạy task đó ở lượt sau của vòng lặp sự kiện, qua
+`MessageChannel`. Nên phần còn lại của hàm async chạy hết trước khi React chạm vào DOM, hai
+`setState` gom vào một commit, và `el.scrollHeight` đọc DOM của lần commit **trước** — 41 dòng
+thay vì 42. Thiếu đúng một chiều cao dòng, mọi lần, không phụ thuộc máy hay mạng: đây không phải
+điều kiện đua.
+
+Chi tiết quyết định cách sửa: đoạn code này **vốn đã sai từ trước**. Ngay trên React 17, nếu hai
+`setState` đó nằm trong một `onClick` đồng bộ thì chúng đã được gom và dòng đọc DOM ngay sau vẫn
+đọc bản cũ. Cái mất khi nâng cấp không phải một bảo đảm, mà là một sự tình cờ: nhánh `await` khi
+đó lọt ra ngoài vùng gom.
+
+### Cách chứng minh
+
+**1. Đếm commit để biết root đang chạy chế độ nào.** Profiler → ghi một lần gửi tin. **2 commit**
+→ cập nhật đang flush đồng bộ từng cái, tức root cũ. **1 commit** → `createRoot` và gom tự động.
+Phép kiểm này đúng với chính đoạn code trên vì có đúng hai `setState` liên tiếp và cả hai đổi giá
+trị thật: `draft` đang là chuỗi người dùng vừa gõ nên không rơi vào đường tắt bỏ qua của
+`dispatchSetState`.
+
+**2. In đúng thứ đang bị đọc sai.** Hai dòng log, một trong handler, một sau khi commit xong:
+
+```tsx
+setDraft('');
+console.log('ngay sau setState:', listRef.current.children.length, listRef.current.scrollHeight);
+// và trong thân component:
+useEffect(() => {
+  console.log('sau commit:', listRef.current.children.length, listRef.current.scrollHeight);
+}, [messages]);
+```
+
+`ngay sau setState: 41 2624` rồi `sau commit: 42 2688` → handler đang đo một DOM thiếu một dòng, và
+hiệu 64 khớp đúng khoảng cuộn thiếu. Hai dòng in ra cùng số → React đã commit trước dòng đó, nguyên
+nhân nằm chỗ khác.
+
+**3. Tách "bất đồng bộ" khỏi "gom cập nhật".** Vẫn trên React 18, chép hai `setState` và dòng đọc
+DOM vào một `onClick` đồng bộ, bỏ `await`. Vẫn in `41` → vấn đề không phải `await`, mà là
+`setState` chưa bao giờ hứa cập nhật DOM trước dòng tiếp theo. Bước này quyết định cách sửa: đổ
+cho `await` thì bản sửa sẽ là chờ một nhịp, và đó là bẫy ở dưới.
+
+### Cách sửa
+
+Đọc DOM ở chỗ React bảo đảm đã commit xong, tức trong effect:
+
+```tsx
+useLayoutEffect(() => {
+  const el = listRef.current;
+  el.scrollTop = el.scrollHeight;
+}, [messages]);
+```
+
+`useLayoutEffect` chứ không phải `useEffect`, vì việc cuộn phải xong trước khi trình duyệt vẽ; đặt
+vào `useEffect` thì có một khung hình danh sách đứng ở vị trí cũ rồi nhảy.
+
+Khi thật sự phải đọc DOM ngay trong handler — ví dụ cần cả chiều cao trước và sau để tính quãng
+dịch — thì `flushSync`, và chỉ bọc đúng cập nhật liên quan:
+
+```tsx
+flushSync(() => setMessages((m) => [...m, saved]));
+listRef.current.scrollTop = listRef.current.scrollHeight;
+setDraft('');
+```
+
+`setDraft` để ngoài: nó không tham gia phép đo, không có lý do trả thêm một commit cho nó.
+
+### Vì sao cách sửa hiển nhiên lại sai
+
+**Rải `flushSync` quanh mọi `setState`.** Ba chỗ hỏng. Một, nó tiêu đúng phần vừa tiết kiệm: bọc
+riêng từng cập nhật là quay lại 2 commit, đúng hành vi React 17 mà bản nâng cấp vừa bỏ. Hai, cập
+nhật bên trong `flushSync` chạy ở `SyncLane` và không bị ngắt, nên một `flushSync` đặt trong
+handler cuộn hoặc `mousemove` là một lần render chặn luồng chính cho mỗi sự kiện. Ba, và đây là
+chỗ im lặng nhất: gọi `flushSync` trong lúc React đang render hoặc đang commit — kể cả từ trong
+một `useEffect` hay `useLayoutEffect` — thì React chạy hàm truyền vào rồi **bỏ qua phần flush**, vì
+flush lồng trong chính vòng render là không hợp lệ. Dòng đọc DOM ngay sau vẫn đọc bản cũ, không
+exception nào ném ra, diff thì trông như đã sửa.
+
+**Quay lại `ReactDOM.render` để giữ hành vi cũ.** Nó khôi phục đúng triệu chứng nên rất dễ được
+chọn khi deadline gần. Cái giá: root cũ tắt toàn bộ phần React 18 thêm vào — `useTransition`,
+`useDeferredValue`, Suspense khi SSR streaming — và React 19 đã gỡ hẳn `ReactDOM.render`. Quan
+trọng hơn, nó chỉ vá nhánh `await`: cùng đoạn code đặt trong một `onClick` đồng bộ vẫn đọc DOM cũ
+trên root cũ, vì gom cập nhật trong event handler có từ rất lâu trước React 18.
+
+**Chờ một nhịp trước khi đọc.** Hai biến thể, và cái tệ hơn lại là cái qua được QA.
+`await Promise.resolve()` rồi đọc thì vẫn `41`, mọi lần: microtask luôn chạy trước macrotask, mà
+task của Scheduler đăng ký qua `MessageChannel`. Còn `setTimeout(…, 0)` thì thường kịp, vì task
+của Scheduler đã nằm sẵn trong hàng đợi trước khi timer tới hạn. "Thường" mới là vấn đề: nó biến
+một lỗi tái hiện 100% thành một lỗi phụ thuộc máy và tải.
+
+### Đánh đổi
+
+- Cuộn trong effect theo `[messages]` sẽ cuộn cả khi tin đến từ người khác, kéo người đang đọc
+  tin cũ xuống đáy. Phải thêm điều kiện "chỉ cuộn nếu đang ở gần đáy", mà điều kiện đó lại cần
+  một phép đo DOM nữa.
+- Phần tốn công nhất của bản nâng cấp là tìm những chỗ đang dựa vào hành vi cũ. Không lint nào bắt
+  được "đọc DOM ngay sau `setState`"; phải tự rà các handler có `scrollHeight` hay
+  `getBoundingClientRect` đứng sau một lời gọi `setState`.
+
+### Câu đào sâu
+
+- "Trên React 18, hai `setState` trong `onClick`, trong `setTimeout`, trong `.then` — trường hợp
+  nào được gom?" Chỗ hay gãy: trả lời "chỉ trong event handler", đó là React 17. Với `createRoot`
+  thì cả ba đều gom; thứ đổi không phải `setState` mà là chỗ React quyết định flush.
+- "Gom rồi thì `setDraft('')` có bị bỏ không?" Chỗ hay gãy: hiểu gom là bỏ bớt cập nhật. Không —
+  mỗi `setState` vẫn vào hàng đợi của hook tương ứng và được áp dụng theo đúng thứ tự gọi lúc
+  render; gom chỉ giảm **số lần render**, không gộp giá trị.
+- "`flushSync` có luôn làm cập nhật chạy ngay không?" Chỗ hay gãy: trả lời "có, tên nó là flush".
+  Không: gọi trong lúc React đang render hoặc commit thì nó chạy hàm rồi bỏ qua phần flush, nên
+  dòng đọc DOM ngay sau vẫn đọc bản cũ mà không có dấu hiệu nào.
+
+### Nối với
+
+- `CDH-01-11` — cùng `useLayoutEffect`: ở đây nó là chỗ đúng, ở đó lời hứa chặn paint của nó
+  không còn nghĩa gì.
+- `CDH-01-05` — cũng là Scheduler quyết định lúc nào React chạy: ở đó nó nhường luồng chính nên
+  tab không đứng hình, ở đây nó hoãn commit nên dòng kế tiếp đọc DOM cũ.
+- Câu 30 và Câu 21 trong giáo án.
