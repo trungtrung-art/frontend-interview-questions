@@ -520,7 +520,7 @@ nguyên khi đổi route) thì effect chạy lại, `done.current` đã là `tru
 - `CDH-01-03` — effect ở đó có cleanup đúng nên StrictMode không gây triệu chứng.
 - `CDH-01-02` — cùng chuyện instance: ở đó bị dùng lại ngoài ý muốn, ở đây bị mount lại nhiều hơn
   ứng viên tưởng.
-- Câu 35 và Câu 39 trong giáo án.
+- Câu 35 và Câu 40 trong giáo án.
 
 ## CDH-01-05: Không ai chạm vào trang, tab vẫn ăn 70% CPU và Profiler đếm 412 commit trong 3 giây
 
@@ -1624,7 +1624,7 @@ fallback. `onChange` của ô chọn là sự kiện rời rạc nên mặc đ�
 **1. Ẩn hay unmount.** Elements panel → chọn node bọc một widget **khác** (ví dụ "Tồn kho") → đổi
 khoảng thời gian ở widget Doanh thu → nhìn cây DOM.
 
-- Node vẫn còn, và một node tổ tiên của nó vừa nhận thêm `style="display: none"` → React ẩn cả cây
+- Node vẫn còn, và một node tổ tiên của nó vừa nhận thêm `style="display: none !important"` → React ẩn cả cây
   dưới boundary. Xác nhận thêm: gõ vào ô lọc của widget Tồn kho trước khi đổi khoảng thời gian,
   chữ vẫn còn nguyên sau khi fallback tắt — state được giữ, đúng với việc ẩn chứ không phải unmount.
 - Node biến mất khỏi cây DOM → không phải Suspense: cây đang bị unmount thật, đi tìm chỗ đổi `key`
