@@ -521,3 +521,274 @@ nguyên khi đổi route) thì effect chạy lại, `done.current` đã là `tru
 - `CDH-01-02` — cùng chuyện instance: ở đó bị dùng lại ngoài ý muốn, ở đây bị mount lại nhiều hơn
   ứng viên tưởng.
 - Câu 35 và Câu 39 trong giáo án.
+
+## CDH-01-05: Không ai chạm vào trang, tab vẫn ăn 70% CPU và Profiler đếm 412 commit trong 3 giây
+
+### Tình huống
+
+Trang "Đơn hàng" của tool nội bộ. Người dùng báo laptop nóng và quạt chạy liên tục khi để tab này
+mở, dù trang vẫn cuộn được và nút vẫn bấm được.
+
+```tsx
+function OrderPanel({ orders }) {
+  const [totals, setTotals] = useState({ amount: 0, count: 0 });
+
+  useEffect(() => {
+    setTotals({ amount: sumAmount(orders), count: orders.length });
+  }, [orders, totals]);
+
+  return <Summary totals={totals} />;
+}
+```
+
+Chrome Task Manager (Shift+Esc): cột **CPU** của tab đứng quanh 70 trong khi không ai chạm vào
+trang. Profiler ghi 3 giây: **412 commit** cách đều nhau, mỗi commit 2–4ms và chỉ chứa đúng
+`OrderPanel` cùng `Summary`. Bản production không in gì ra Console.
+
+### Câu hỏi
+
+Cái gì lên lịch 412 commit khi không timer, không sự kiện, không request? Vì sao tab không đứng
+hình và vì sao Console im?
+
+### Thực sự đang xảy ra gì
+
+Vòng lặp khép bằng hai mắt xích, cả hai đều là hành vi bình thường của React.
+
+**`setTotals` luôn lên lịch render.** `dispatchSetState` có đường tắt: hàng đợi của hook đang rỗng
+và giá trị mới `Object.is` bằng giá trị hiện tại thì React bỏ qua, không lên lịch gì. Giá trị mới ở
+đây là object literal — tham chiếu mới tinh — nên `Object.is` trả `false` dù `amount` và `count` y
+hệt lần trước. Đường tắt không bao giờ ăn.
+
+**Deps của effect luôn khác.** `areHookInputsEqual` duyệt từng phần tử mảng deps, so bằng
+`Object.is`, hỏng ngay ở `totals` vừa bị thay. React chạy cleanup (ở đây không có) rồi chạy lại
+effect — quay về mắt xích trên. Gốc của cả hai: `totals` là hàm của `orders`, và đưa đầu ra của
+effect vào deps của chính effect đó là nối đầu ra ngược về đầu vào.
+
+Tab không đứng hình vì passive effect do Scheduler của React lên lịch, và cập nhật sinh trong đó
+lại đi qua Scheduler lần nữa — mà Scheduler nhường luồng chính giữa các mẩu việc. Vòng lặp đốt CPU
+chứ không treo tab. Console im vì không có exception: ở **bản dev** React in một `console.error`
+"Maximum update depth exceeded…" sau khoảng 50 lần cập nhật lồng nhau, nhưng đó là cảnh báo và
+nhánh kiểm này chỉ biên dịch cho dev nên **production im hoàn toàn**. Lỗi *ném* ra cùng tên chỉ
+xảy ra khi vòng lặp chạy đồng bộ, qua `useLayoutEffect`.
+
+### Cách chứng minh
+
+**1. React tự nuôi vòng lặp, hay có timer bắn state?** Performance panel → Record 3 giây, không
+chạm gì → bấm một task trên track **Main**, đọc dòng trên cùng. Sự kiện **Message** gọi
+`performWorkUntilDeadline` → Scheduler của React tự lên lịch vòng tiếp theo. **Timer Fired** → đi
+tìm `setInterval`, không phải bài này.
+
+**2. Component nào là nguồn.** Profiler → ⚙ → **Record why each component rendered while
+profiling** → chọn một commit → chọn `OrderPanel` → mục **Why did this render?**. **"Hooks
+changed"** → một hook state của chính nó tự đổi, nguồn ở ngay trong component này. **"The parent
+component rendered"** → cha mới là nguồn, lên một tầng rồi lặp lại bước này.
+
+**3. Dep nào đổi.** Thêm tạm một effect không mảng deps, chỉ để so tham chiếu qua từng lần render:
+
+```tsx
+const prev = useRef(null);
+useEffect(() => {
+  const p = prev.current;
+  console.log({ orders: p?.orders !== orders, totals: p?.totals !== totals });
+  prev.current = { orders, totals };
+});
+```
+
+Từ dòng thứ hai trở đi, `{orders: false, totals: true}` lặp mãi → `orders` vô can, `totals` là dep
+tự đổi. `orders` cũng `true` thì có thêm một lỗi nữa ở cha, phải sửa cả hai.
+
+### Cách sửa
+
+**Bỏ hẳn state.** `totals` là giá trị dẫn xuất, nên tính thẳng trong render:
+
+```tsx
+const totals = useMemo(() => ({ amount: sumAmount(orders), count: orders.length }), [orders]);
+```
+
+Không còn state thì không còn gì để vòng lặp bấu vào, và `totals` khớp `orders` ngay trong cùng một
+lần render — bản dùng effect luôn có một khoảnh khắc màn hình hiện tổng cũ.
+
+**Nếu buộc phải giữ state:** bỏ `totals` khỏi deps — deps mô tả **đầu vào**, `totals` là đầu ra —
+rồi chặn ghi thừa bằng dạng hàm của setter:
+
+```tsx
+setTotals((p) => (p.amount === next.amount && p.count === next.count ? p : next));
+```
+
+Trả lại chính `p` làm `Object.is` đúng, đường tắt ở `dispatchSetState` ăn, không render nào được
+lên lịch — và vì tham chiếu không đổi, cách này chịu được cả khi `totals` bị thêm vào deps lần nữa.
+
+### Vì sao cách sửa hiển nhiên lại sai
+
+**Thêm một guard `if`.** Bản vá được chép nhiều nhất:
+
+```tsx
+const next = { amount: sumAmount(orders), count: orders.length };
+if (totals !== next) setTotals(next);
+```
+
+`next` vừa tạo ở dòng trên, nên `totals !== next` là `true` ở **mọi** lần chạy, không phụ thuộc dữ
+liệu một chút nào — điều kiện không chặn gì. Nhưng trong diff nó đọc đúng như một guard hợp lệ và
+người duyệt không có cách nào thấy nó vô hiệu: CPU sau khi merge vẫn đúng 70. Bản
+`JSON.stringify(totals) !== JSON.stringify(next)` cắt được vòng lặp thật, đổi lại âm thầm sai với
+field `undefined` — bị bỏ khỏi chuỗi, nên hai object khác nhau ra cùng một chuỗi.
+
+**Đổi sang `[]` để "chỉ chạy một lần".** Vòng lặp hết thật, và đó là lý do nó hay được chọn. Nhưng
+`totals` đóng băng theo `orders` của lần render đầu: đơn mới về, bảng cập nhật, ô tổng tiền vẫn số
+cũ — đổi một lỗi đo được bằng CPU lấy một lỗi dữ liệu sai không ai báo.
+
+### Đánh đổi
+
+- Tính dẫn xuất trong render nghĩa là `sumAmount(orders)` chạy mỗi lần render — rẻ hơn hẳn một
+  commit thừa, nhưng phép tính đắt thì phải `useMemo`, lại thêm một mảng deps phải bảo trì.
+- Khuôn `p => … ? p : next` đòi so từng field bằng tay. Thêm field mà quên thêm vào phép so thì cập
+  nhật bị nuốt — đúng loại lỗi im lặng mà bản sửa này định tránh.
+
+### Câu đào sâu
+
+- "Đổi `useEffect` thành `useLayoutEffect`, triệu chứng đổi thế nào?" Chỗ hay gãy: nghĩ hai hook
+  chỉ khác thời điểm chạy. Layout effect flush đồng bộ ngay trong commit nên vòng lặp không nhường
+  luồng chính: tab đứng hình, React đếm quá giới hạn lồng nhau rồi **ném** lỗi và dừng cây. Bản dễ
+  chịu với người dùng lại là bản sống sót qua QA.
+- "`setTotals({ amount: 0, count: 0 })` với đúng con số cũ có gây render không?" Chỗ hay gãy: trả
+  lời "không, React so state rồi bỏ qua". React so bằng `Object.is` trên chính giá trị truyền vào,
+  nên hai object khác tham chiếu là render — và cả khi bỏ qua được, React vẫn có thể render
+  component ấy thêm một lần trước khi dừng.
+
+### Nối với
+
+- `CDH-01-06` — cùng phép so `Object.is` trên mảng deps; ở đó cache không bao giờ trúng.
+- `CDH-01-01` — cũng là object tạo mới mỗi render, nhưng nguồn phát ở đó là `setInterval`; bước 1
+  của mục chứng minh phân biệt đúng hai trường hợp đó.
+- `CDH-01-08` — hướng ngược lại: thiếu dep thì sinh dữ liệu cũ thay vì vòng lặp.
+- Câu 40 và Câu 30 trong giáo án.
+
+## CDH-01-06: `useMemo` bọc đúng hàm đắt nhất màn hình, rê chuột vẫn tính lại 31 lần trong 2 giây
+
+### Tình huống
+
+Màn hình báo cáo doanh thu. `buildSeries` gộp 4.200 dòng theo ngày rồi sắp xếp; tooltip của biểu
+đồ giữ bằng state trong chính component.
+
+```tsx
+function RevenueReport({ rows, from, to }) {
+  const [hovered, setHovered] = useState(null);
+  const options = { from, to, currency: 'VND', includeRefunds: true };
+  const series = useMemo(() => buildSeries(rows, options), [rows, options]);
+
+  return <Chart series={series} tooltip={hovered} onHover={setHovered} />;
+}
+```
+
+Rê chuột ngang biểu đồ 2 giây: Profiler ghi 31 commit, `RevenueReport` self-time 41–46ms mỗi
+commit, tooltip bám trễ sau con trỏ, INP đo được 296ms (ngưỡng "tốt" là 200ms). Suốt 2 giây đó
+`rows`, `from`, `to` không đổi — không refetch, không ai chạm vào bộ lọc ngày.
+
+### Câu hỏi
+
+`useMemo` đã bọc đúng hàm đắt nhất màn hình, vì sao nó vẫn chạy mỗi lần rê chuột? Và vì sao ở trạng
+thái này `useMemo` còn đắt hơn là không có nó?
+
+### Thực sự đang xảy ra gì
+
+`updateMemo` đọc `hook.memoizedState` — một cặp `[giá trị đã tính, deps lần trước]` — rồi gọi
+`areHookInputsEqual`: duyệt từng phần tử mảng deps, so bằng `Object.is`, lệch một phần tử là chạy
+lại hàm tính.
+
+`options` là object literal viết trong thân component, nên mỗi lần `RevenueReport` render,
+JavaScript tạo một object mới. `Object.is(options mới, options cũ)` trả `false` ở **mọi** lần so,
+dù `from`, `to`, `'VND'`, `true` bằng nhau từng cái một. Tỉ lệ trúng cache không phải "thỉnh thoảng
+trượt" mà đúng bằng 0.
+
+Đến đây `useMemo` đắt hơn hẳn việc không dùng nó: mỗi render vẫn cấp phát mảng deps, vẫn chạy vòng
+`Object.is`, vẫn đọc ghi ô `memoizedState`, rồi vẫn chạy trọn 43ms của `buildSeries`. Fiber còn giữ
+bản `series` cũ sống cho tới khi bản mới thay chỗ, nên đỉnh bộ nhớ ôm hai bản.
+
+Nguồn phát render cũng không phải dữ liệu: `setHovered` là state của chính `RevenueReport`, đổi
+theo từng `mousemove`, trong khi đầu vào thật của `buildSeries` đứng yên suốt 31 commit.
+
+### Cách chứng minh
+
+**1. Hai bộ đếm.** `console.count('render')` ở dòng đầu thân component và `console.count('series')`
+ở dòng đầu hàm tính trong `useMemo`. Rê chuột 2 giây rồi đọc Console:
+
+- Hai số bám sát nhau (`render: 62` / `series: 62`) → cache trúng 0 lần, đúng bài này.
+- `series` đứng yên trong khi `render` tăng → memo đang làm việc, phần đắt nằm chỗ khác.
+
+Ở dev có `<StrictMode>`, React gọi thân component hai lần mỗi render nên số tuyệt đối không khớp số
+commit — đọc **tỉ lệ** giữa hai bộ đếm.
+
+**2. Xác nhận đầu vào thật không đổi.** Profiler → ⚙ → **Record why each component rendered while
+profiling** → rê chuột → chọn một commit → chọn `RevenueReport` → mục **Why did this render?** chỉ
+có **"Hooks changed"**, không có dòng **"Props changed"** → `rows`, `from`, `to` giữ nguyên tham
+chiếu qua cả 31 commit, nên 43ms mỗi commit là công lặp lại nguyên vẹn. Thấy **"Props changed:
+rows"** thì cha đang tạo lại mảng `rows`; sửa ở cha trước, đừng đụng vào `useMemo`.
+
+**3. Phần đắt có đúng nằm trong `buildSeries` không.** Performance panel → Record trong lúc rê
+chuột → tab **Bottom-Up**, sắp theo **Self Time**. `buildSeries` đứng nhóm đầu → đúng chỗ. Không
+thấy nó ở nhóm đầu → phần đắt nằm trong `Chart`, memo hoá `series` không cứu gì.
+
+### Cách sửa
+
+Đưa vào deps đúng những thứ quyết định kết quả, và tạo `options` **bên trong** hàm tính để nó không
+còn là dep:
+
+```tsx
+const series = useMemo(
+  () => buildSeries(rows, { from, to, currency: 'VND', includeRefunds: true }),
+  [rows, from, to]
+);
+```
+
+`'VND'` và `true` là hằng viết thẳng trong hàm, không cần vào deps.
+
+Nhưng bản sửa đúng tầng là bỏ nguyên nhân: `hovered` chỉ dùng cho tooltip, không liên quan tới
+chuỗi dữ liệu. Đẩy nó xuống component con giữ tooltip thì `RevenueReport` không còn render theo
+chuột, và `useMemo` gần như không còn việc để làm — đó là dấu hiệu đã sửa đúng tầng.
+
+`options` thật sự đến từ ngoài (prop, store) thì phải ổn định ở **nơi sinh ra**: cha `useMemo` nó,
+hoặc selector trả cùng tham chiếu khi dữ liệu không đổi.
+
+### Vì sao cách sửa hiển nhiên lại sai
+
+**Bọc `options` bằng một `useMemo` nữa.** Đúng trong ví dụ này, nhưng nó chỉ đẩy vấn đề lên một
+tầng. Thêm một field tạo mới mỗi render — `formatter: new Intl.NumberFormat(locale)` hay một hàm
+inline — thì field đó phải vào deps của `useMemo` mới, mà nó lại đổi mỗi render: tầng trên trượt,
+tầng dưới trượt theo, số liệu y nguyên, còn diff thì trông kỹ lưỡng hơn bản hỏng. Cách kiểm: đặt
+`console.count` ở hàm tính **trong cùng**, đặt ở tầng ngoài sẽ không thấy tầng nào đang trượt.
+
+**"Memo hoá hết cho chắc".** Mỗi `useMemo` là một ô hook: một mảng deps cấp phát mỗi render, một
+vòng `Object.is`, một lần đọc ghi `memoizedState`. Với component render 31 lần trong 2 giây thì chi
+phí đó có thật, lợi ích thì bằng 0 chừng nào deps vẫn đổi — và nó giấu mất nguyên nhân thật là
+`hovered` đặt sai chỗ.
+
+**Coi `useMemo` là một bảo đảm.** Tài liệu React nói rõ đây là gợi ý tối ưu chứ không phải bảo đảm
+ngữ nghĩa: React được phép vứt cache. Nên đừng tạo tài nguyên có vòng đời trong đó —
+`new WebSocket(url)` với deps rỗng rồi tin rằng nó chỉ chạy một lần. Chỗ của những thứ đó là
+`useRef`, `useState` với hàm khởi tạo, hoặc effect. Đây là bẫy im lặng nhất: nó chạy đúng cho tới
+ngày React đổi cách quản cache.
+
+### Đánh đổi
+
+- Đưa từng primitive vào deps làm mảng deps dài và phải bảo trì. Thêm field vào `options` mà quên
+  thêm dep thì biểu đồ hiện số cũ — lỗi im lặng, khó tìm hơn hẳn lỗi tính thừa.
+- Ổn định `options` ở nơi sinh ra đẩy việc lên cha, mà cha không phải lúc nào cũng thuộc quyền mình
+  sửa — ví dụ nó là component của thư viện.
+
+### Câu đào sâu
+
+- "`useMemo` có bảo đảm hàm tính chỉ chạy khi deps đổi không?" Chỗ hay gãy: trả lời "có". React
+  nói đây là gợi ý tối ưu và được phép vứt cache; ở dev có `<StrictMode>` React còn cố tình gọi hàm
+  tính thêm lần nữa để lộ code không thuần. Code dựa vào "chỉ chạy một lần" là sai kể cả khi hôm
+  nay nó chạy đúng.
+- "`rows` đến từ React Query — nó có giữ nguyên tham chiếu qua các lần refetch không?" Chỗ hay gãy:
+  đoán bừa một trong hai chiều. Có một cơ chế cụ thể quyết định: `structuralSharing`, mặc định bật,
+  giữ nguyên tham chiếu khi dữ liệu mới bằng dữ liệu cũ. Tắt nó, hoặc `select` trả object mới mỗi
+  lần, thì mỗi lần refetch là một tham chiếu mới và mọi `useMemo` phụ thuộc `rows` trượt theo.
+
+### Nối với
+
+- `CDH-01-05` — cùng `areHookInputsEqual`; ở đó deps đổi làm effect chạy lại vô tận.
+- `CDH-01-07` — cùng gốc "tham chiếu mới mỗi render", nạn nhân ở đó là `memo` chứ không phải cache.
+- `CDH-01-01` — object literal ở vị trí context value, cũng so bằng `Object.is`.
+- Câu 31 và Câu 23 trong giáo án.
