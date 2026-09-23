@@ -1114,20 +1114,20 @@ function ContractsPage() {
   const visible = contracts.filter((c) => c.name.includes(filter));
 
   return (
-    <Layout>
+    <>
       <FilterBar value={filter} onChange={setFilter} />
       <SummaryChart contracts={contracts} />
       <ContractTable rows={visible} />
       <SideNotes />
-    </Layout>
+    </>
   );
 }
 ```
 
 Gõ 7 ký tự: Profiler ghi 7 commit, mỗi commit 180ms. Ranked chart của một commit liệt kê **312
-component**, trong đó 128 thuộc cây `SummaryChart` — biểu đồ doanh thu theo tháng, không đọc
-`filter`, dữ liệu không đổi suốt thao tác. Track **Interactions** của Performance panel cho mỗi
-lần gõ một thanh 210ms, trên ngưỡng 200ms của INP "tốt".
+component**: 128 thuộc cây `SummaryChart` — biểu đồ doanh thu theo tháng, không đọc `filter`, dữ
+liệu không đổi suốt thao tác — và 2 nữa là `SideNotes`. Track **Interactions** của Performance
+panel cho mỗi lần gõ một thanh 210ms, trên ngưỡng 200ms của INP "tốt".
 
 ### Câu hỏi
 
@@ -1206,13 +1206,14 @@ function FilterShell({ contracts, children }) {
 
 `setFilter` giờ chỉ render lại `FilterShell`. `ContractsPage` không chạy, nên hai element trong
 `children` vẫn đúng là hai đối tượng cũ: `oldProps === newProps`, React bỏ qua cả hai cây con.
-Ranked chart tụt từ 312 xuống 184 mà không thêm `memo` nào.
+Ranked chart tụt từ 312 xuống 182 mà không thêm `memo` nào.
 
 ### Vì sao cách sửa hiển nhiên lại sai
 
 **Bọc `memo` cho bốn con thay vì hạ state.** Nó có tác dụng thật — `SummaryChart` và `SideNotes`
 biến khỏi commit — nên rất dễ dừng ở đây. Hai vấn đề. Một, nó bảo vệ đúng những con rẻ: `rows` là
-mảng mới mỗi lần lọc nên `shallowEqual` hỏng ở đúng con đắt nhất, 180ms xuống 112ms rồi dừng. Hai,
+mảng mới mỗi lần lọc nên `shallowEqual` hỏng ở đúng `ContractTable`, con đắt nhất; 180ms xuống
+118ms rồi dừng. Hai,
 nó là điều kiện ngầm trên mọi prop và không có gì canh giữ: ngày ai đó thêm
 `onExport={() => exportCsv(visible)}` vào `<SummaryChart>`, 128 component quay lại commit, không
 test nào đỏ.
@@ -1409,3 +1410,316 @@ một lỗi tái hiện 100% thành một lỗi phụ thuộc máy và tải.
 - `CDH-01-05` — cũng là Scheduler quyết định lúc nào React chạy: ở đó nó nhường luồng chính nên
   tab không đứng hình, ở đây nó hoãn commit nên dòng kế tiếp đọc DOM cũ.
 - Câu 30 và Câu 21 trong giáo án.
+
+## CDH-01-11: Gạch chân tab đứng sai chỗ trong 22 khung hình đầu tiên của trang SSR
+
+### Tình huống
+
+Trang danh mục của một site Next.js, thanh tab 5 mục, gạch chân chạy theo tab đang chọn, vị trí
+đo bằng DOM:
+
+```tsx
+function TabBar({ tabs, active }) {
+  const ref = useRef(null);
+  const [bar, setBar] = useState({ left: 0, width: 96 });   // đoán tạm theo tab đầu
+
+  useLayoutEffect(() => {
+    const el = ref.current.querySelector('[data-active="true"]');
+    setBar({ left: el.offsetLeft, width: el.offsetWidth });
+  }, [active]);
+
+  return (
+    <div ref={ref}>
+      {tabs.map((t) => <button key={t.id} data-active={t.id === active}>{t.label}</button>)}
+      <span className="underline" style={{ translate: `${bar.left}px`, width: bar.width }} />
+    </div>
+  );
+}
+```
+
+Vào thẳng URL `/danh-muc/giay?tab=danh-gia` (tab thứ tư): gạch chân hiện dưới tab **đầu tiên** rồi
+nhảy sang tab thứ tư. Quay màn hình 60fps đếm được **22 khung hình** sai vị trí, khoảng 370ms;
+throttle CPU 4x thì lên 1,4 giây. Terminal chạy `next dev` in một dòng bắt đầu bằng
+`useLayoutEffect does nothing on the server` kèm tên `TabBar`.
+
+### Câu hỏi
+
+`useLayoutEffect` sinh ra để chạy trước khi trình duyệt vẽ, vì sao nó lại là thứ gây ra 22 khung
+hình sai? Lời hứa "chạy trước khi vẽ" tính từ mốc nào, và vì sao đổi sang `useEffect` xoá được
+cảnh báo mà không xoá được vết nháy?
+
+### Thực sự đang xảy ra gì
+
+Trên trang này có hai vấn đề riêng, gốc khác nhau, và chúng hay bị gộp làm một.
+
+**Cảnh báo.** HTML không mã hoá được một hàm sẽ chạy sau, nên bộ render phía server bỏ qua
+`useLayoutEffect` và in cảnh báo rằng HTML nó trả về sẽ khác giao diện đáng lẽ phải có. Dòng đó do
+**server** in, tức nằm ở terminal chạy `next dev`, không ở Console trình duyệt.
+
+**Vết nháy.** `useLayoutEffect` hứa: chạy sau khi React ghi DOM và trước khi trình duyệt vẽ
+**commit đó** — mốc là một commit của React, không phải lần vẽ đầu tiên của trang. Trình tự thật:
+
+1. Server trả HTML với `bar = { left: 0, width: 96 }`, tức gạch chân dưới tab đầu.
+2. Trình duyệt dựng cây, tính layout, **vẽ**. React chưa tải xong, chưa chạy dòng nào.
+3. Bundle tải xong, `hydrateRoot` render và commit. Đến đây `useLayoutEffect` mới chạy, đo
+   `offsetLeft` của tab thứ tư, gọi `setBar`; React flush luôn lần render sinh ra từ layout effect
+   đó trước khi nhường cho trình duyệt vẽ, nên bước 3 không tự thêm khung hình sai nào.
+
+22 khung hình sai nằm gọn giữa bước 2 và bước 3, tức trước khi React tồn tại trên trang. Không hook
+nào rút ngắn được khoảng đó; độ dài của nó do kích thước bundle và thời điểm tải quyết định. Nên
+đổi sang `useEffect` chỉ dời phép đo sang sau lần vẽ của commit hydrate: thêm một khung hình vào 22
+khung đã có, và xoá cảnh báo vì phép kiểm in nó nằm trong chính `useLayoutEffect` của server.
+
+### Cách chứng minh
+
+**1. Đọc cảnh báo ở đúng chỗ.** Terminal chạy `next dev`, không phải Console trình duyệt. Có dòng
+`useLayoutEffect does nothing on the server` kèm tên component → hook nằm trong một component được
+render ở server. Không có dòng nào → component đã là client-only và vết nháy đến từ chỗ khác.
+
+**2. Đặt vết nháy vào trục thời gian.** Thêm một mốc ngay trong effect để đọc được trên cùng một
+timeline:
+
+```tsx
+useLayoutEffect(() => {
+  /* … đo và setBar … */
+  performance.mark('da-do-gach-chan');
+}, [active]);
+```
+
+Performance panel → bật throttling `Slow 4G` và CPU 4x → Record → reload → đọc track **Timings**:
+mốc **FCP** ở 640ms, mốc `da-do-gach-chan` ở 1.010ms.
+
+- `da-do-gach-chan` **sau** FCP → khoảng nháy 370ms nằm ngoài tầm với của mọi hook vì nó xảy ra
+  trước khi React chạy. Đây là bằng chứng quyết định: nó loại mọi bản sửa dạng đổi hook.
+- `da-do-gach-chan` **trước** FCP → hook chạy kịp, phần nháy đến từ chỗ khác, ví dụ phông chữ tải
+  muộn làm `offsetWidth` đo lúc đầu bị sai.
+
+**3. Chứng minh đổi hook không đổi được gì.** Đổi sang `useEffect`, dựng lại, đo lại đúng cách
+trên: cảnh báo ở terminal biến mất, còn khoảng FCP → `da-do-gach-chan` vẫn 370ms, chỉ dịch thêm
+một khung. Hai số đó cạnh nhau là bằng chứng cảnh báo và vết nháy là hai vấn đề khác nhau.
+
+### Cách sửa
+
+**Làm HTML từ server đã đúng.** Tab đang chọn biết được từ URL, nên vị trí gạch chân không cần đo
+DOM: render bằng CSS, ví dụ `::after` của chính nút có `data-active="true"`. Không còn phép đo thì
+không còn khung hình sai và không còn hook để cảnh báo. Đây là bản sửa duy nhất đưa 22 khung về 0.
+
+**Nếu buộc phải đo** — chiều rộng phụ thuộc phông chữ chưa tải xong chẳng hạn — thì giữ
+`useLayoutEffect`, nhưng làm trạng thái trước khi đo **không sai mà chỉ chưa có**: khởi tạo `bar`
+bằng `null` và không render `<span className="underline">` khi `bar === null`. Server không render
+gạch chân, lần hydrate đầu cũng không, nên không mismatch; người dùng thấy thiếu một chi tiết
+trong 370ms thay vì thấy nó sai chỗ.
+
+**`useEffect` là bản sửa đúng cho phần cảnh báo** khi kết quả của effect không quyết định thứ
+người dùng nhìn thấy — ví dụ đo kích thước để gửi cho analytics.
+
+### Vì sao cách sửa hiển nhiên lại sai
+
+**`useIsomorphicLayoutEffect`.** Bản vá được chép nhiều nhất:
+
+```tsx
+const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
+```
+
+Trên client `typeof window !== 'undefined'` luôn đúng nên nó chọn `useLayoutEffect` — đúng hook
+đang có; trên server thì cả hai đều không chạy. Hành vi không đổi một chút nào và đo lại vẫn đúng
+22 khung hình; thứ duy nhất đổi là phép kiểm in cảnh báo, vốn nằm trong `useLayoutEffect` của bộ
+render server, giờ không còn được gọi tới. Kèm theo nó là một hiểu nhầm cần nói thẳng: nó **không**
+làm số hook khác nhau giữa server và client — hai hook đó mỗi cái chiếm đúng một ô, chỉ khác `tag`
+của effect đẩy vào hàng đợi. Không lint nào bắt, không lỗi nào ném ra; đó là lý do nó qua review.
+
+**Đổi thẳng sang `useEffect` rồi đóng ticket.** Ngoài việc không đụng tới 22 khung hình, nó còn
+tạo một lỗi mới ở nhánh không liên quan gì tới SSR: điều hướng phía client từ `/danh-muc/ao` sang
+`/danh-muc/giay`. Ở nhánh đó không có HTML nào từ server và `useLayoutEffect` đang làm đúng việc
+của nó — đo và đặt gạch chân xong trước khung hình đầu tiên. Đổi sang `useEffect` là thêm một
+khung gạch chân đứng ở chỗ cũ, mỗi lần đổi trang.
+
+**Chặn render tới khi đã mount** — `useEffect(() => setMounted(true), [])` rồi
+`if (!mounted) return null`. Mismatch hết, gạch chân sai cũng hết — vì `mounted` là `false` ở cả
+server, nên HTML trả về không còn thanh tab nào. Nó chỉ xuất hiện sau khi hydrate xong, đẩy nội
+dung bên dưới xuống 48px đúng vào lúc người dùng có thể đang đọc. Kiểm ngay được: Cmd+Shift+P →
+"Show Rendering" → bật **Layout Shift Regions**, vùng xanh nháy đúng chỗ đó. Đổi một lỗi thẩm mỹ
+lấy một lần dịch layout, mà dịch layout thì tính vào CLS còn nháy gạch chân thì không.
+
+### Đánh đổi
+
+- Bản CSS thuần ràng buộc bố cục: gạch chân thành con của từng nút nên hiệu ứng trượt ngang giữa
+  hai tab phải làm bằng cách khác, hoặc bỏ.
+- Ẩn cho tới khi đo xong đổi "sai" lấy "thiếu" — tốt hơn cho người dùng, nhưng nếu phần bị ẩn là
+  phần tử LCP thì LCP xấu đi.
+- Không cách nào ở đây rút ngắn khoảng FCP → hydrate; thứ rút ngắn nó là kích thước bundle và
+  thời điểm tải.
+
+### Câu đào sâu
+
+- "`useIsomorphicLayoutEffect` có vi phạm quy tắc hook không?" Chỗ hay gãy: trả lời "có, số hook
+  khác nhau giữa server và client". Không — hai hook đó mỗi cái chiếm đúng một ô, số hook bằng
+  nhau, không gì ném ra. Nó chỉ tắt một cảnh báo.
+- "`setState` gọi trong `useLayoutEffect` có thêm một khung hình không?" Chỗ hay gãy: trả lời
+  "có, đó là một render nữa". Không — React flush đồng bộ phần render sinh ra từ layout effect
+  trước khi nhường cho trình duyệt vẽ, nên hai commit rơi vào cùng một khung; gọi trong `useEffect`
+  thì mới thêm một khung.
+
+### Nối với
+
+- `CDH-01-10` — cùng hook, dùng đúng chỗ: ở đó `useLayoutEffect` chính là bản sửa.
+- `CDH-01-04` — cùng kiểu "hai môi trường chạy khác nhau": ở đó là dev với production, ở đây là
+  server với client.
+- Câu 39 và Câu 65 trong giáo án.
+
+## CDH-01-12: Đổi khoảng thời gian ở một widget, cả 7 widget biến mất trong 900ms
+
+### Tình huống
+
+Bảng điều khiển vận hành, 7 widget, mỗi widget tự tải dữ liệu bằng `useSuspenseQuery` của TanStack
+Query v5. Toàn trang nằm dưới một boundary duy nhất:
+
+```tsx
+<Suspense fallback={<PageSkeleton />}>
+  <DashboardGrid />       {/* 7 widget */}
+</Suspense>
+```
+
+Widget "Doanh thu" có ô chọn khoảng thời gian:
+
+```tsx
+const { data } = useSuspenseQuery({
+  queryKey: ['doanh-thu', range],
+  queryFn: () => fetchRevenue(range),
+});
+```
+
+Đổi `range` từ `7d` sang `30d`: cả 7 widget biến mất, khung xương toàn trang hiện **900ms** rồi
+trang dựng lại từ đầu. Network panel trong khoảng đó có đúng **1 request**. Sáu widget kia không
+refetch gì.
+
+### Câu hỏi
+
+Một widget chờ dữ liệu, vì sao sáu widget đang có đủ dữ liệu cũng biến mất? Nói rõ React chọn
+boundary nào và nó làm gì với cây bên dưới, rồi giải thích vì sao đặt boundary hẹp lại không đủ để
+sửa triệu chứng này.
+
+### Thực sự đang xảy ra gì
+
+`range` đổi làm `queryKey` đổi. Chưa có cache cho khoá mới nên `useSuspenseQuery` suspend: trong
+lúc render nó ném ra một promise chưa resolve.
+
+React bắt ở `throwException`, đi ngược chuỗi `return` của fiber để tìm fiber `SuspenseComponent`
+**gần nhất**, đánh cờ lên nó rồi bỏ dở cây con. Khi hoàn thành boundary đó, React render nhánh
+`fallback` thay cho nhánh children. Nhánh children không bị xoá: nó nằm dưới một fiber `Offscreen`
+chuyển sang chế độ ẩn — React đặt `display: none` lên các node DOM ở tầng trên cùng của cây và chạy
+cleanup của mọi layout effect bên dưới, còn state thì giữ nguyên.
+
+Hai điểm quyết định. Một, đơn vị nhỏ nhất React biết là **boundary**, không phải component đang
+chờ: `Offscreen` bọc trọn nhánh children nên ẩn là ẩn hết, mà ở đây boundary gần nhất phía trên
+widget Doanh thu cũng chính là boundary bọc cả trang.
+
+Hai, cùng một hành vi đúng cho lần tải đầu và sai cho lần cập nhật. Lần đầu chưa có gì trên màn
+hình, fallback là thứ duy nhất hiện được; lần này cây cũ đang hiển thị và vẫn dùng được, vứt đi để
+hiện khung xương là đi lùi. React phân biệt hai trường hợp bằng lane của cập nhật đã gây ra việc
+suspend: lane transition thì giữ cây cũ trên màn hình và chờ, lane gấp thì chuyển boundary sang
+fallback. `onChange` của ô chọn là sự kiện rời rạc nên mặc định rơi vào vế thứ hai.
+
+### Cách chứng minh
+
+**1. Ẩn hay unmount.** Elements panel → chọn node bọc một widget **khác** (ví dụ "Tồn kho") → đổi
+khoảng thời gian ở widget Doanh thu → nhìn cây DOM.
+
+- Node vẫn còn, và một node tổ tiên của nó vừa nhận thêm `style="display: none"` → React ẩn cả cây
+  dưới boundary. Xác nhận thêm: gõ vào ô lọc của widget Tồn kho trước khi đổi khoảng thời gian,
+  chữ vẫn còn nguyên sau khi fallback tắt — state được giữ, đúng với việc ẩn chứ không phải unmount.
+- Node biến mất khỏi cây DOM → không phải Suspense: cây đang bị unmount thật, đi tìm chỗ đổi `key`
+  hoặc render có điều kiện ở cha.
+
+**2. Tìm boundary đang bắt.** Components panel → chọn `RevenueWidget` → lần ngược lên tổ tiên tới
+`Suspense` **đầu tiên** gặp được. Đó là boundary sẽ bắt, và chỉ mình nó — boundary bao ngoài không
+tham gia. Thấy `Suspense` đó nằm ngay trên widget mà cả trang vẫn biến mất thì nguyên nhân khác,
+xem tiếp bước 3.
+
+**3. Đếm request để tách "boundary rộng" khỏi "cả bảy cùng tải lại".** Network panel → lọc
+**Fetch/XHR** → xoá log → đổi khoảng thời gian.
+
+- **1 request**, cột **Time** khoảng 900ms khớp đúng khoảng khung xương → một widget chờ, bảy
+  widget chịu. Đây là bài này.
+- **7 request** → cả bảy suspend thật, ví dụ chúng dùng chung một phần `queryKey` vừa đổi. Thu hẹp
+  boundary sẽ không giúp gì; phải sửa chỗ làm cả bảy cùng tải lại trước.
+
+### Cách sửa
+
+Hai việc khác nhau, thường làm cả hai.
+
+**Boundary sát từng vùng** quyết định *ai* chịu ảnh hưởng khi thật sự phải hiện fallback — tức lần
+tải đầu. Mỗi widget một `Suspense` với khung xương đúng kích thước của chính nó:
+
+```tsx
+{widgets.map((w) => (
+  <Suspense key={w.id} fallback={<WidgetSkeleton height={w.height} />}>
+    <Widget id={w.id} />
+  </Suspense>
+))}
+```
+
+**`useTransition`** quyết định *có* hiện fallback hay không khi cây đã có nội dung:
+
+```tsx
+const [isPending, startTransition] = useTransition();
+const onChange = (e) => startTransition(() => setRange(e.target.value));   // gắn vào <select>
+```
+
+Cập nhật vào lane transition nên React giữ nguyên nội dung cũ và chờ. Không widget nào biến mất,
+kể cả widget Doanh thu: nó tiếp tục hiện số của `7d` cho tới khi số của `30d` sẵn sàng. `isPending`
+dùng để làm mờ vùng đó hoặc hiện một chỉ báo nhỏ.
+
+### Vì sao cách sửa hiển nhiên lại sai
+
+**Chia boundary tới từng thẻ, từng dòng.** Phản xạ đầu tiên sau khi hiểu cơ chế, và nó hỏng ở cả
+hai đầu. Với lần tải đầu: bảy khung xương sáng lên rồi tắt lệch nhau trong 900ms, mỗi cái đổi chiều
+cao khi nội dung thật vào chỗ, nên một lần dịch layout thành bảy — bật **Layout Shift Regions**
+trong drawer Rendering (Cmd+Shift+P → "Show Rendering") là thấy vùng xanh nháy bảy lần thay vì một.
+Với chính triệu chứng đang sửa: nó **không** giải được. Boundary hẹp vẫn là boundary; widget Doanh
+thu vẫn rơi vào fallback của chính nó và người dùng vẫn mất đúng cái biểu đồ đang xem. Chỉ
+`startTransition` mới giữ được nó.
+
+**Bọc `startTransition` quanh mọi `setState` cho mượt.** Cập nhật trong transition chạy ở lane
+thấp và bị ngắt được, nên đặt giá trị của ô nhập controlled vào đó là ô nhập trễ theo người gõ:
+phần người dùng đang điều khiển phải ở cập nhật gấp, chỉ phần dẫn xuất đắt mới vào transition. Bỏ
+qua `isPending` thì người dùng đổi bộ lọc và màn hình **không đổi gì** trong 900ms rồi số mới nhảy
+vào — trông như trang bị đơ, và không ai báo lỗi. Thêm một chỗ hay sai:
+`startTransition(async () => { await load(); setRange(v); })` trên React 18 không có tác dụng, vì
+chỉ phần chạy đồng bộ trong callback mới được đánh lane transition; `setRange` sau `await` rơi lại
+vào lane mặc định và fallback hiện y như cũ.
+
+**Tăng `staleTime` hoặc tắt refetch cho hết nháy.** Triệu chứng biến mất vì không còn lần tải nào,
+nên nó rất hay được chọn. Nhưng lần đầu vào trang, lần đổi bộ lọc thật sự, và lần
+`invalidateQueries` sau khi ghi dữ liệu vẫn làm cả bảy widget biến mất y hệt. Đổi một lỗi nhìn thấy
+lấy dữ liệu cũ hơn, và giấu nó khỏi QA.
+
+### Đánh đổi
+
+- Boundary hẹp cần khung xương riêng cho từng vùng, đúng kích thước nội dung thật; nếu không thì
+  thu hẹp boundary chỉ đổi một lần dịch layout lấy bảy.
+- Giữ nội dung cũ nghĩa là người dùng nhìn số liệu **cũ** trong 900ms trong khi ô lọc đã hiện giá
+  trị mới — với bảng điều khiển vận hành thì đó có thể là sai lệch không chấp nhận được.
+- Một boundary rộng có cái lợi thật ở lần tải đầu: cả trang hiện cùng lúc thay vì bảy mảnh vào chỗ
+  lệch nhau. Giữ nó cho lần tải đầu, dùng transition cho cập nhật.
+
+### Câu đào sâu
+
+- "Khi rơi vào fallback, các widget kia bị unmount hay bị ẩn?" Chỗ hay gãy: trả lời "unmount, vì
+  chúng biến mất". Bị ẩn — React đặt `display: none` lên các node ở tầng trên cùng và chạy cleanup
+  của layout effect, còn state thì giữ. Kiểm bằng cách gõ vào một ô nhập của widget khác rồi gây
+  suspend: chữ vẫn còn sau khi fallback tắt.
+- "Vì sao lần tải đầu hiện khung xương còn lần đổi bộ lọc trong `startTransition` thì không?" Chỗ
+  hay gãy: nghĩ `startTransition` làm nó không suspend nữa. Nó vẫn suspend y hệt, khác ở lane của
+  cập nhật gây ra việc đó; và lần tải đầu thì bọc transition cũng vô ích vì không có cây cũ để giữ.
+- "Widget nằm dưới hai `Suspense` lồng nhau thì cái nào bắt?" Chỗ hay gãy: trả lời "cái ngoài" hoặc
+  "cả hai". Cái **gần nhất** trên đường về gốc, và chỉ một cái — nên thêm một boundary bên trong là
+  đủ để boundary trang không còn bắt nữa, không cần gỡ nó đi.
+
+### Nối với
+
+- `CDH-01-04` — cùng cơ chế ẩn/hiện cả một cây: ở đó là `<Activity>` làm effect chạy lại, ở đây là
+  nhánh children của `Suspense` bị `Offscreen` ẩn đi.
+- `CDH-01-09` — cùng câu hỏi "một thay đổi lan tới đâu": ở đó phạm vi do chỗ đặt `useState` quyết
+  định, ở đây do chỗ đặt boundary.
+- Câu 66 và Câu 42 trong giáo án.
