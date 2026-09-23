@@ -33,6 +33,7 @@ Bộ tài liệu này tập hợp **200+ câu hỏi phỏng vấn** Frontend v�
 | 07 | [07-html-css-advanced.md](./07-html-css-advanced.md) | Accessibility, Flexbox, Grid, Modern CSS | 35 |
 | 08 | [08-testing-best-practices.md](./08-testing-best-practices.md) | Testing strategies, React Testing Library | 35 |
 | 09 | [09-algorithms.md](./09-algorithms.md) | Bảng tra cứu 49 thuật toán theo 10 nhóm | — |
+| 10 | [che-do-hong/](./che-do-hong/) | Câu hỏi theo chế độ hỏng trong production | 12 |
 
 **Tổng cộng: 265 câu hỏi** — 245 câu trắc nghiệm có chấm điểm và 20 câu behavioral
 

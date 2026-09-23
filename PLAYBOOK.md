@@ -14,6 +14,7 @@ Mọi số câu trong playbook này trỏ thẳng tới câu tương ứng trong
 | 2 | [Bản đồ chủ đề → câu hỏi](#2-bản-đồ-chủ-đề--câu-hỏi) | Khi ôn, để biết đọc câu nào |
 | 3 | [Sáu dạng câu hỏi và khung trả lời](#3-sáu-dạng-câu-hỏi-và-khung-trả-lời) | Khi luyện nói |
 | 4 | [Bẫy hay trượt ở vòng Senior](#4-bẫy-hay-trượt-ở-vòng-senior) | Đọc kỹ 1 ngày trước |
+| 4b | [Luyện theo chế độ hỏng](#4b-luyện-theo-chế-độ-hỏng) | Khi đã nắm lý thuyết, luyện phần đào sâu |
 | 5 | [Cây follow-up](#5-cây-follow-up) | Khi tự kiểm tra độ sâu |
 | 6 | [Số liệu và tên riêng phải thuộc](#6-số-liệu-và-tên-riêng-phải-thuộc) | Liếc 30 phút trước |
 | 7 | [Sáu câu chuyện dự án cần chuẩn bị](#7-sáu-câu-chuyện-dự-án-cần-chuẩn-bị) | Viết trước, đừng ứng biến |
@@ -262,6 +263,18 @@ Mỗi dòng là một câu trả lời nghe có vẻ đúng nhưng để lộ l�
 | 16 | "Đã viết test rồi" | Không phân tầng unit / integration / E2E theo cái gì | Câu 106, 107 |
 | 17 | Kể chuyện behavioral không có con số | Không chứng minh được tác động | Câu 108 |
 | 18 | "Deploy xong là xong" | Quên user đang mở tab bản cũ, chunk 404, contract đổi | Câu 116, 117 |
+
+---
+
+## 4b. Luyện theo chế độ hỏng
+
+26 câu dạng "đáng lẽ phải chạy mà lại hỏng" — 14 câu nằm trong giáo án và 12 câu trong
+[che-do-hong/](./che-do-hong/). Đây là dạng câu người phỏng vấn dùng để chặn câu trả lời học
+thuộc, nên luyện riêng.
+
+Cách luyện: đọc phần **Tình huống** rồi dừng lại, tự trả lời trước khi mở phần **Thực sự đang
+xảy ra gì**. Nếu không nói được cách chứng minh bằng DevTools thì coi như chưa thuộc, dù đã
+đoán đúng nguyên nhân.
 
 ---
 
