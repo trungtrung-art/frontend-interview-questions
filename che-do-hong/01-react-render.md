@@ -1146,8 +1146,8 @@ Bằng nhau, fiber không có lane nào và `childLanes` rỗng thì `bailoutOnA
 Mỗi lời gọi `jsx()` trong thân `ContractsPage` tạo một element mới kèm một object props mới. Sau
 khi `ContractsPage` chạy lại, cả bốn con đều có `pendingProps` khác `memoizedProps` — kể cả
 `SideNotes` không nhận prop nào, vì `{}` vẫn là hai object khác nhau. Không con nào bailout được,
-mỗi con lại tạo element mới cho cháu, tầng dưới lặp lại tới lá. 312 là toàn bộ cây dưới
-`ContractsPage`; 180ms gần như toàn bộ là 312 lượt chạy thân hàm và tạo element, phần ghi vào
+mỗi con lại tạo element mới cho cháu, tầng dưới lặp lại tới lá. 312 là chính `ContractsPage` cộng
+toàn bộ cây dưới nó; 180ms gần như toàn bộ là 312 lượt chạy thân hàm và tạo element, phần ghi vào
 DOM nhỏ vì diff kết luận hầu hết node không đổi.
 
 `memo` tồn tại để chen một phép `shallowEqual` vào trước điều kiện đó. Nhưng khuôn `children`
@@ -1206,15 +1206,15 @@ function FilterShell({ contracts, children }) {
 
 `setFilter` giờ chỉ render lại `FilterShell`. `ContractsPage` không chạy, nên hai element trong
 `children` vẫn đúng là hai đối tượng cũ: `oldProps === newProps`, React bỏ qua cả hai cây con.
-Ranked chart tụt từ 312 xuống 182 mà không thêm `memo` nào.
+Ranked chart tụt từ 312 xuống 182 — mất 128 của `SummaryChart` và 2 của `SideNotes`, còn
+`FilterShell` thế đúng chỗ `ContractsPage` trong danh sách — mà không thêm `memo` nào.
 
 ### Vì sao cách sửa hiển nhiên lại sai
 
 **Bọc `memo` cho bốn con thay vì hạ state.** Nó có tác dụng thật — `SummaryChart` và `SideNotes`
 biến khỏi commit — nên rất dễ dừng ở đây. Hai vấn đề. Một, nó bảo vệ đúng những con rẻ: `rows` là
 mảng mới mỗi lần lọc nên `shallowEqual` hỏng ở đúng `ContractTable`, con đắt nhất; 180ms xuống
-118ms rồi dừng. Hai,
-nó là điều kiện ngầm trên mọi prop và không có gì canh giữ: ngày ai đó thêm
+118ms rồi dừng. Hai, nó là điều kiện ngầm trên mọi prop và không có gì canh giữ: ngày ai đó thêm
 `onExport={() => exportCsv(visible)}` vào `<SummaryChart>`, 128 component quay lại commit, không
 test nào đỏ.
 
@@ -1239,9 +1239,6 @@ cho ý định này là `useDeferredValue`.
 
 ### Câu đào sâu
 
-- "Bọc `memo` cho cả bốn con có tương đương hạ state không?" Chỗ hay gãy: trả lời "tương đương,
-  chỉ khác cách viết". Không: `memo` không chặn được con có prop đổi thật, mà đó lại là con đắt
-  nhất; và nó hỏng im lặng khi ai đó thêm prop mới.
 - "Vì sao `{children}` bailout được còn `<SummaryChart />` viết thẳng thì không, khi cả hai đều
   là prop?" Chỗ hay gãy: trả lời "vì `children` đặc biệt". Khác ở chỗ **ai tạo ra element**: cái
   trong `children` do một component không render lần này tạo ra, nên React thấy đúng object props
@@ -1367,8 +1364,10 @@ nhật bên trong `flushSync` chạy ở `SyncLane` và không bị ngắt, nên
 handler cuộn hoặc `mousemove` là một lần render chặn luồng chính cho mỗi sự kiện. Ba, và đây là
 chỗ im lặng nhất: gọi `flushSync` trong lúc React đang render hoặc đang commit — kể cả từ trong
 một `useEffect` hay `useLayoutEffect` — thì React chạy hàm truyền vào rồi **bỏ qua phần flush**, vì
-flush lồng trong chính vòng render là không hợp lệ. Dòng đọc DOM ngay sau vẫn đọc bản cũ, không
-exception nào ném ra, diff thì trông như đã sửa.
+flush lồng trong chính vòng render là không hợp lệ. Dòng đọc DOM ngay sau vẫn đọc bản cũ và không
+exception nào ném ra. Có một dấu hiệu, nhưng chỉ nửa vời: bản dev in một `console.error` chứa
+`flushSync was called from inside a lifecycle method`, nhưng nhánh kiểm đó không có trong bản
+production, nên trên production bản vá này đi qua hoàn toàn im lặng. Diff thì trông như đã sửa.
 
 **Quay lại `ReactDOM.render` để giữ hành vi cũ.** Nó khôi phục đúng triệu chứng nên rất dễ được
 chọn khi deadline gần. Cái giá: root cũ tắt toàn bộ phần React 18 thêm vào — `useTransition`,
@@ -1399,9 +1398,6 @@ một lỗi tái hiện 100% thành một lỗi phụ thuộc máy và tải.
 - "Gom rồi thì `setDraft('')` có bị bỏ không?" Chỗ hay gãy: hiểu gom là bỏ bớt cập nhật. Không —
   mỗi `setState` vẫn vào hàng đợi của hook tương ứng và được áp dụng theo đúng thứ tự gọi lúc
   render; gom chỉ giảm **số lần render**, không gộp giá trị.
-- "`flushSync` có luôn làm cập nhật chạy ngay không?" Chỗ hay gãy: trả lời "có, tên nó là flush".
-  Không: gọi trong lúc React đang render hoặc commit thì nó chạy hàm rồi bỏ qua phần flush, nên
-  dòng đọc DOM ngay sau vẫn đọc bản cũ mà không có dấu hiệu nào.
 
 ### Nối với
 
@@ -1439,7 +1435,7 @@ function TabBar({ tabs, active }) {
 
 Vào thẳng URL `/danh-muc/giay?tab=danh-gia` (tab thứ tư): gạch chân hiện dưới tab **đầu tiên** rồi
 nhảy sang tab thứ tư. Quay màn hình 60fps đếm được **22 khung hình** sai vị trí, khoảng 370ms;
-throttle CPU 4x thì lên 1,4 giây. Terminal chạy `next dev` in một dòng bắt đầu bằng
+throttle CPU 4x thì lên 1,4 giây. Terminal chạy `next dev` in một dòng có
 `useLayoutEffect does nothing on the server` kèm tên `TabBar`.
 
 ### Câu hỏi
@@ -1472,9 +1468,11 @@ khung đã có, và xoá cảnh báo vì phép kiểm in nó nằm trong chính 
 
 ### Cách chứng minh
 
-**1. Đọc cảnh báo ở đúng chỗ.** Terminal chạy `next dev`, không phải Console trình duyệt. Có dòng
-`useLayoutEffect does nothing on the server` kèm tên component → hook nằm trong một component được
-render ở server. Không có dòng nào → component đã là client-only và vết nháy đến từ chỗ khác.
+**1. Đọc cảnh báo ở đúng chỗ.** Nó do bộ render phía server in ra, nên chỗ chắc chắn thấy là
+terminal chạy `next dev`; App Router ở chế độ dev còn dội lỗi phía server sang trình duyệt nên có
+thể thấy cả ở đó. Có dòng `useLayoutEffect does nothing on the server` kèm tên component → hook
+nằm trong một component được render ở server. Không có dòng nào → component đã là client-only và
+vết nháy đến từ chỗ khác.
 
 **2. Đặt vết nháy vào trục thời gian.** Thêm một mốc ngay trong effect để đọc được trên cùng một
 timeline:
@@ -1486,8 +1484,8 @@ useLayoutEffect(() => {
 }, [active]);
 ```
 
-Performance panel → bật throttling `Slow 4G` và CPU 4x → Record → reload → đọc track **Timings**:
-mốc **FCP** ở 640ms, mốc `da-do-gach-chan` ở 1.010ms.
+Performance panel → Record → reload, không throttle, để số đọc được khớp với 370ms ở mục Tình
+huống → đọc track **Timings**: mốc **FCP** ở 640ms, mốc `da-do-gach-chan` ở 1.010ms.
 
 - `da-do-gach-chan` **sau** FCP → khoảng nháy 370ms nằm ngoài tầm với của mọi hook vì nó xảy ra
   trước khi React chạy. Đây là bằng chứng quyết định: nó loại mọi bản sửa dạng đổi hook.
@@ -1524,9 +1522,8 @@ const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffec
 Trên client `typeof window !== 'undefined'` luôn đúng nên nó chọn `useLayoutEffect` — đúng hook
 đang có; trên server thì cả hai đều không chạy. Hành vi không đổi một chút nào và đo lại vẫn đúng
 22 khung hình; thứ duy nhất đổi là phép kiểm in cảnh báo, vốn nằm trong `useLayoutEffect` của bộ
-render server, giờ không còn được gọi tới. Kèm theo nó là một hiểu nhầm cần nói thẳng: nó **không**
-làm số hook khác nhau giữa server và client — hai hook đó mỗi cái chiếm đúng một ô, chỉ khác `tag`
-của effect đẩy vào hàng đợi. Không lint nào bắt, không lỗi nào ném ra; đó là lý do nó qua review.
+render server, giờ không còn được gọi tới. Không lint nào bắt, không lỗi nào ném ra; đó là lý do
+nó qua review.
 
 **Đổi thẳng sang `useEffect` rồi đóng ticket.** Ngoài việc không đụng tới 22 khung hình, nó còn
 tạo một lỗi mới ở nhánh không liên quan gì tới SSR: điều hướng phía client từ `/danh-muc/ao` sang
@@ -1553,8 +1550,10 @@ lấy một lần dịch layout, mà dịch layout thì tính vào CLS còn nhá
 ### Câu đào sâu
 
 - "`useIsomorphicLayoutEffect` có vi phạm quy tắc hook không?" Chỗ hay gãy: trả lời "có, số hook
-  khác nhau giữa server và client". Không — hai hook đó mỗi cái chiếm đúng một ô, số hook bằng
-  nhau, không gì ném ra. Nó chỉ tắt một cảnh báo.
+  khác nhau giữa server và client". Không — trên client cả hai hook đều cấp đúng một ô qua
+  `mountWorkInProgressHook`, chỉ khác cờ effect đặt lên fiber; trên server thì không cái nào cấp ô,
+  vì `useEffect` là `noop` còn `useLayoutEffect` chỉ in cảnh báo. Số ô bằng nhau trong mỗi môi
+  trường, không gì ném ra. Nó chỉ tắt một cảnh báo.
 - "`setState` gọi trong `useLayoutEffect` có thêm một khung hình không?" Chỗ hay gãy: trả lời
   "có, đó là một render nữa". Không — React flush đồng bộ phần render sinh ra từ layout effect
   trước khi nhường cho trình duyệt vẽ, nên hai commit rơi vào cùng một khung; gọi trong `useEffect`
@@ -1705,10 +1704,6 @@ lấy dữ liệu cũ hơn, và giấu nó khỏi QA.
 
 ### Câu đào sâu
 
-- "Khi rơi vào fallback, các widget kia bị unmount hay bị ẩn?" Chỗ hay gãy: trả lời "unmount, vì
-  chúng biến mất". Bị ẩn — React đặt `display: none` lên các node ở tầng trên cùng và chạy cleanup
-  của layout effect, còn state thì giữ. Kiểm bằng cách gõ vào một ô nhập của widget khác rồi gây
-  suspend: chữ vẫn còn sau khi fallback tắt.
 - "Vì sao lần tải đầu hiện khung xương còn lần đổi bộ lọc trong `startTransition` thì không?" Chỗ
   hay gãy: nghĩ `startTransition` làm nó không suspend nữa. Nó vẫn suspend y hệt, khác ở lane của
   cập nhật gây ra việc đó; và lần tải đầu thì bọc transition cũng vô ích vì không có cây cũ để giữ.
