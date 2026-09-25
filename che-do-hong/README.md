@@ -11,8 +11,9 @@ nhân quả đúng.
 | File | Mảng | Số câu |
 |---|---|---|
 | [01-react-render.md](./01-react-render.md) | React render và cập nhật | 12 |
+| [02-bo-nho.md](./02-bo-nho.md) | Bộ nhớ | 9 |
 
-Sáu mảng còn lại — bộ nhớ, mạng và bất đồng bộ, tải trang và bundle, pipeline dựng hình,
+Năm mảng còn lại — mạng và bất đồng bộ, tải trang và bundle, pipeline dựng hình,
 realtime và nhiều tab, build và deploy — sẽ thêm theo từng đợt.
 
 ## Khuôn một câu
