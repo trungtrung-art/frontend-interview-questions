@@ -987,9 +987,9 @@ gắn với component — nếu điều hướng SPA cũng làm con số về 0 
 
 - `performance.memory.usedJSHeapSize` (chỉ Chromium, số của cả tab) không đổi → **chỉ** kết luận
   được "thứ tích luỹ không phải object JS", không kết luận được "không có rò rỉ".
-- Heap snapshot lọc `Blob`: Shallow Size và Retained Size mỗi hàng đều vài chục byte → kết luận
-  được "snapshot không đo được phần này". Số hàng thì không nói gì, vì wrapper bị thu không có
-  nghĩa là dữ liệu được thu.
+- Heap snapshot lọc `Blob`: Shallow Size và Retained Size mỗi hàng đều không đáng kể so với
+  300MB → kết luận được "snapshot không đo được phần này". Số hàng thì không nói gì, vì wrapper
+  bị thu không có nghĩa là dữ liệu được thu.
 - `chrome://blob-internals` 200 mục → số lần gọi `revokeObjectURL` còn thiếu.
 - Memory footprint hàng **Browser** +300MB → quy mô byte. Nếu ngược lại hàng **tab** tăng còn
   blob-internals đứng yên thì thứ tích luỹ là `ArrayBuffer` hay ảnh đã giải mã, chế độ hỏng khác.
@@ -1099,24 +1099,24 @@ export function measure(el: Element, onHeight: (h: number) => void) {
 ```
 
 ```tsx
-function MessageRow({ msg, onHeight }: RowProps) {   // onHeight ổn định, do bộ ảo hoá cấp
+function MessageRow({ msg, onHeight }: RowProps) {   // onHeight: bộ ảo hoá cấp cho từng dòng
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => measure(ref.current!, onHeight), [onHeight]);
-  return <div ref={ref} className="msg-row">{renderBubble(msg)}</div>;   // ~35 node DOM
+  return <div ref={ref} className="msg-row">{renderBubble(msg)}</div>;   // ~35 element
 }
 ```
 
 Hai triệu chứng, được báo như hai bug riêng. Một: cuộn xuống vài dòng rồi cuộn lên, các dòng
 chồng lên nhau và thanh cuộn nhảy — không dòng nào báo lại chiều cao nữa. Hai: sau một ca 4 tiếng,
 Chrome Task Manager (macOS: thanh menu **Window → Task Manager**) cho thấy cột **Memory
-footprint** của tab tăng **60MB** còn cột **JavaScript Memory** chỉ tăng **12MB**; heap snapshot
+footprint** của tab tăng **62MB** còn cột **JavaScript Memory** chỉ tăng **5MB**; heap snapshot
 lọc `Detached` ra khoảng **210.000 hàng**.
 
 ### Câu hỏi
 
 Cleanup có tồn tại, có chạy, và gọi đúng một API dọn dẹp của `ResizeObserver`. Vậy vì sao một
 dòng rời đi làm mọi dòng còn lại ngừng cập nhật, vì sao 210.000 node vẫn bị giữ **sau khi**
-observer đã ngắt hết, và vì sao hai cột bộ nhớ chênh 5 lần?
+observer đã ngắt hết, và vì sao hai cột bộ nhớ chênh hơn 12 lần?
 
 ### Thực sự đang xảy ra gì
 
@@ -1132,14 +1132,14 @@ của chúng đã chạy xong từ lúc mount. Triệu chứng thứ nhất vì 
 
 Phần bộ nhớ đến từ `callbacks`: một `Map` cấp module, sống suốt phiên, không chỗ nào xoá khỏi nó.
 Mỗi dòng từng mount để lại một entry giữ chính element ấy bằng tham chiếu mạnh, mà giữ element là
-giữ cả cây con 35 node cộng closure `onHeight`. Một ca trực cuộn qua khoảng 6.000 dòng, nên
-`callbacks.size` là 6.000.
+giữ cả cây con 35 element. Một ca trực cuộn qua khoảng 6.000 dòng, nên `callbacks.size` là 6.000.
 
-Hai cột chênh nhau vì chúng đo hai heap khác nhau. **JavaScript Memory** báo heap của V8; closure
-`onHeight` cùng object tin nhắn nó bắt nằm ở đó, ~2KB mỗi entry — 12MB. Node DOM không nằm trong
-heap V8: Blink cấp phát chúng trên heap riêng, ~8KB cho cây 35 node — 48MB. **Memory footprint**
-tính cả hai, nên 60MB. Đọc riêng JavaScript Memory rồi kết luận "12MB, bỏ qua" là bỏ sót 80%
-khối lượng.
+Hai cột đo hai heap khác nhau, và khối lượng nằm gần hết ở cột ít người nhìn. Node DOM không nằm
+trong heap V8: Blink cấp phát chúng trên heap Oilpan riêng, khoảng **10,3KB** một dòng 35 element
+— 6.000 dòng là **62MB**, và chỉ **Memory footprint** tính phần đó. **JavaScript Memory** báo heap
+V8, mà phần V8 ở đây rất mỏng: `onHeight` do bộ ảo hoá cấp cho từng dòng, nó bắt id của dòng chứ
+không bắt object tin nhắn, nên cả ca trực cột đó chỉ nhích **5MB**. Thấy +5MB rồi kết luận "không
+đáng kể" là bỏ sót **92%** khối lượng.
 
 ### Cách chứng minh
 
@@ -1147,13 +1147,12 @@ khối lượng.
 mọi dòng tính lại chiều cao. Giờ ép **đúng một** dòng unmount — cuộn vừa đủ để dòng trên cùng ra
 khỏi vùng ảo hoá — rồi kéo lần nữa: không dòng nào tính lại, chữ tràn ra ngoài khung. Một lần
 unmount làm tắt phép đo của **mọi** dòng là chữ ký của `disconnect()`; cleanup gọi `unobserve` thì
-chỉ dòng vừa rời đi im. Tìm chỗ gọi thì vá `ResizeObserver.prototype.disconnect` in
-`console.trace`.
+chỉ dòng vừa rời đi im. Tìm chỗ gọi thì vá `ResizeObserver.prototype.disconnect`.
 
 **2. Đếm observer trước khi tìm thứ khác.** Heap snapshot → ô filter gõ `ResizeObserver`. **Một
 hàng** nghĩa là observer dùng chung, và khi đó mọi API cấp observer gọi từ cleanup cấp dòng đều là
-lỗi. **Nhiều hàng, tăng theo số dòng đã mount**, nghĩa là mã tạo observer riêng cho từng dòng, và
-chẩn đoán đi hướng khác — hai kiến trúc ấy hỏng theo hai kiểu ngược nhau.
+lỗi. **Nhiều hàng, tăng theo số dòng đã mount**, nghĩa là mã tạo observer riêng cho từng dòng —
+hai kiến trúc ấy hỏng theo hai kiểu ngược nhau.
 
 **3. Đọc Retainers, rồi đọc Retained Size ở đúng hàng.** Lọc `Detached`, chọn một hàng **vàng**
 `Detached <div class="msg-row">` — vàng là node có tham chiếu trực tiếp từ JavaScript:
@@ -1166,12 +1165,12 @@ Detached <div class="msg-row"> @52107
 
 `ResizeObserver` không có mặt trong chuỗi: `disconnect()` đã gỡ nó khỏi mọi element.
 
-Trên hàng div: **Shallow Size** vài chục byte, **Retained Size** khoảng **8KB** — bằng cây con 35
-node, không hơn, vì closure `onHeight` không nằm dưới div mà nằm bên cạnh trong `Map`. Con số giải
-thích được 60MB nằm ở hàng khác: chọn chính hàng `Map`, Retained Size ≈ **60MB**. Nhân 6.000 × 8KB
-chỉ ra 48MB, bỏ sót 12MB closure.
+Trên hàng div: **Shallow Size** khoảng 100 byte — ô của riêng element đó. **Retained Size**
+khoảng **10,3KB**, cân khoảng 104 node chứ không phải 35, vì mỗi element còn kéo theo Text node và
+chuỗi của nó: `Detached` đếm element, Retained Size cân cả đồ thị, đừng trộn hai phép đếm. Con số
+giải thích được tổng nằm ở hàng `Map`: Retained Size ≈ **62MB** = 6.000 × 10,3KB, **99% là DOM**.
 
-**4. Đếm entry.** Chuột phải hàng `Map` → **Store as global variable** → Console `temp1.size` ra
+**4. Đếm entry.** Chuột phải hàng `Map` → **Store as global variable** → `temp1.size` ra
 **6.000**: *bao nhiêu chỗ chưa dọn*, không phải *bao nhiêu byte*. Nó có ích sau bản vá — không tụt
 về xấp xỉ số dòng đang hiển thị nghĩa là bản vá chưa chạm tới `Map`.
 
@@ -1185,7 +1184,7 @@ export function measure(el: Element, onHeight: (h: number) => void) {
   ro.observe(el);
   return () => {
     ro.unobserve(el);        // gỡ đúng một target
-    callbacks.delete(el);    // và gỡ cả entry — thiếu dòng này là còn nguyên 60MB
+    callbacks.delete(el);    // và gỡ cả entry — thiếu dòng này là còn nguyên 62MB
   };
 }
 ```
@@ -1197,25 +1196,22 @@ sở hữu observer biến mất — mà chủ sở hữu của observer cấp m
 ### Vì sao cách sửa hiển nhiên lại sai
 
 **Đổi `disconnect()` thành `unobserve(el)` rồi dừng ở đó.** Bản vá đúng nghĩa đen là đổi tên một
-hàm, và nó chữa triệu chứng ồn ào: danh sách đo lại bình thường, thanh cuộn hết nhảy, bug được
-đóng. Chạy lại phép đo: `Detached` vẫn **210.000 hàng**, `callbacks.size` vẫn **6.000**, Memory
-footprint vẫn +60MB — không con số nào đổi, vì `Map` chưa bao giờ là thứ observer giữ. Nó tệ hơn
-không sửa gì: lấy đi triệu chứng sẽ khiến người ta quay lại nhìn, giữ nguyên số byte.
+hàm, và nó chữa triệu chứng ồn ào: danh sách đo lại bình thường, bug được đóng. Chạy lại phép đo:
+`Detached` vẫn **210.000 hàng**, `callbacks.size` vẫn **6.000**, Memory footprint vẫn +62MB —
+không con số nào đổi, vì `Map` chưa bao giờ là thứ observer giữ. Nó tệ hơn không sửa gì: lấy đi
+triệu chứng sẽ khiến người ta quay lại nhìn, giữ nguyên số byte.
 
 **Đổi `callbacks` sang `WeakMap` cho "an toàn bộ nhớ".** Khoá yếu chỉ yếu khi không còn ai khác
 giữ mạnh. Chừng nào `ro.observe(el)` chưa được gỡ, observer vẫn giữ `el`, nên khoá vẫn reachable
 và `WeakMap` không nhả gì — nó là lưới đỡ cho trường hợp bạn *đã* `unobserve`, không phải thứ thay
-cho `unobserve`. Kèm một mất mát: `WeakMap` không có `size`, mất luôn con số ở bước 4.
-
-
+cho `unobserve`. Kèm mất mát: `WeakMap` không có `size`, mất luôn con số ở bước 4.
 
 ### Đánh đổi
 
 - Observer dùng chung gom mọi thay đổi trong một khung hình vào **một** lần gọi callback với mảng
   `entries`, nên bộ ảo hoá gộp được một lượt cập nhật; đổi lại một lời gọi `disconnect()` sai chỗ
-  làm hỏng tất cả. Cho mỗi dòng một observer riêng thì không có phạm vi để mà nhầm, đổi lại nhiều
-  lần gọi callback trong cùng khung hình, mất `callbacks.size` làm chỗ kiểm đếm, và vẫn phải xoá
-  entry khỏi `Map` như cũ.
+  làm hỏng tất cả. Cho mỗi dòng một observer riêng thì không có phạm vi để mà nhầm, đổi lại mất
+  `callbacks.size` làm chỗ kiểm đếm và vẫn phải xoá entry khỏi `Map` như cũ.
 - `measure` trả hàm gỡ là đúng hình dạng, nhưng nơi gọi quên dùng giá trị trả về thì vẫn im lặng
   — lint không bắt được, y như `CDH-02-01`.
 
@@ -1230,8 +1226,8 @@ cho `unobserve`. Kèm một mất mát: `WeakMap` không có `size`, mất luôn
 - "Đã có `entry.contentRect` rồi thì gọi `getBoundingClientRect()` trong callback khác gì?" Chỗ
   hay gãy: coi hai thứ là hai cách đọc cùng một số. `contentRect` tính sẵn trong lượt layout vừa
   xong nên đọc không tốn gì thêm; `getBoundingClientRect()` đọc trạng thái *hiện tại*, nên nếu
-  callback đã kịp ghi DOM trước đó — bộ ảo hoá hay ghi — trình duyệt phải chạy lại layout ngay tại
-  chỗ: với 40 dòng là một lượt layout so với 40.
+  callback đã kịp ghi DOM trước đó — bộ ảo hoá hay ghi — trình duyệt phải chạy lại layout ngay
+  tại chỗ: một lượt layout so với 40.
 
 ### Nối với
 
@@ -1239,7 +1235,7 @@ cho `unobserve`. Kèm một mất mát: `WeakMap` không có `size`, mất luôn
   đây là observer và `Map`.
 - `CDH-02-05` — đối chiếu chỗ bộ nhớ đi trốn: ở đó là vùng đệm canvas, ngoài cả heap snapshot; ở
   đây là node DOM, trong snapshot nhưng ngoài cột JavaScript Memory.
-- `CDH-02-03` — cùng luật "cleanup chỉ đụng thứ của lần chạy đó", ở đó là `id` timer.
+- `CDH-02-03` — cùng luật "cleanup chỉ đụng thứ của lần chạy đó".
 - Câu 17 trong giáo án.
 
 ## CDH-02-08: Ngồi yên không chạm chuột, đáy heap vẫn leo 7MB mỗi 10 phút
@@ -1294,7 +1290,7 @@ mạng: 4.800 × 35KB = **168MB**.
 
 `Detached` ra 0 là thông tin chứ không phải nhiễu: thứ tích luỹ là object thuần từ `JSON.parse`,
 không node DOM nào dính vào, nên nó nằm trọn trong heap V8 và cột **JavaScript Memory** phản ánh
-đủ — ngược `CDH-02-07`, nơi 80% nằm ngoài cột đó.
+đủ — ngược `CDH-02-07`, nơi 92% nằm ngoài cột đó.
 
 ### Cách chứng minh
 
@@ -1406,7 +1402,7 @@ dữ liệu không đo được.
 - `CDH-02-04` — cặp đối chiếu chặt nhất trong mảng: cùng một cấu trúc cấp module không có trần,
   nhưng ở đó tăng theo **số khoá khác nhau** còn ở đây theo **thời lượng phiên**; bước 1 của hai
   câu là cùng một phép đo cho hai kết quả ngược nhau.
-- `CDH-02-07` — đối chiếu chỗ byte nằm: ở đó 80% khối lượng ngoài cột JavaScript Memory, ở đây
+- `CDH-02-07` — đối chiếu chỗ byte nằm: ở đó 92% khối lượng ngoài cột JavaScript Memory, ở đây
   gần như toàn bộ nằm trong.
 - `CDH-01-07` — bản vá "cắt ở chỗ đọc" tạo giá trị mới ở mỗi lần gọi, đúng chế độ hỏng render
   của mảng 1.
