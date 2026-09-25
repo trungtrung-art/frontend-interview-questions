@@ -905,7 +905,7 @@ báo nào. Vắng cảnh báo không chứng minh instance đã được huỷ �
   được gọi lặp.
 - Câu 17 trong giáo án.
 
-## CDH-02-06: Đóng hết ticket rồi, `chrome://blob-internals` vẫn còn 200 mục và Chrome ăn thêm 300MB
+## CDH-02-06: Đóng hết ticket rồi, `chrome://blob-internals` còn 200 khối và Chrome ăn thêm 300MB
 
 ### Tình huống
 
@@ -934,7 +934,8 @@ function AttachmentGrid({ ticketId }: { ticketId: string }) {
 }
 ```
 
-Một ca trực mở 25 ticket rồi đóng hết. Bấm **Collect garbage** rồi chụp heap snapshot: lọc
+Một ca trực mở 25 ticket rồi đóng hết. Bấm **Collect garbage** trong Memory panel rồi chụp heap
+snapshot: lọc
 `Detached` ra **0 hàng**, `performance.memory.usedJSHeapSize` chênh chưa tới 2MB so với lúc mới mở
 app. Nhưng Chrome Task Manager (macOS: thanh menu **Window → Task Manager**) cho thấy hàng
 **Browser**, cột **Memory footprint**, đi từ 240MB lên **540MB** rồi đứng yên. Mở
@@ -951,7 +952,8 @@ thì không?
 `URL.createObjectURL(blob)` không phải một hàm định dạng chuỗi. Nó thêm một **mục vào blob URL
 store** — bảng ánh xạ từ chuỗi `blob:https://…/<uuid>` sang chính Blob đó, gắn với environment của
 tài liệu đang chạy. Mục ấy giữ Blob bằng tham chiếu **mạnh** và chỉ biến mất khi có người gọi
-`URL.revokeObjectURL` với đúng chuỗi ấy, hoặc khi tài liệu bị huỷ. Mã trên hụt cả hai nhánh.
+`URL.revokeObjectURL` với đúng chuỗi ấy, hoặc khi tài liệu bị huỷ. Mã trên không đi vào nhánh
+nào.
 
 **Chuỗi mới là chủ sở hữu, không phải `<img>`.** Gỡ `<img>` khỏi DOM không xoá mục nào; thả mảng
 `urls` cũng không; thả luôn object `Blob` phía JS cũng không. Bảng ánh xạ là một GC root riêng.
@@ -972,14 +974,14 @@ mỗi blob là một khối phẳng sáu dòng — UUID, rồi `Refcount`, `Stat
 `Length`; nhãn đổi theo phiên bản Chrome, cách đọc không đổi. Đếm số khối lúc mới đăng nhập, mở
 rồi đóng **một** ticket, đọc lại: **+8**; thêm ticket nữa lại **+8**, và mở lại đúng ticket vừa
 xem cũng **+8** vì `createObjectURL` sinh chuỗi mới ở mỗi lời gọi. Tăng đúng bằng số ảnh mỗi lần
-mở và không bao giờ giảm — đó là toàn bộ chẩn đoán. Nghiệm thu bản vá cũng ở đây và không cãi
-được: sạch hẳn thì trang in đúng một dòng `No available blob data.`
+mở và không bao giờ giảm — đó là toàn bộ chẩn đoán, và nó chỉ thẳng ra chỗ sửa. Nghiệm thu bản
+vá cũng ở đây và không cãi được: sạch hẳn thì trang in đúng một dòng `No available blob data.`
 
 **2. Phân biệt "chưa thu hồi" với "chưa huỷ tài liệu".** Sau 25 ticket, reload cứng
 (`Cmd+Shift+R`) rồi mở lại `chrome://blob-internals`: sạch, Memory footprint hàng Browser tụt về
 mốc cũ. Reload huỷ tài liệu nên trình duyệt xoá mọi mục thuộc environment đó; điều hướng SPA thì
 không. Chênh lệch giữa hai thao tác chứng minh vòng đời của mục gắn với **tài liệu** chứ không
-gắn với component — điều hướng SPA mà cũng làm con số về 0 thì thủ phạm nằm chỗ khác.
+gắn với component — nếu điều hướng SPA cũng làm con số về 0 thì thủ phạm nằm chỗ khác.
 
 **3. Bốn con số, bốn kết luận khác nhau.**
 
@@ -1021,13 +1023,13 @@ Nhánh `else` không phải cho đẹp: cleanup chạy trước khi `fetchAttach
 bấm qua hai ticket nhanh là đủ — và lúc đó `made` vẫn rỗng nên `forEach` trong cleanup không thu
 hồi gì. Thiếu nhánh ấy thì mỗi lần đổi ticket dở chừng bỏ lại 8 mục.
 
-Sửa thứ hai cắt gốc: ảnh phục vụ được qua URL thường (cookie phiên, URL ký có hạn) thì không cần
-object URL lần nào.
+Sửa thứ hai cắt gốc: ảnh phục vụ được qua URL thường — cookie phiên thay cho header token, hoặc
+URL ký có hạn — thì không cần object URL lần nào.
 
 ### Vì sao cách sửa hiển nhiên lại sai
 
-**Thu hồi trong `onLoad` của `<img>`.** Bản vá được đề xuất nhiều nhất, và với một ảnh dùng một
-lần thì đúng. Ở lưới này nó hỏng hai đường.
+**Thu hồi trong `onLoad` của `<img>`.** Bản vá được đề xuất nhiều nhất, tài liệu cũng nêu, và
+với một ảnh dùng một lần thì đúng. Ở lưới này nó hỏng hai đường.
 
 Một, `loading="lazy"`: ảnh ngoài màn hình không được tải nên `onLoad` không bắn. Người dùng xem
 hai ảnh đầu rồi đóng ticket — sáu mục còn lại không ai thu hồi. Rò rỉ chỉ giảm còn 75%, và phần
@@ -1039,7 +1041,8 @@ kia gãy. Quy tắc đúng là **người tiêu thụ cuối cùng thu hồi**, 
 của chủ sở hữu.
 
 **Gọi `revokeObjectURL` trong `beforeunload`.** Vô dụng theo đúng định nghĩa: nó chỉ chạy khi tài
-liệu sắp bị huỷ, mà đúng lúc đó trình duyệt đã xoá sạch mọi mục của environment ấy.
+liệu sắp bị huỷ, mà đúng lúc đó trình duyệt đã xoá sạch mọi mục của environment ấy — bản vá chạy
+đúng ở tình huống duy nhất nó không cần thiết.
 
 **Đổi sang `FileReader.readAsDataURL` cho khỏi phải thu hồi.** Data URL đúng là không có gì để
 thu hồi, nhưng base64 phình khoảng 4/3 nên 12MB ảnh mỗi ticket thành 16MB chuỗi — và lần này nó
@@ -1073,7 +1076,7 @@ heap lấy một chỗ giữ to hơn trong heap; khá hơn mỗi ở chỗ snaps
   GPU, ở đây là byte blob ở tiến trình browser.
 - `CDH-02-01` — cùng hình dạng "bảng đăng ký ngoài tầm React giữ thứ React tưởng đã bỏ", khác ở
   chỗ bảng này do trình duyệt sở hữu: không sửa được cấu trúc, chỉ gọi đúng hàm thu hồi.
-- Câu 14, Câu 17 trong giáo án.
+- Câu 14 và Câu 17 trong giáo án.
 
 ## CDH-02-07: Một dòng chat rời đi là cả danh sách ngừng đo lại, và `callbacks.size` lên 6.000
 
@@ -1146,8 +1149,9 @@ nhích hơn nửa MB sau bốn tiếng thì không ai đi tìm tiếp — mà **
 mọi dòng tính lại chiều cao. Giờ ép **đúng một** dòng unmount — cuộn vừa đủ để dòng trên cùng ra
 khỏi vùng ảo hoá — rồi kéo lần nữa: 39 dòng cũ đứng im, chữ tràn ra ngoài khung, và **đúng một
 dòng vẫn tính lại**: dòng vừa mount ở đáy, vì effect của nó gọi `measure()` sau lời
-`disconnect()`. Một dòng sống giữa đám chết là chữ ký của `disconnect()`; cleanup gọi
-`unobserve` thì ngược hẳn — chỉ dòng vừa rời đi im.
+`disconnect()`. Một lần unmount làm tắt phép đo của mọi dòng có sẵn từ trước là chữ ký của
+`disconnect()`; cleanup gọi `unobserve` thì ngược hẳn — chỉ dòng vừa rời đi im. Tìm chỗ gọi thì
+vá `ResizeObserver.prototype.disconnect`.
 
 **2. Đếm observer trước khi tìm thứ khác.** Heap snapshot → ô filter gõ `ResizeObserver`. **Một
 hàng** nghĩa là observer dùng chung, và khi đó mọi API cấp observer gọi từ cleanup cấp dòng đều là
@@ -1170,7 +1174,7 @@ khoảng **10,3KB**, cân khoảng 104 node chứ không phải 35, vì mỗi el
 chuỗi: `Detached` đếm element, Retained Size cân cả đồ thị, đừng trộn hai phép đếm. Con số giải
 thích được tổng nằm ở hàng `Map`: Retained Size ≈ **62MB** = 6.000 × 10,3KB, **99% là DOM**.
 
-**4. Đếm entry.** Chuột phải hàng `Map` → **Store as global variable** → `temp1.size` ra
+**4. Đếm entry.** Chuột phải hàng `Map` → **Store as global variable** → Console `temp1.size` ra
 **6.000**: *bao nhiêu chỗ chưa dọn*, không phải *bao nhiêu byte*. Nó có ích sau bản vá — không tụt
 về xấp xỉ số dòng đang hiển thị nghĩa là bản vá chưa chạm tới `Map`.
 
@@ -1190,13 +1194,15 @@ export function measure(el: Element, onHeight: (h: number) => void) {
 ```
 
 Hai dòng, hai việc, bỏ dòng nào cũng còn một nửa lỗi: `unobserve` trả `el` về cho GC từ phía
-observer, `callbacks.delete` trả nó về từ phía registry của bạn. `disconnect()` chỉ đúng khi chủ
-sở hữu observer biến mất — mà chủ sở hữu của observer cấp module là tài liệu.
+observer, `callbacks.delete` trả nó về từ phía registry của bạn — hai đường giữ độc lập, đúng như
+`CDH-02-01`. `disconnect()` chỉ đúng khi chủ sở hữu observer biến mất, mà chủ sở hữu của một
+observer cấp module là tài liệu, nên lúc ấy không bao giờ tới.
 
 ### Vì sao cách sửa hiển nhiên lại sai
 
 **Đổi `disconnect()` thành `unobserve(el)` rồi dừng ở đó.** Bản vá đúng nghĩa đen là đổi tên một
-hàm, và nó chữa triệu chứng ồn ào: danh sách đo lại bình thường, bug được đóng. Chạy lại phép đo:
+hàm, và nó chữa triệu chứng ồn ào: danh sách đo lại bình thường, thanh cuộn hết nhảy, bug được
+đóng. Chạy lại phép đo:
 `Detached` vẫn **210.000 hàng**, `callbacks.size` vẫn **6.000**, Memory footprint vẫn +62MB —
 không con số nào đổi, vì `Map` chưa bao giờ là thứ observer giữ. Nó tệ hơn không sửa gì: lấy đi
 triệu chứng sẽ khiến người ta quay lại nhìn, giữ nguyên số byte.
@@ -1213,7 +1219,7 @@ cho `unobserve`. Kèm mất mát: `WeakMap` không có `size`, mất luôn con s
   làm hỏng tất cả. Cho mỗi dòng một observer riêng thì không có phạm vi để mà nhầm, đổi lại mất
   `callbacks.size` làm chỗ kiểm đếm và vẫn phải xoá entry khỏi `Map` như cũ.
 - `measure` trả hàm gỡ là đúng hình dạng, nhưng nơi gọi quên dùng giá trị trả về thì vẫn im lặng
-  — lint không bắt được, y như `CDH-02-01`.
+  — lint không bắt được việc bỏ quên một giá trị trả về, y như `CDH-02-01`.
 
 ### Câu đào sâu
 
@@ -1235,7 +1241,7 @@ cho `unobserve`. Kèm mất mát: `WeakMap` không có `size`, mất luôn con s
   đây là observer và `Map`.
 - `CDH-02-05` — đối chiếu chỗ bộ nhớ đi trốn: ở đó là vùng đệm canvas, ngoài cả heap snapshot; ở
   đây là node DOM, trong snapshot nhưng ngoài cột JavaScript Memory.
-- `CDH-02-03` — cùng luật "cleanup chỉ đụng thứ của lần chạy đó".
+- `CDH-02-03` — cùng luật "cleanup chỉ đụng thứ của lần chạy đó", ở đó là `id` của timer.
 - Câu 17 trong giáo án.
 
 ## CDH-02-08: Ngồi yên không chạm chuột, đáy heap vẫn leo 7MB mỗi 10 phút
@@ -1297,7 +1303,7 @@ không node DOM nào dính vào, nên nó nằm trọn trong heap V8 và cột *
 **1. Tăng theo thời gian hay theo thao tác.** Performance panel → tick ô **Memory** → Record 10
 phút, **không chạm vào gì**. Đường **JS Heap** răng cưa, nhưng đáy sau mỗi lần GC leo đều một
 đường thẳng, +7MB sau 10 phút. Đáy leo khi không có thao tác nào loại nguyên một lớp giả thuyết:
-mọi thứ đánh chỉ mục theo hành động người dùng đều không giải thích được.
+mọi thứ đánh chỉ mục theo hành động người dùng đều không giải thích được nó.
 
 **2. Ghép nhịp tăng với nhịp mạng.** Network panel đếm số request trong đúng 10 phút đó: **200**.
 7MB / 200 ≈ 35KB một request, khớp kích thước payload trung bình. Tỉ lệ 1:1 giữa số request và số
@@ -1305,7 +1311,8 @@ mục tăng thêm trỏ vào một chỗ nằm trên đường đi của **mọi
 `fetch` wrapper — chứ không trỏ vào component nào.
 
 **3. Comparison hai snapshot cách nhau 10 phút.** Snapshot 1 → đợi 10 phút không thao tác →
-snapshot 2 → dropdown **Summary** sang **Comparison**, sắp theo **Size Delta** giảm dần: tổng ≈
+snapshot 2 → dropdown **Summary** sang **Comparison**, so với Snapshot 1, sắp theo **Size Delta**
+giảm dần: tổng ≈
 **+7MB**, `# Deleted` gần 0. `# Deleted` xấp xỉ `# New` thì dữ liệu cũ *có* được thu và đó là
 bloat tạm thời, không phải tích luỹ.
 
@@ -1322,7 +1329,7 @@ Chuột phải hàng `Array` → **Store as global variable** → Console `temp1
 `temp1.at(-1)` cho thấy `body` là nguyên response, không phải vài trường tóm tắt.
 
 Chỗ phải cẩn thận: **Retained Size của mảng chỉ tính phần mà mảng là đường duy nhất đi tới**.
-Payload của bốn nhịp polling gần nhất vẫn reachable từ state component nên **không** nằm trong
+Payload của bốn nhịp polling gần nhất vẫn reachable từ state của component nên **không** nằm trong
 168MB — khoảng 0,1MB, ở quy mô này không thấy, nhưng quy tắc mới là thứ dùng được: đó là **cận
 dưới** của phần sẽ giải phóng được nếu cắt mảng.
 
@@ -1406,7 +1413,7 @@ dữ liệu không đo được.
   gần như toàn bộ nằm trong.
 - `CDH-01-07` — bản vá "cắt ở chỗ đọc" tạo giá trị mới ở mỗi lần gọi, đúng chế độ hỏng render
   của mảng 1.
-- Câu 16, Câu 90 trong giáo án.
+- Câu 16 và Câu 90 trong giáo án.
 
 ## CDH-02-09: Bảng chỉ hiện 200 dòng, tab đứng yên ở 248MB và không phép đo nào thấy gì tăng
 
@@ -1456,19 +1463,20 @@ sao `setRows` với 200 dòng không làm nó giảm?
 `fetchAllOrders()` trả một mảng 180.000 object. Hai việc làm với nó là thứ bạn muốn — dựng facet,
 lấy 200 dòng đầu — và cả hai chỉ giữ lại phần nhỏ. Việc thứ ba là `onPatch` **nhắc** `all` trong
 thân nó, mà nhắc một biến của scope ngoài là lệnh cho V8 đặt biến ấy vào một object `Context` thay
-vì để trên stack. Scope ngoài đây là thân callback `.then`, biến là tham số `all`: `onPatch` giữ
+vì để trên stack. Scope ngoài là thân callback `.then`, biến là tham số `all`: `onPatch` giữ
 `Context`, `Context` giữ mảng, mảng giữ 180.000 object, và `onPatch` nằm trong danh sách listener
 của socket suốt vòng đời trang.
 
 Chỗ ngược trực giác là `setState`. `setRows(all.slice(0, 200))` không đụng gì tới `all`: nó dựng
 một mảng **mới** gồm 200 con trỏ rồi đưa vào state React, còn binding `all` trong `Context` vẫn
-trỏ vào mảng cũ. State và closure là hai chỗ giữ khác nhau — lý do mọi bản vá dạng "thả state đi"
-ở mục dưới không ăn.
+trỏ vào mảng cũ. State và closure là hai chỗ giữ khác nhau, đổi cái này không đổi cái kia — lý do
+mọi bản vá dạng "thả state đi" ở mục dưới không ăn.
 
 Hình dạng này **không tích luỹ**: handler đăng ký đúng một lần, gỡ đúng ở cleanup, component
 không bao giờ unmount, số byte bị giữ là hằng số. Vì vậy nó vô hình với bộ công cụ của bốn câu
 trước — `Detached` đếm node, `# Delta` đếm chênh lệch hai lần chụp, đáy heap đo độ dốc, cả ba đo
-**tốc độ tăng**, mà ở đây tốc độ tăng bằng 0. Thứ sai là **mức**.
+**tốc độ tăng**, mà ở đây tốc độ tăng bằng 0. Thứ sai không phải độ dốc mà là **mức**: 248MB cho
+một bảng 200 dòng.
 
 ### Cách chứng minh
 
@@ -1477,7 +1485,7 @@ cộng vài nghìn chuỗi facet, gọi là dưới 5MB — rồi so với 198MB
 snapshot.
 
 **2. Sắp theo Retained Size, không theo số hàng.** Heap snapshot → Summary → bấm cột **Retained
-Size**. Hàng `Array` đầu bảng: Retained Size ≈ **198MB**. Mở **Retainers**:
+Size** để sắp giảm dần. Hàng `Array` đầu bảng: Retained Size ≈ **198MB**. Mở **Retainers**:
 
 ```
 Array @68411                               ← 180.000 phần tử
@@ -1540,7 +1548,7 @@ một lỗ hổng mất dữ liệu: mỗi bản tin làm `orders` đổi, effec
 bản tin.
 
 **`setRows([])` hoặc `setFacets(null)` để "React nhả ra".** Chụp lại snapshot: hàng `Array` vẫn
-**198MB** — đường giữ không đi qua state lần nào.
+Retained Size **198MB** — đường giữ không đi qua state lần nào.
 
 **Gán `all = []` ở cuối `.then`.** Cái này *thật sự* nhả được 198MB — `onPatch` và thân `.then`
 dùng chung một ô nhớ, ghi đè ô đó là mảng cũ mất đường về GC root — và đó là lý do nó nguy hiểm
@@ -1561,7 +1569,7 @@ mà không ai nối được với bản vá ba tuần trước.
   tăng" là "không sao". Ba mốc: chạm `performance.memory.jsHeapSizeLimit` thì renderer chết; trước
   đó nhiều, máy thiếu RAM thì Chrome loại tab khỏi bộ nhớ và trang tự tải lại; sớm nhất là Major
   GC quét heap lớn hơn nên khựng lâu hơn. Chỉ số đáng cảnh báo là **tỉ lệ `usedJSHeapSize` trên
-  `jsHeapSizeLimit`**.
+  `jsHeapSizeLimit`**, không phải độ dốc.
 - "Sửa xong thì 198MB tụt ngay chứ?" Chỗ hay gãy: kỳ vọng con số đổi ngay. Mất đường về GC root
   là điều kiện để *được phép* thu, không phải lệnh thu: V8 chỉ trả vùng nhớ sau một lượt Major GC,
   và cả khi đó bộ cấp phát vẫn giữ lại trang đã giải phóng để tái dùng, nên **Memory footprint**
@@ -1570,9 +1578,10 @@ mà không ai nối được với bản vá ba tuần trước.
 ### Nối với
 
 - `CDH-02-01` — cùng cơ chế `Context`, ngược nhau ở hình dạng: ở đó mỗi lần mở hộp thoại thêm
-  một closure nên bộ nhớ tăng theo thao tác và phép đếm nào cũng thấy; ở đây một closure, phẳng.
+  một closure nên bộ nhớ tăng theo thao tác và phép đếm nào cũng thấy; ở đây đúng một closure,
+  phẳng.
 - `CDH-01-08` — cùng khuôn "đăng ký một lần, bắt dữ liệu lúc đăng ký", khác ở cách phát hiện:
   bên đó nhìn tab **Payload** thấy nội dung cũ, bên này phải so Shallow với Retained.
 - `CDH-02-04` — cùng câu hỏi "đây có phải leak không": ở đó dữ liệu vẫn tra được nên theo nghĩa
-  hẹp là không, ở đây không đường nào chạm tới `all`.
-- Câu 14, Câu 95 trong giáo án.
+  hẹp là không; ở đây không đường nào chạm tới `all` nữa, nên là leak theo cả hai nghĩa.
+- Câu 14 và Câu 95 trong giáo án.
