@@ -16,13 +16,24 @@ mô hình nhân quả đúng. Tài liệu tiếng Anh đã có (`lydiahallie/jav
 
 ## Mục tiêu
 
-Đưa số câu chế độ hỏng từ 14 lên **58–72** (tổng của bảng đợt bên dưới), ở độ sâu 6.000–8.500 ký tự mỗi câu (mảng 1 đạt 6.036–8.026, đo bằng `node tools/check-che-do-hong.mjs --stats`), tổ chức theo
+Đưa số câu chế độ hỏng từ 14 lên **58–72** (tổng của bảng đợt bên dưới), ở độ sâu 6.000–9.500 ký tự mỗi câu (đo bằng `node tools/check-che-do-hong.mjs
+--stats`; mảng 1 đạt 6.036–8.026, mảng 2 đạt 8.523–9.339), tổ chức theo
 mảng kỹ thuật. Điểm khác biệt không nằm ở số lượng câu mà ở **cách tổ chức**: sắp theo chế độ
 hỏng trong production, không sắp theo chủ đề.
 
 Khoảng ký tự trên là ngưỡng chặn việc độn chữ cho dài ra, không phải giới hạn cứng — khi 7 tiêu
 chí ở mục "Thế nào là xong" bên dưới đòi hỏi nhiều hơn (ví dụ thêm một bước chứng minh hoặc một
 cái bẫy thật), tiêu chí được ưu tiên hơn con số.
+
+Điều này đã được kiểm chứng bằng cách làm sai nó. Ở mảng 2, brief đặt trần 8.500 cho bốn câu
+cuối trong khi năm câu đầu của **cùng file đó** đã qua review ở 8.966–9.339. Để vừa trần, người
+viết phải cắt chữ ở mười chỗ, và lượt cắt ấy lấy mất nội dung thật ở mười một chỗ — một bước
+chứng minh không còn tái hiện được vì mất hai chữ "sắp giảm dần", một nhánh ngược đọc thành
+khẳng định vì mất chữ "nếu", một câu chốt còn trơ nửa vế. Mất hai vòng sửa để trả lại, và nó
+còn làm lộ ra một mâu thuẫn logic vốn nằm im.
+
+Vậy nên: **đừng đặt trần chặt hơn khoảng trên trong brief của từng đợt.** Nếu một câu vượt
+khoảng, hỏi nó có chỗ nào độn chữ không — đừng hỏi làm sao cắt cho vừa số.
 
 ### Thế nào là xong (cho một câu)
 
