@@ -938,7 +938,7 @@ Một ca trực mở 25 ticket rồi đóng hết. Bấm **Collect garbage** r�
 `Detached` ra **0 hàng**, `performance.memory.usedJSHeapSize` chênh chưa tới 2MB so với lúc mới mở
 app. Nhưng Chrome Task Manager (macOS: thanh menu **Window → Task Manager**) cho thấy hàng
 **Browser**, cột **Memory footprint**, đi từ 240MB lên **540MB** rồi đứng yên. Mở
-`chrome://blob-internals`: **200 mục**, đúng bằng 25 × 8.
+`chrome://blob-internals`: **200 khối**, đúng bằng 25 × 8.
 
 ### Câu hỏi
 
@@ -1109,14 +1109,14 @@ function MessageRow({ msg, onHeight }: RowProps) {   // onHeight: bộ ảo hoá
 Hai triệu chứng, được báo như hai bug riêng. Một: cuộn xuống vài dòng rồi cuộn lên, các dòng
 chồng lên nhau và thanh cuộn nhảy — không dòng nào báo lại chiều cao nữa. Hai: sau một ca 4 tiếng,
 Chrome Task Manager (macOS: thanh menu **Window → Task Manager**) cho thấy cột **Memory
-footprint** của tab tăng **62MB** còn cột **JavaScript Memory** chỉ tăng **5MB**; heap snapshot
+footprint** của tab tăng **62MB** còn cột **JavaScript Memory** chỉ tăng **0,6MB**; heap snapshot
 lọc `Detached` ra khoảng **210.000 hàng**.
 
 ### Câu hỏi
 
 Cleanup có tồn tại, có chạy, và gọi đúng một API dọn dẹp của `ResizeObserver`. Vậy vì sao một
 dòng rời đi làm mọi dòng còn lại ngừng cập nhật, vì sao 210.000 node vẫn bị giữ **sau khi**
-observer đã ngắt hết, và vì sao hai cột bộ nhớ chênh hơn 12 lần?
+observer đã ngắt hết, và vì sao hai cột bộ nhớ chênh hơn 100 lần?
 
 ### Thực sự đang xảy ra gì
 
@@ -1136,18 +1136,18 @@ giữ cả cây con 35 element. Một ca trực cuộn qua khoảng 6.000 dòng,
 
 Hai cột đo hai heap khác nhau, và khối lượng nằm gần hết ở cột ít người nhìn. Node DOM không nằm
 trong heap V8: Blink cấp phát chúng trên heap Oilpan riêng, khoảng **10,3KB** một dòng 35 element
-— 6.000 dòng là **62MB**, và chỉ **Memory footprint** tính phần đó. **JavaScript Memory** báo heap
-V8, mà phần V8 ở đây rất mỏng: `onHeight` do bộ ảo hoá cấp cho từng dòng, nó bắt id của dòng chứ
-không bắt object tin nhắn, nên cả ca trực cột đó chỉ nhích **5MB**. Thấy +5MB rồi kết luận "không
-đáng kể" là bỏ sót **92%** khối lượng.
+— 6.000 dòng là **62MB**. Phần rơi vào **JavaScript Memory** thì mỏng tới mức gần như không thấy:
+mỗi entry chỉ để lại cỡ trăm byte ở heap V8, cả ca trực cộng lại chưa tới **0,6MB**. Thấy cột ấy
+nhích hơn nửa MB sau bốn tiếng thì không ai đi tìm tiếp — mà **99%** khối lượng nằm ngoài tầm nó.
 
 ### Cách chứng minh
 
 **1. Một thao tác phân biệt `disconnect` với `unobserve`.** Kéo hẹp cạnh cửa sổ vài chục pixel:
 mọi dòng tính lại chiều cao. Giờ ép **đúng một** dòng unmount — cuộn vừa đủ để dòng trên cùng ra
-khỏi vùng ảo hoá — rồi kéo lần nữa: không dòng nào tính lại, chữ tràn ra ngoài khung. Một lần
-unmount làm tắt phép đo của **mọi** dòng là chữ ký của `disconnect()`; cleanup gọi `unobserve` thì
-chỉ dòng vừa rời đi im. Tìm chỗ gọi thì vá `ResizeObserver.prototype.disconnect`.
+khỏi vùng ảo hoá — rồi kéo lần nữa: 39 dòng cũ đứng im, chữ tràn ra ngoài khung, và **đúng một
+dòng vẫn tính lại**: dòng vừa mount ở đáy, vì effect của nó gọi `measure()` sau lời
+`disconnect()`. Một dòng sống giữa đám chết là chữ ký của `disconnect()`; cleanup gọi
+`unobserve` thì ngược hẳn — chỉ dòng vừa rời đi im.
 
 **2. Đếm observer trước khi tìm thứ khác.** Heap snapshot → ô filter gõ `ResizeObserver`. **Một
 hàng** nghĩa là observer dùng chung, và khi đó mọi API cấp observer gọi từ cleanup cấp dòng đều là
@@ -1163,12 +1163,12 @@ Detached <div class="msg-row"> @52107
      └─ callbacks in system / Context @51802     ← scope cấp module measure.ts
 ```
 
-`ResizeObserver` không có mặt trong chuỗi: `disconnect()` đã gỡ nó khỏi mọi element.
+`ResizeObserver` không có mặt trong chuỗi — `disconnect()` đã gỡ nó khỏi mọi element.
 
 Trên hàng div: **Shallow Size** khoảng 100 byte — ô của riêng element đó. **Retained Size**
 khoảng **10,3KB**, cân khoảng 104 node chứ không phải 35, vì mỗi element còn kéo theo Text node và
-chuỗi của nó: `Detached` đếm element, Retained Size cân cả đồ thị, đừng trộn hai phép đếm. Con số
-giải thích được tổng nằm ở hàng `Map`: Retained Size ≈ **62MB** = 6.000 × 10,3KB, **99% là DOM**.
+chuỗi: `Detached` đếm element, Retained Size cân cả đồ thị, đừng trộn hai phép đếm. Con số giải
+thích được tổng nằm ở hàng `Map`: Retained Size ≈ **62MB** = 6.000 × 10,3KB, **99% là DOM**.
 
 **4. Đếm entry.** Chuột phải hàng `Map` → **Store as global variable** → `temp1.size` ra
 **6.000**: *bao nhiêu chỗ chưa dọn*, không phải *bao nhiêu byte*. Nó có ích sau bản vá — không tụt
@@ -1261,7 +1261,7 @@ api.interceptors.response.use((res) => {
 });
 ```
 
-Ba endpoint polling nhịp 10 giây cộng thao tác người dùng ra khoảng **20 sự kiện mỗi phút**;
+Bốn endpoint polling nhịp 12 giây, đúng **20 sự kiện mỗi phút** mà không cần ai chạm vào máy;
 payload trung bình sau `JSON.parse` khoảng **35KB**. Sau một ca 4 tiếng, Chrome Task Manager
 (macOS: thanh menu **Window → Task Manager**) cho thấy cột **JavaScript Memory** đi từ 105MB lên
 **275MB**. Heap snapshot lọc `Detached` ra **0 hàng**, `getEventListeners(window)` không mục nào
@@ -1290,7 +1290,7 @@ mạng: 4.800 × 35KB = **168MB**.
 
 `Detached` ra 0 là thông tin chứ không phải nhiễu: thứ tích luỹ là object thuần từ `JSON.parse`,
 không node DOM nào dính vào, nên nó nằm trọn trong heap V8 và cột **JavaScript Memory** phản ánh
-đủ — ngược `CDH-02-07`, nơi 92% nằm ngoài cột đó.
+đủ — ngược `CDH-02-07`, nơi 99% nằm ngoài cột đó.
 
 ### Cách chứng minh
 
@@ -1322,7 +1322,7 @@ Chuột phải hàng `Array` → **Store as global variable** → Console `temp1
 `temp1.at(-1)` cho thấy `body` là nguyên response, không phải vài trường tóm tắt.
 
 Chỗ phải cẩn thận: **Retained Size của mảng chỉ tính phần mà mảng là đường duy nhất đi tới**.
-Payload của ba nhịp polling gần nhất vẫn reachable từ state của component nên **không** nằm trong
+Payload của bốn nhịp polling gần nhất vẫn reachable từ state component nên **không** nằm trong
 168MB — khoảng 0,1MB, ở quy mô này không thấy, nhưng quy tắc mới là thứ dùng được: đó là **cận
 dưới** của phần sẽ giải phóng được nếu cắt mảng.
 
@@ -1402,7 +1402,7 @@ dữ liệu không đo được.
 - `CDH-02-04` — cặp đối chiếu chặt nhất trong mảng: cùng một cấu trúc cấp module không có trần,
   nhưng ở đó tăng theo **số khoá khác nhau** còn ở đây theo **thời lượng phiên**; bước 1 của hai
   câu là cùng một phép đo cho hai kết quả ngược nhau.
-- `CDH-02-07` — đối chiếu chỗ byte nằm: ở đó 92% khối lượng ngoài cột JavaScript Memory, ở đây
+- `CDH-02-07` — đối chiếu chỗ byte nằm: ở đó 99% khối lượng ngoài cột JavaScript Memory, ở đây
   gần như toàn bộ nằm trong.
 - `CDH-01-07` — bản vá "cắt ở chỗ đọc" tạo giá trị mới ở mỗi lần gọi, đúng chế độ hỏng render
   của mảng 1.
@@ -1414,7 +1414,7 @@ dữ liệu không đo được.
 
 Wallboard điều độ trên mini-PC 4GB treo tường, mở suốt ca. Trang cần bộ lọc phía client theo
 khách hàng, tuyến và trạng thái, nên lúc mount nó tải một lượt toàn bộ đơn 90 ngày để dựng danh
-sách giá trị lọc, rồi hiển thị 200 dòng đầu:
+sách giá trị lọc, rồi hiện 200 dòng đầu:
 
 ```tsx
 function OrderBoard() {
@@ -1456,19 +1456,19 @@ sao `setRows` với 200 dòng không làm nó giảm?
 `fetchAllOrders()` trả một mảng 180.000 object. Hai việc làm với nó là thứ bạn muốn — dựng facet,
 lấy 200 dòng đầu — và cả hai chỉ giữ lại phần nhỏ. Việc thứ ba là `onPatch` **nhắc** `all` trong
 thân nó, mà nhắc một biến của scope ngoài là lệnh cho V8 đặt biến ấy vào một object `Context` thay
-vì để trên stack. Scope ngoài ở đây là thân callback `.then`, biến là tham số `all`: `onPatch` giữ
+vì để trên stack. Scope ngoài đây là thân callback `.then`, biến là tham số `all`: `onPatch` giữ
 `Context`, `Context` giữ mảng, mảng giữ 180.000 object, và `onPatch` nằm trong danh sách listener
 của socket suốt vòng đời trang.
 
 Chỗ ngược trực giác là `setState`. `setRows(all.slice(0, 200))` không đụng gì tới `all`: nó dựng
 một mảng **mới** gồm 200 con trỏ rồi đưa vào state React, còn binding `all` trong `Context` vẫn
-trỏ vào mảng cũ. State và closure là hai chỗ giữ khác nhau, đổi cái này không đổi cái kia — lý do
-mọi bản vá dạng "thả state đi" ở mục dưới không ăn.
+trỏ vào mảng cũ. State và closure là hai chỗ giữ khác nhau — lý do mọi bản vá dạng "thả state đi"
+ở mục dưới không ăn.
 
 Hình dạng này **không tích luỹ**: handler đăng ký đúng một lần, gỡ đúng ở cleanup, component
 không bao giờ unmount, số byte bị giữ là hằng số. Vì vậy nó vô hình với bộ công cụ của bốn câu
-trước — `Detached` đếm node, `# Delta` đếm chênh lệch hai lần chụp, đáy heap đo độ dốc, cả ba đều
-đo **tốc độ tăng**, mà ở đây tốc độ tăng bằng 0. Thứ sai là **mức**.
+trước — `Detached` đếm node, `# Delta` đếm chênh lệch hai lần chụp, đáy heap đo độ dốc, cả ba đo
+**tốc độ tăng**, mà ở đây tốc độ tăng bằng 0. Thứ sai là **mức**.
 
 ### Cách chứng minh
 
@@ -1477,7 +1477,7 @@ cộng vài nghìn chuỗi facet, gọi là dưới 5MB — rồi so với 198MB
 snapshot.
 
 **2. Sắp theo Retained Size, không theo số hàng.** Heap snapshot → Summary → bấm cột **Retained
-Size**, sắp giảm dần. Hàng `Array` đầu bảng: Retained Size ≈ **198MB**. Mở **Retainers**:
+Size**. Hàng `Array` đầu bảng: Retained Size ≈ **198MB**. Mở **Retainers**:
 
 ```
 Array @68411                               ← 180.000 phần tử
@@ -1487,26 +1487,29 @@ Array @68411                               ← 180.000 phần tử
 ```
 
 **3. So Shallow Size với Retained Size trên hàng của chính hàm đó.** Chọn hàng `()` ở bước 2:
-**Shallow Size** vài chục byte, **Retained Size 198MB**. Chênh lệch ấy là câu trả lời: hàm này
-không nặng, nhưng cắt đi thì 198MB mất đường về GC root.
+**Shallow Size** vài chục byte, **Retained Size 198MB**. Chênh lệch ấy là câu trả lời: hàm không
+nặng, nhưng cắt đi thì 198MB mất đường về GC root.
 
 Chỗ dễ đọc nhầm: Retained Size chỉ tính phần mà hàng đang chọn là **dominator** — đường duy nhất
-đi tới. Mọi closure sinh trong **cùng một scope dùng chung một `Context`**, mà ở mã này chỉ
-`onPatch` được tạo trong thân `.then` nên nó một mình giữ `Context`. Thêm một closure nữa trong
-cùng thân thì `Context` có hai chủ, không hàm nào là dominator, và 198MB **chuyển sang hàng
+đi tới. Mọi closure sinh trong **cùng một scope dùng chung một `Context`**, mà ở đây chỉ `onPatch`
+được tạo trong thân `.then` nên nó một mình giữ `Context`. Thêm một closure nữa trong cùng thân
+thì `Context` có hai chủ, không hàm nào là dominator, và 198MB **chuyển sang hàng
 `system / Context`** còn hai hàm chỉ hiện vài chục byte. Quy tắc: đi ngược Retainers **từ object
 nặng lên**, đừng đoán từ tên hàm xuống.
 
 **4. Xác nhận mảng bị giữ là mảng *cũ*.** Chuột phải hàng `Array` → **Store as global variable**
-→ `temp1.length` ra **180.000** trong khi bảng hiện 200 dòng. Bằng đúng số dòng đang hiển thị thì
-bộ nhớ ấy là chi phí thật của tính năng, và câu hỏi thành "vì sao tải hết về client".
+→ `temp1.length` ra **180.000** trong khi bảng hiện 200 dòng. Bằng đúng số dòng hiển thị thì bộ
+nhớ ấy là chi phí thật của tính năng, và câu hỏi thành "vì sao tải hết về client".
 
 ### Cách sửa
 
 Đừng bắt tập dữ liệu. Bắt thứ nhỏ nhất đủ dùng:
 
 ```tsx
+let stopped = false;
+
 fetchAllOrders().then((all) => {
+  if (stopped) return;    // cleanup đặt `stopped = true` trước khi gọi `socket.off`
   setFacets(buildFacets(all));
   setRows(all.slice(0, 200));
 
@@ -1518,13 +1521,13 @@ fetchAllOrders().then((all) => {
 ```
 
 Không closure nào nhắc `all` nữa nên V8 không đặt nó vào `Context`, và mảng 180.000 object mất
-đường về GC root ngay khi callback chạy xong. Còn lại là `Map` 180.000 khoá cùng 180.000 con trỏ
-tới chuỗi tuyến — nhỏ hơn khoảng một bậc độ lớn; con số chính xác thì chụp lại snapshot và đọc
-Retained Size của `Map` ấy.
+đường về GC root ngay khi callback chạy xong. Còn lại là `Map` 180.000 khoá cùng con trỏ tới chuỗi
+tuyến — nhỏ hơn khoảng một bậc độ lớn; con số chính xác thì đọc Retained Size của `Map` ấy trong
+snapshot. Dòng `if (stopped) return` đóng cuộc đua mà `CDH-02-06` đóng bằng nhánh `else`.
 
-Dữ liệu handler cần lại đổi theo thời gian thì hình dạng đúng là đọc lúc gọi chứ không bắt lúc
-đăng ký: `useStore.getState().orders` trong thân handler, hoặc khuôn ref của `CDH-02-02`. Còn sửa
-gốc thì 180.000 đơn không nên đi qua client chỉ để dựng một danh sách lọc.
+Dữ liệu handler cần lại đổi theo thời gian thì đọc lúc gọi chứ đừng bắt lúc đăng ký:
+`useStore.getState().orders` trong thân handler, hoặc khuôn ref của `CDH-02-02`. Sửa gốc thì
+180.000 đơn không nên đi qua client chỉ để dựng danh sách lọc.
 
 ### Vì sao cách sửa hiển nhiên lại sai
 
@@ -1533,24 +1536,24 @@ nó vào state rồi cho deps `[orders]`. Dạng trực tiếp chết ngay ở m
 chạy lại, kể cả `fetchAllOrders()`, nên mỗi lần dữ liệu đổi lại tải 180.000 đơn — vòng lặp vô
 hạn. Thứ qua được tới production là biến thể tách làm hai effect, và nó đổi rò rỉ bộ nhớ lấy
 một lỗ hổng mất dữ liệu: mỗi bản tin làm `orders` đổi, effect đăng ký chạy lại, `socket.off` rồi
-`socket.on`, và với subscription có trạng thái ở máy chủ thì khoảng giữa hai lời gọi ấy là cửa sổ
-mất bản tin.
+`socket.on`, và với subscription có trạng thái ở máy chủ thì giữa hai lời gọi ấy là cửa sổ mất
+bản tin.
 
 **`setRows([])` hoặc `setFacets(null)` để "React nhả ra".** Chụp lại snapshot: hàng `Array` vẫn
-Retained Size **198MB** — đường giữ không đi qua state lần nào.
+**198MB** — đường giữ không đi qua state lần nào.
 
 **Gán `all = []` ở cuối `.then`.** Cái này *thật sự* nhả được 198MB — `onPatch` và thân `.then`
 dùng chung một ô nhớ, ghi đè ô đó là mảng cũ mất đường về GC root — và đó là lý do nó nguy hiểm
 nhất. Con số đẹp lại ngay, còn `all.find(...)` từ đó luôn trả `undefined` nên bản tin về đơn
-ngoài 200 dòng hiện hành được áp với `route` rỗng: không lỗi, không cảnh báo, chỉ vài ô tuyến
-trống mà không ai nối được với bản vá ba tuần trước.
+ngoài 200 dòng hiện hành được áp `route` rỗng: không lỗi, không cảnh báo, chỉ vài ô tuyến trống
+mà không ai nối được với bản vá ba tuần trước.
 
 ### Đánh đổi
 
-- `routeById` vẫn là 180.000 entry sống suốt phiên: đổi 198MB lấy một con số nhỏ hơn nhiều, không
+- `routeById` vẫn là 180.000 entry sống suốt phiên: đổi 198MB lấy con số nhỏ hơn nhiều, không
   phải lấy số 0. Chấp nhận được vì trần của nó là kích thước tập đơn, thứ biết trước.
-- Đọc từ store lúc gọi làm handler phụ thuộc trạng thái lúc bản tin về, không phải lúc đăng ký —
-  hành vi bạn muốn, đổi lại hàm không còn thuần.
+- Đọc từ store lúc gọi làm handler phụ thuộc trạng thái lúc bản tin về chứ không phải lúc đăng
+  ký — hành vi bạn muốn, đổi lại hàm không còn thuần.
 
 ### Câu đào sâu
 
@@ -1558,18 +1561,18 @@ trống mà không ai nối được với bản vá ba tuần trước.
   tăng" là "không sao". Ba mốc: chạm `performance.memory.jsHeapSizeLimit` thì renderer chết; trước
   đó nhiều, máy thiếu RAM thì Chrome loại tab khỏi bộ nhớ và trang tự tải lại; sớm nhất là Major
   GC quét heap lớn hơn nên khựng lâu hơn. Chỉ số đáng cảnh báo là **tỉ lệ `usedJSHeapSize` trên
-  `jsHeapSizeLimit`**, không phải độ dốc.
+  `jsHeapSizeLimit`**.
 - "Sửa xong thì 198MB tụt ngay chứ?" Chỗ hay gãy: kỳ vọng con số đổi ngay. Mất đường về GC root
   là điều kiện để *được phép* thu, không phải lệnh thu: V8 chỉ trả vùng nhớ sau một lượt Major GC,
-  và cả khi đó bộ cấp phát vẫn giữ lại trang đã giải phóng để tái dùng nên **Memory footprint**
-  thường không tụt bằng — đo bằng **Collect garbage** rồi đọc lại Retained Size.
+  và cả khi đó bộ cấp phát vẫn giữ lại trang đã giải phóng để tái dùng, nên **Memory footprint**
+  thường không tụt bằng — đo bằng **Collect garbage** rồi đọc Retained Size.
 
 ### Nối với
 
-- `CDH-02-01` — cùng cơ chế `Context`, ngược nhau ở hình dạng: ở đó mỗi lần mở hộp thoại thêm một
-  closure nên bộ nhớ tăng theo thao tác và phép đếm nào cũng thấy; ở đây đúng một closure, phẳng.
+- `CDH-02-01` — cùng cơ chế `Context`, ngược nhau ở hình dạng: ở đó mỗi lần mở hộp thoại thêm
+  một closure nên bộ nhớ tăng theo thao tác và phép đếm nào cũng thấy; ở đây một closure, phẳng.
 - `CDH-01-08` — cùng khuôn "đăng ký một lần, bắt dữ liệu lúc đăng ký", khác ở cách phát hiện:
   bên đó nhìn tab **Payload** thấy nội dung cũ, bên này phải so Shallow với Retained.
 - `CDH-02-04` — cùng câu hỏi "đây có phải leak không": ở đó dữ liệu vẫn tra được nên theo nghĩa
-  hẹp là không; ở đây không đường nào chạm tới `all`, nên là leak theo mọi nghĩa.
+  hẹp là không, ở đây không đường nào chạm tới `all`.
 - Câu 14, Câu 95 trong giáo án.
