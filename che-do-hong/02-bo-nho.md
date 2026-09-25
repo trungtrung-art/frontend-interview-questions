@@ -81,7 +81,8 @@ số Task Manager, nơi trình duyệt có thể giữ lại vùng nhớ đã gi
 Ô filter gõ `Detached`. Hàng tô **vàng** là node có tham chiếu **trực tiếp** từ JavaScript; hàng
 tô **đỏ** là node detached không bị JS trỏ thẳng, sống nhờ nằm chung cây với một node vàng. Ở đây
 có đúng **10 hàng vàng** `Detached <div class="export-panel">` và khoảng 4.190 hàng đỏ. Số hàng
-vàng bằng số lần mở hộp thoại và mỗi hàng vàng là một chỗ phải sửa; tổng 4.200 chỉ nói quy mô.Nhãn hàng đổi theo phiên bản Chrome, cách đọc không đổi.
+vàng bằng số lần mở hộp thoại và mỗi hàng vàng là một chỗ phải sửa; tổng 4.200 chỉ nói quy mô.
+Nhãn hàng đổi theo phiên bản Chrome, cách đọc không đổi.
 
 **2. Retainers cho biết ai giữ.** Chọn một hàng vàng → panel **Retainers** ở nửa dưới, đọc từ
 trên xuống là đi ngược về GC root:
@@ -140,16 +141,15 @@ thì 420 node vẫn được thu. **Đừng bắt cả `rows`:** bắt `rows.len
 ### Vì sao cách sửa hiển nhiên lại sai
 
 **`panelRef.current = null` trong cleanup.** Bản vá được đề xuất nhiều nhất, và nó không đổi con
-số nào: chạy lại 10 lần vẫn đúng 4.200 hàng `Detached`, Task Manager vẫn +43MB. React đã gán
-`null` cho ref ở commit phase rồi nên dòng thêm vào thừa theo nghĩa đen, còn thứ đang giữ node là
-biến `panel` trong context của closure. Bản vá hấp dẫn vì nó *nghe* đúng với câu "ref giữ node",
-và vì không ai đo lại sau khi merge.
+số nào: chạy lại 10 lần vẫn đúng 4.200 hàng `Detached`, Task Manager vẫn +43MB. Bản vá hấp dẫn
+vì nó *nghe* đúng với câu "ref giữ node", và vì không ai đo lại sau khi merge.
 
 **`panel.innerHTML = ''` trong cleanup.** Nguy hiểm hơn vì nó *có* làm con số đẹp lại: gỡ hết con
 cháu thì 4.200 tụt còn 10 và người đo kết luận "hết rò rỉ". Nhưng `handlers` vẫn dài thêm 1 mỗi
 lần mở, closure vẫn giữ `rows`, nên 43MB không giảm — bạn phá **phép đo** chứ không phá **rò rỉ**,
-và người tiếp theo cầm con số 10 sẽ đi tìm chỗ khác. Biến thể `panel.remove()` trong `useLayoutEffect` — chạy
-*trước* khi React gỡ node khỏi cha — còn có thể làm React ném `NotFoundError` khi tới lượt nó gỡ.
+và người tiếp theo cầm con số 10 sẽ đi tìm chỗ khác. Biến thể `panel.remove()` trong
+`useLayoutEffect` — chạy *trước* khi React gỡ node khỏi cha — còn có thể làm React ném
+`NotFoundError` khi tới lượt nó gỡ.
 
 ### Đánh đổi
 
@@ -231,8 +231,7 @@ danh tính luôn trùng. Rò rỉ chỉ xuất hiện khi setup và cleanup đ�
 có thể bị ghi đè giữa hai thời điểm** — ở đây là `handlerRef.current`.
 
 Hệ quả kiểm chứng được: rò rỉ chỉ xảy ra nếu component **render lại ít nhất một lần** sau khi
-mount — rời trang trước nhịp polling đầu tiên thì ref vẫn giữ `f1` và cleanup gỡ đúng. Đó là lý
-do bug này qua được review: ở màn hình tĩnh nó "chạy đúng".
+mount. Đó là lý do bug này qua được review: ở màn hình tĩnh nó "chạy đúng".
 
 Vì sao heap không phình: `window` không bao giờ detach nên không node DOM nào bị giữ. Closure `f1`
 giữ `setWidth`, mà `setWidth` là `dispatchSetState` đã `bind` vào fiber, nên về lý thuyết nó chạm
@@ -244,8 +243,9 @@ vì **không có giới hạn trên**, không phải vì nó nặng.
 
 **1. Đếm, đừng cân.** Console gõ `getEventListeners(window).resize?.length ?? 0`. Ghi con số nền
 khi app vừa mở và chưa vào trang (ví dụ 2, do thư viện khác gắn), rồi vào–rời 10 lần và đọc lại:
-12. `getEventListeners` là hàm tiện ích **của Console DevTools**, không có trong mã trang, và chỉ
-đọc execution context đang chọn ở dropdown trên cùng Console (mặc định `top`).
+12. Effect có deps rỗng nên mỗi lần mount gắn đúng một listener; tăng đúng 1 mỗi vòng nghĩa là
+không lần gỡ nào ăn. `getEventListeners` là hàm tiện ích **của Console DevTools**, không có trong
+mã trang, và chỉ đọc execution context đang chọn ở dropdown trên cùng Console (mặc định `top`).
 
 **2. Phân biệt "không có cleanup" với "cleanup gỡ nhầm hàm".** Hai giả thuyết cho cùng một triệu
 chứng mà bước 1 không tách được. Chạy hai lần:
@@ -257,24 +257,23 @@ chứng mà bước 1 không tách được. Chạy hai lần:
 Cleanup không tồn tại thì cả hai trường hợp đều +1. Chênh lệch chỉ xuất hiện khi cleanup *có* chạy
 nhưng thứ nó truyền vào phụ thuộc số lần render — trỏ thẳng vào `handlerRef.current`.
 
-**3. Đếm số lần gắn để biết bao nhiêu lần gỡ đã ăn.** Dán vào Console *trước* khi điều hướng:
+**3. Tìm chỗ đã gắn.** Hai bước trên nói *có* rò rỉ và *vì sao*, nhưng không chỉ ra dòng mã. Dán
+vào Console trước khi điều hướng rồi đọc stack in ra:
 
 ```js
-window.__added = 0;
 const _add = EventTarget.prototype.addEventListener;
 EventTarget.prototype.addEventListener = function (t, fn, o) {
-  if (this === window && t === 'resize') { window.__added++; console.trace('+resize'); }
+  if (this === window && t === 'resize') console.trace('+resize');
   return _add.call(this, t, fn, o);
 };
 ```
 
-Sau 30 vòng, `window.__added` là 30 và `getEventListeners(window).resize.length` cũng là 30 →
-**không lần gỡ nào ăn**; cleanup đúng thì con số thứ hai phải là 0. `console.trace` cho luôn stack
-trỏ về file và dòng đã gắn. Đoạn vá này sống tới khi reload, nhớ reload trước khi đo lại.
+Hữu ích nhất khi nhiều hook cùng gắn `resize`: stack tách được hook nào trong số đó bỏ lại
+listener. Đoạn vá sống tới khi reload.
 
-**4. Đừng lấy kích thước heap làm bằng chứng.** Hai snapshot cách nhau 30 lần chuyển route chênh
-dưới 1MB và `Detached` ra 0 — nhìn hai con số đó rồi kết luận "không có rò rỉ" là sai. Công cụ
-đúng cho chế độ hỏng này là **số đếm**, không phải **kích thước**.
+**4. Đừng lấy kích thước heap làm bằng chứng.** Hai con số ở phần Tình huống — chênh dưới 1MB,
+`Detached` ra 0 — đọc y như một trang sạch. Công cụ đúng cho chế độ hỏng này là **số đếm**,
+không phải **kích thước**.
 
 ### Cách sửa
 
@@ -345,9 +344,9 @@ nhau".
 
 ### Câu đào sâu
 
-- "`removeEventListener` so cái gì để biết gỡ listener nào?" Chỗ hay gãy: chỉ nói "so hàm". Phải
-  nêu đủ bộ ba `type` + danh tính hàm + cờ `capture`, và nói thêm rằng không khớp thì nó im lặng
-  bỏ qua chứ không báo lỗi — chính sự im lặng đó làm chế độ hỏng này sống lâu.
+- "Gỡ mà truyền thêm `{ passive: true }` hay thiếu `{ capture: true }` thì sao?" Chỗ hay gãy: coi
+  cả ba cờ như nhau. `capture` nằm trong bộ ba so khớp nên thiếu nó là không gỡ được gì; `passive`
+  và `once` không tham gia phép so nên truyền hay không cũng vậy.
 - "StrictMode ở dev có bắt được lỗi này không?" Chỗ hay gãy: trả lời "có, StrictMode bắt mọi
   effect thiếu cleanup". Không bắt được cái này: StrictMode chạy setup → cleanup → setup mà
   **không render lại** giữa hai bước, nên `handlerRef.current` không kịp đổi và phép gỡ trùng
@@ -389,13 +388,13 @@ function OrderTable({ team }) {
 
 Sau một buổi sáng vào rồi rời trang 10 lần: đứng yên ở trang Cài đặt 60 giây, Network lọc
 `status=open` đếm **240 request**, đáng lẽ phải là 0. Chrome Task Manager (macOS: thanh menu
-**Window → Task Manager**) cho thấy cột **JavaScript Memory** đi từ 96MB lên 164MB và không tụt
+**Window → Task Manager**) cho thấy cột **JavaScript Memory** đi từ 96MB lên 160MB và không tụt
 sau khi bấm **Collect garbage**. Heap snapshot lọc `Detached` ra **0 hàng**.
 
 ### Câu hỏi
 
 Cleanup có `clearInterval` và nó có chạy. Vậy vì sao vẫn còn timer sống, vì sao số request là 240
-chứ không phải 12, và 68MB kia nằm ở đâu khi không có node DOM nào bị giữ?
+chứ không phải 12, và 64MB kia nằm ở đâu khi không có node DOM nào bị giữ?
 
 ### Thực sự đang xảy ra gì
 
@@ -446,10 +445,9 @@ mỗi vòng** mới là phần kết luận được: cleanup không chạy thì
 nghĩa là cleanup *có* chạy và huỷ trùng một id — hai chẩn đoán khác nhau, hai chỗ sửa khác nhau.
 Đoạn vá này chỉ sống tới lần reload kế tiếp.
 
-**3. Xác nhận nguồn là timer của trang.** Performance panel → Record 15 giây khi đang ở trang
-khác. Track **Main** có các sự kiện **`Timer Fired`** rải đúng theo nhịp đã thấy ở Network. Track
-Main trống mà Network vẫn có request thì nguồn không phải timer của trang — đi tìm service worker
-hoặc retry của thư viện.
+**3. Loại giả thuyết nguồn nằm ngoài trang.** Performance panel → Record 15 giây khi đang ở trang
+khác: track **Main** trống mà Network vẫn có request thì nguồn là service worker hoặc retry của
+thư viện, không phải timer của trang.
 
 **4. Đọc chuỗi Retainers để biết vì sao 64MB không thu được.** Heap snapshot → sắp theo **Retained
 Size** → khoảng 20 hàng `system / Context` mỗi hàng ~3,2MB. Mở Retainers của một hàng: chuỗi
@@ -528,15 +526,14 @@ từ việc callback bắt `rows`.
 
 ### Câu đào sâu
 
-- "`window.__live.size` tăng 2 hay tăng 3 mỗi vòng thì khác gì nhau?" Chỗ hay gãy: coi hai con số
-  là cùng một kết luận "có rò rỉ". Tăng 3 nghĩa là cleanup không chạy — effect thiếu `return`,
-  hoặc component không unmount thật. Tăng 2 nghĩa là cleanup có chạy nhưng huỷ trùng một id. Hai
-  nguyên nhân, hai chỗ sửa khác nhau, và bước đếm chỉ hữu ích khi phân biệt được chúng.
-- "Vì sao lỗi không lộ ra khi trang chỉ có một bảng?" Chỗ hay gãy: kết luận "biến cấp module luôn
-  sai". Với một người dùng duy nhất của ô nhớ, ghi rồi đọc không ai chen vào giữa nên cleanup gỡ
-  đúng. Hỏi tiếp: khi deps đổi, React chạy cleanup trước hay sau setup? Trước — nên ghi đè *theo
-  thời gian* trong một component không gây lỗi này, chỉ ghi đè *giữa các instance sống cùng lúc*
-  mới gây.
+- "Nếu React chạy ba cleanup theo thứ tự ngược — bảng thứ ba trước — thì timer nào sống sót?"
+  Chỗ hay gãy: nghĩ thứ tự cleanup quyết định id nào bị bỏ lại. Không đổi gì: ô nhớ đã chốt ở
+  `id₃` từ trước khi cleanup đầu tiên chạy, nên cả ba lượt đều đọc `id₃` bất kể thứ tự, và
+  `id₁` với `id₂` vẫn sống. Thứ quyết định là **thời điểm ghi cuối cùng**, không phải thứ tự đọc.
+- "Ở dev đếm được 5 timer sống ngay khi vừa vào trang, production đếm 3. Sửa theo con số nào?"
+  Chỗ hay gãy: đổ cho StrictMode rồi tắt nó đi. Năm là con số đúng của mã hiện tại dưới một vòng
+  mount–unmount–mount; ba chỉ là con số may mắn vì production chạy ít hơn một vòng. Sửa xong thì
+  cả hai phải là 3.
 
 ### Nối với
 
@@ -692,12 +689,10 @@ Payload biến thiên mạnh thì phải cộng dồn kích thước ước lư�
 
 ### Câu đào sâu
 
-- "`cache.size` là 200 mà heap tăng 680MB. Con số nào dùng để đặt cảnh báo?" Chỗ hay gãy: chọn
-  `size` vì nó có sẵn và rẻ. Số entry không tỉ lệ với byte; phải đọc **Retained Size** của `Map`
-  trong snapshot, hoặc tự cộng dồn kích thước ước lượng lúc ghi rồi đặt trần theo byte.
-- "Đây có phải memory leak không?" Chỗ hay gãy: trả lời dứt khoát có hoặc không mà không nêu định
-  nghĩa đang dùng. Theo nghĩa hẹp thì không, theo hệ quả thì có — và hai cách gọi dẫn tới hai
-  hướng chẩn đoán: leak thì đi tìm *ai giữ*, cache phình thì đi tìm *chính sách xoá*.
+- "Muốn cảnh báo sớm trong production thì đo cái gì, khi ở đó không có heap snapshot?" Chỗ hay
+  gãy: chọn `cache.size` vì nó có sẵn và rẻ — số entry không tỉ lệ với byte. Phải cộng dồn kích
+  thước ước lượng ngay lúc ghi và đặt trần theo byte, hoặc lấy `performance.memory.usedJSHeapSize`
+  (chỉ Chromium, và là con số của cả tab chứ không riêng cache).
 - "`Detached` ra 0 nói lên điều gì?" Chỗ hay gãy: bỏ qua vì nó là số 0. Nó loại cả một nhóm giả
   thuyết chỉ bằng một lần lọc, và nói rằng thứ đang tích luỹ là dữ liệu thuần — nên đi tìm nơi
   tích dữ liệu, đừng đi tìm cleanup thiếu.
@@ -787,8 +782,7 @@ khác, đi đọc Retainers. Lưu ý chính `temp1` giữ node, nên đo xong ph
 **3. Phân biệt hai cột bộ nhớ, nếu không sẽ báo cáo thiếu bốn lần.** Trong Chrome Task Manager,
 chuột phải vào hàng tiêu đề để bật thêm **JavaScript Memory** và **GPU Memory** bên cạnh
 **Memory Footprint**. Sau 12 vòng: JavaScript Memory +41MB, Memory Footprint +180MB. Chênh lệch
-139MB là backing store của canvas, thứ heap snapshot không đo. Chỉ nhìn heap snapshot thì quy mô
-rò rỉ bị báo thấp hơn thực tế hơn bốn lần, và rất dễ kết luận "không đáng sửa".
+139MB là backing store của canvas, thứ heap snapshot không đo.
 
 **4. Xác nhận nguồn là mount chứ không phải cập nhật dữ liệu.** Vào–rời thêm 3 lần: số instance
 thành 15, tức bằng **số lần vào trang** chứ không bằng số lần `series` đổi. Nếu nó bằng số lần dữ
@@ -859,14 +853,14 @@ báo nào. Vắng cảnh báo không chứng minh instance đã được huỷ �
 
 ### Câu đào sâu
 
-- "Vì sao JavaScript Memory chỉ tăng 41MB mà tab ăn thêm 180MB?" Chỗ hay gãy: cho rằng heap
-  snapshot đo được toàn bộ bộ nhớ của trang. Backing store của `<canvas>`, texture GPU, ảnh đã
-  giải mã và bộ đệm audio đều nằm ngoài JS heap. Hỏi tiếp cho chắc: tính thử bộ nhớ một canvas
-  1.200 × 600 ở `devicePixelRatio` 2 — 2.400 × 1.200 × 4 byte ≈ 11,5MB.
-- "React có cách nào tự biết mà huỷ instance không?" Chỗ hay gãy: trông chờ React dọn hộ. React
-  chỉ quản lý cây fiber và những node DOM chính nó tạo; mọi tài nguyên dựng bên ngoài — instance
-  thư viện, WebSocket, worker, object URL — đều phải có một cleanup do bạn viết. Đó là lý do
-  `useEffect` được thiết kế để trả về một hàm.
+- "Ngoài canvas, còn thứ gì của trang không xuất hiện trong heap snapshot?" Chỗ hay gãy: cho rằng
+  heap snapshot đo được toàn bộ bộ nhớ của trang. Texture GPU, ảnh đã giải mã, bộ đệm audio và bộ
+  nhớ của WebAssembly đều nằm ngoài JS heap, nên mọi kết luận "rò rỉ nhỏ, bỏ qua" rút ra từ riêng
+  heap snapshot đều có thể thấp hơn thực tế nhiều lần.
+- "Ngoài instance thư viện, còn loại tài nguyên nào React không tự dọn?" Chỗ hay gãy: trông chờ
+  React dọn hộ mọi thứ nằm trong component. WebSocket, worker, object URL, `ResizeObserver` và
+  đăng ký của thư viện state đều phải có cleanup do bạn viết — đó là lý do `useEffect` được thiết
+  kế để trả về một hàm chứ không phải một giá trị.
 
 ### Nối với
 
