@@ -1,7 +1,8 @@
 # Mảng 3 — Mạng và bất đồng bộ
 
 Chế độ hỏng quanh việc request đi lúc nào, huỷ lúc nào, và ai đọc kết quả của nó — cùng cách
-chứng minh thời gian nằm ở đâu thay vì đoán "mạng chậm".
+chứng minh thời gian nằm ở đâu thay vì đoán "mạng chậm". Mảng 3 của 7; khuôn câu và cách dùng ở
+[README](./README.md).
 
 ---
 
