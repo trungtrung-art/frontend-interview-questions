@@ -120,6 +120,39 @@ for (const [id, q] of all) {
   }
 }
 
+/**
+ * Gấp dòng hỏng: một dòng văn xuôi ngắn bất thường mà dòng ngay sau vẫn là phần
+ * tiếp của cùng đoạn. Dấu hiệu của việc chèn chữ vào giữa đoạn rồi quên gấp lại
+ * cả đoạn — đã xảy ra ba lần trong một vòng sửa của mảng 2, và phép kiểm "dòng
+ * quá 100 ký tự" mù hoàn toàn với nó vì các dòng này *ngắn*.
+ *
+ * Chỉ báo khi ghép được từ đầu tiên của dòng sau mà vẫn không quá 100 ký tự —
+ * tức là chỗ ngắt đó không do giới hạn độ rộng nào cả.
+ */
+const NGAT = /^(\s*$|#{1,6}\s|\s*([-*+]|\d+[.)])\s|\s*>|\s*\||\s*(```|~~~))/;
+for (const file of files) {
+  const lines = readFileSync(join(DIR, file), 'utf8').split('\n');
+  let fence = false;
+  for (let i = 0; i < lines.length - 1; i++) {
+    if (/^\s*(```|~~~)/.test(lines[i])) { fence = !fence; continue; }
+    if (fence) continue;
+    const cur = lines[i], next = lines[i + 1];
+    if (NGAT.test(cur) || NGAT.test(next)) continue;
+    if (/ {2}$/.test(cur)) continue;                 // xuống dòng cứng của markdown
+    // Ngưỡng 45 tách được hai loại: ba chỗ hỏng thật của mảng 2 dài 13, 16 và 23
+    // ký tự — phần đuôi câu bị bỏ rơi khi chèn chữ vào giữa đoạn. Còn gấp dòng có
+    // chủ ý thì dài hơn hẳn và phải giữ nguyên: 01-react-render:1057 (53) tách lời
+    // gọi `setContent(...)` ra dòng riêng, 02-bo-nho:339 (69) xếp addEventListener
+    // thẳng hàng với removeEventListener, 02-bo-nho:462 (61) đưa "**không**" lên
+    // đầu dòng. Ngưỡng ở giữa hai cụm, cách mỗi bên hơn 20 ký tự.
+    if (cur.length >= 45) continue;
+    const tuDau = next.trim().split(/\s+/)[0] ?? '';
+    if (cur.length + 1 + tuDau.length <= 100)
+      errors.push(`${file}:${i + 1}: gấp dòng hỏng — dòng chỉ ${cur.length} ký tự `
+        + `nhưng ghép thêm "${tuDau}" vẫn chưa tới 100; gấp lại cả đoạn`);
+  }
+}
+
 console.log(`${files.length} file · ${all.size} câu`);
 if (errors.length) {
   console.log(`\n${errors.length} lỗi:`);
