@@ -44,7 +44,7 @@ function ExportDialog({ rows, onClose }) {        // rows: 2.000 dòng đã tả
 QA mở rồi đóng đúng 10 lần, bấm **Collect garbage** trong Memory panel rồi chụp heap snapshot: ô
 filter gõ `Detached` ra **4.200 hàng**. Chrome Task Manager (macOS: thanh menu **Window → Task
 Manager**; Windows và Linux: menu ⋮ → More tools → Task Manager, hoặc `Shift+Esc`): cột
-**JavaScript Memory** của tab đi từ 78MB lên 121MB và không tụt lại. Elements panel sạch, không
+**JavaScript Memory** của tab đi từ 78MB lên 120MB và không tụt lại. Elements panel sạch, không
 còn `.export-panel` nào. Không lỗi, không cảnh báo, không ai báo bug.
 
 ### Câu hỏi
@@ -104,14 +104,16 @@ thủ phạm là listener gắn thẳng lên `window`, chế độ hỏng khác.
 **3. Ba con số, ba ý nghĩa — và đọc trên đúng hàng.** Số hàng `Detached` nói *có* rò rỉ và quy mô
 theo node, không nói ai giữ. **Shallow Size** của hàng `Detached <div>` chỉ vài chục byte vì nó
 không tính con cháu — kết luận "vài chục byte, bỏ qua" từ con số đó là sai. **Retained Size** của
-chính hàng div ấy chỉ vài chục KB: đúng bằng cây con 420 node, vì xoá cái div không giải phóng
-`rows` — `rows` vẫn tới được từ GC root qua `Context → handlers → scope module`, nên nó không
-nằm trong con số của hàng div.
+chính hàng div ấy khoảng 100KB: đúng bằng cây con 420 node, vì xoá cái div không giải phóng `rows`
+— `rows` vẫn tới được từ GC root qua `Context → handlers → scope module`, nên nó không nằm trong
+con số của hàng div.
 
-Con số giải thích được +43MB nằm ở **hàng khác**: hàng `system / Context` mà bước 2 vừa chỉ ra,
-Retained Size ≈4,3MB — cây con 420 node cộng mảng `rows` 4,1MB, vì cắt chính context đó thì cả
-hai cùng mất đường về GC root. Nhân 10 ra 43MB. Một rò rỉ, hai hàng, hai con số chênh hai bậc; chỉ
-hàng thứ hai cho kết luận phần nặng là dữ liệu chứ không phải DOM.
+Con số giải thích được +42MB nằm ở **hàng khác**: hàng `panel in system / Context` ở bước 2, tức
+context của lần chạy effect, Retained Size ≈4,2MB — mảng `rows` 4,1MB cộng cây con 420 node, vì
+cắt chính context đó thì cả hai cùng mất đường về GC root. Nhân 10 ra 42MB. Đừng đọc nhầm sang
+hàng `handlers in system / Context` ở cuối chuỗi: nó giữ cả mười lần mở nên Retained Size của nó
+là ~42MB, đúng tổng chứ không phải chi phí một lần. Chỉ hàng của effect mới cho kết luận phần nặng
+là dữ liệu chứ không phải DOM.
 
 **4. Comparison để chắc nó tuyến tính theo thao tác.** Snapshot 1 → mở rồi đóng đúng **một** lần →
 snapshot 2 → đổi dropdown **Summary** sang **Comparison**, lọc `Detached`: `# Delta` **+420**,
@@ -148,12 +150,12 @@ thì 420 node vẫn được thu. **Đừng bắt cả `rows`:** bắt `rows.len
 ### Vì sao cách sửa hiển nhiên lại sai
 
 **`panelRef.current = null` trong cleanup.** Bản vá được đề xuất nhiều nhất, và nó không đổi con
-số nào: chạy lại 10 lần vẫn đúng 4.200 hàng `Detached`, Task Manager vẫn +43MB. Bản vá hấp dẫn
+số nào: chạy lại 10 lần vẫn đúng 4.200 hàng `Detached`, Task Manager vẫn +42MB. Bản vá hấp dẫn
 vì nó *nghe* đúng với câu "ref giữ node", và vì không ai đo lại sau khi merge.
 
 **`panel.innerHTML = ''` trong cleanup.** Nguy hiểm hơn vì nó *có* làm con số đẹp lại: gỡ hết con
 cháu thì 4.200 tụt còn 10 và người đo kết luận "hết rò rỉ". Nhưng `handlers` vẫn dài thêm 1 mỗi
-lần mở, closure vẫn giữ `rows`, nên 43MB không giảm — bạn phá **phép đo** chứ không phá **rò rỉ**,
+lần mở, closure vẫn giữ `rows`, nên 42MB không giảm — bạn phá **phép đo** chứ không phá **rò rỉ**,
 và người tiếp theo cầm con số 10 sẽ đi tìm chỗ khác. Biến thể `panel.remove()` trong
 `useLayoutEffect` — chạy *trước* khi React gỡ node khỏi cha — còn có thể làm React ném
 `NotFoundError` khi tới lượt nó gỡ.
@@ -280,8 +282,8 @@ EventTarget.prototype.addEventListener = function (t, fn, o) {
 Hữu ích nhất khi nhiều hook cùng gắn `resize`: stack tách được hook nào trong số đó bỏ lại
 listener. Đoạn vá sống tới khi reload.
 
-**4. Đừng lấy kích thước heap làm bằng chứng.** Công cụ đúng cho chế độ hỏng này là **số đếm**,
-không phải **kích thước**.
+**4. Đừng lấy kích thước heap làm bằng chứng.** Hai con số ở mục Tình huống là hình dạng *bình
+thường* của chế độ hỏng này, không phải dấu hiệu trang sạch.
 
 ### Cách sửa
 
@@ -360,7 +362,7 @@ nhau".
 ### Nối với
 
 - `CDH-02-01` — cùng luật khớp theo danh tính; ở đó thứ không gỡ được nằm trong một mảng đăng ký
-  tự viết, hậu quả 4,3MB mỗi lần thay vì vài KB.
+  tự viết, hậu quả 4,2MB mỗi lần thay vì vài KB.
 - `CDH-02-03` — cùng gốc: thứ dùng để huỷ được đọc từ một ô nhớ đã bị ghi đè giữa lúc setup và
   cleanup. Ở đó là `id` của timer trong một biến cấp module.
 - `CDH-01-04` — StrictMode gọi effect hai lần ở dev; câu này là ví dụ về loại lỗi nó *không* bắt.
@@ -455,8 +457,9 @@ khác: track **Main** trống mà Network vẫn có request thì nguồn là ser
 thư viện, không phải timer của trang.
 
 **4. Đọc chuỗi Retainers để biết vì sao 64MB không thu được.** Heap snapshot → sắp theo **Retained
-Size**. Summary gom theo constructor nên `system / Context` lên đầu dưới dạng **một hàng nhóm**;
-phải bấm mở rộng mới thấy khoảng 20 mục con, mỗi mục ~3,2MB. Mở Retainers của một mục: chuỗi
+Size**. Summary gom theo constructor nên `system / Context` lên đầu dưới dạng **một hàng nhóm**,
+và nhóm đó có hàng trăm mục; bấm mở rộng rồi sắp theo Retained Size thì khoảng 20 mục ~3,2MB nổi
+lên trên, bỏ xa phần còn lại. Mở Retainers của một mục: chuỗi
 **không** dẫn về bất kỳ biến nào trong mã bạn viết, nó dừng ở một nút native. Đó chính là dấu hiệu
 nhận dạng của timer mồ côi — Retained Size lớn mà không ai trong mã của bạn giữ nó, vì thứ giữ nó
 là hàng đợi timer của renderer. Rò rỉ do biến cấp module thì ngược lại: chuỗi kết thúc ở một
@@ -493,6 +496,8 @@ nhịp nếu request lâu hơn chu kỳ":
 
 ```tsx
 let timerId;                                   // vẫn là biến cấp module
+
+// trong component, cạnh timerId cấp module:
 const loop = async () => {
   const fresh = await fetchOpen(team);
   setRows((p) => mergeById(p, fresh));
@@ -665,7 +670,10 @@ export async function getShipment(id: string) {
   if (hit) { touch(id, hit); return hit; }      // đọc cũng làm mới độ gần đây — đây mới là LRU
   const data = await fetch(`/api/shipments/${id}`).then((r) => r.json());
   touch(id, data);
-  if (cache.size > MAX) cache.delete(cache.keys().next().value);   // khoá cũ nhất ở đầu
+  if (cache.size > MAX) {
+    const oldest = cache.keys().next().value;    // khoá cũ nhất nằm ở đầu
+    if (oldest) cache.delete(oldest);
+  }
   return data;
 }
 ```
