@@ -17,6 +17,18 @@ const SECTIONS = [
   'Câu đào sâu', 'Nối với',
 ];
 const MIN_CHARS = 2500;
+/**
+ * Trần mềm, đúng khoảng spec nêu. CẢNH BÁO chứ không phải lỗi, và đây là chủ ý.
+ *
+ * Ở mảng 2, một brief đặt trần cứng 8.500 rồi ép bốn câu vừa nó; lượt cắt chữ ấy
+ * lấy mất nội dung thật ở mười một chỗ và tốn hai vòng sửa để trả lại. Spec nói
+ * khoảng ký tự là ngưỡng chặn độn chữ chứ không phải giới hạn cứng, nên một phép
+ * kiểm làm hỏng build ở đây sẽ dựng lại đúng cái bẫy vừa gỡ.
+ *
+ * Việc của dòng cảnh báo là nêu câu vượt khoảng ra để người đọc tự phán: hỏi nó
+ * có chỗ nào độn chữ không, đừng hỏi cắt sao cho vừa số.
+ */
+const MAX_CHARS = 9500;
 
 /**
  * Tách một file thành danh sách câu, bỏ qua heading nằm trong khối code.
@@ -75,6 +87,7 @@ const parseFile = (text, file, errors) => {
 };
 
 const errors = [];
+const warnings = [];
 const all = new Map();
 
 const mdFiles = readdirSync(DIR).filter(f => /\.md$/i.test(f));
@@ -103,6 +116,8 @@ for (const file of files) {
 
     const chars = q.body.join('\n').length;
     if (chars < MIN_CHARS) errors.push(`${where}: chỉ ${chars.toLocaleString()} ký tự, tối thiểu ${MIN_CHARS.toLocaleString()}`);
+    else if (chars > MAX_CHARS) warnings.push(`${where}: ${chars.toLocaleString()} ký tự, vượt khoảng `
+      + `${MAX_CHARS.toLocaleString()} — đọc lại xem có chỗ nào độn chữ không (không chặn build)`);
 
     // mục "Câu đào sâu" phải có ít nhất 2 gạch đầu dòng
     const deepLines = q.sections.get('Câu đào sâu');
@@ -129,7 +144,9 @@ for (const [id, q] of all) {
  * Chỉ báo khi ghép được từ đầu tiên của dòng sau mà vẫn không quá 100 ký tự —
  * tức là chỗ ngắt đó không do giới hạn độ rộng nào cả.
  */
-const NGAT = /^(\s*$|#{1,6}\s|\s*([-*+]|\d+[.)])\s|\s*>|\s*\||\s*(```|~~~))/;
+const NGAT = /^(\s*$|#{1,6}\s|\s*([-*+]|\d+[.)])\s|\s*>|\s*\||\s*<|\s*(```|~~~))/;
+const GACH_DUOI = /^\s*(=+|-+)\s*$/;          // gạch dưới của tiêu đề kiểu setext
+const IN_DAM_TRON = /^\s*\*\*[^*]+\*\*[:：]?\s*$/;  // dòng chỉ có một nhãn in đậm
 for (const file of files) {
   const lines = readFileSync(join(DIR, file), 'utf8').split('\n');
   let fence = false;
@@ -138,6 +155,8 @@ for (const file of files) {
     if (fence) continue;
     const cur = lines[i], next = lines[i + 1];
     if (NGAT.test(cur) || NGAT.test(next)) continue;
+    if (GACH_DUOI.test(cur) || GACH_DUOI.test(next)) continue;   // gạch ngang / tiêu đề setext
+    if (IN_DAM_TRON.test(cur)) continue;      // nhãn đứng riêng, xuống dòng là cố ý
     if (/ {2}$/.test(cur)) continue;                 // xuống dòng cứng của markdown
     // Ngưỡng 45 tách được hai loại: ba chỗ hỏng thật của mảng 2 dài 13, 16 và 23
     // ký tự — phần đuôi câu bị bỏ rơi khi chèn chữ vào giữa đoạn. Còn gấp dòng có
@@ -154,6 +173,10 @@ for (const file of files) {
 }
 
 console.log(`${files.length} file · ${all.size} câu`);
+if (warnings.length) {
+  console.log(`\n${warnings.length} cảnh báo:`);
+  for (const w of warnings) console.log(`  ${w}`);
+}
 if (errors.length) {
   console.log(`\n${errors.length} lỗi:`);
   for (const e of errors) console.log(`  ${e}`);
