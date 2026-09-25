@@ -34,8 +34,8 @@ Network panel, dòng `GET /api/trips/8821`, cột **Time**: 29,45 s. Tab **Timin
 
 | Mục trong tab Timing | Số đo |
 |---|---|
-| Queueing | 0,4ms |
-| Stalled | 29.402ms |
+| Queueing | 0,6ms |
+| Stalled | 29.397ms |
 | DNS Lookup | 0,2ms |
 | Initial connection | 1,1ms |
 | Request sent | 0,1ms |
@@ -60,8 +60,14 @@ lượt chạy.
 Sáu vòng long-poll giữ đủ sáu chỗ, mỗi chỗ suốt 30 giây. Request chi tiết không có chỗ nên nó
 nằm trong hàng đợi của socket pool: **chưa một byte nào rời khỏi máy**. Server chỉ nhận được nó
 khi vòng long-poll đầu tiên chạm mốc 30 giây và trả 204. Người dùng bấm ở giây thứ 0,6 của chu kỳ
-nên phần còn lại là 30.000 − 600 = **29.400ms**, khớp với Stalled 29.402ms. Cộng nốt phần thật sự
-đi trên dây — 0,4 + 0,2 + 1,1 + 0,1 + 34 + 12 — ra 29.449,8ms, tức 29,45 s ở cột Time.
+nên phần còn lại là 30.000 − 600 = **29.400ms**. Đo lại đúng kịch bản này ba lượt thì Stalled ra
+29.396,9 / 29.397,7 / 29.397,3ms — hụt 3ms so với phép trừ, đó là chi phí nhả rồi cấp lại socket.
+Phần thật sự đi trên dây cộng lại là 0,6 + 0,2 + 1,1 + 0,1 + 34 + 12 = 48,0ms; 29.397 + 48 ra
+29.445ms, tức 29,45 s ở cột Time.
+
+Vòng long-poll vừa trả 204 thì gọi lại ngay, nên câu hỏi tiếp theo là ai giành được chỗ vừa nhả.
+Đo được: request đang xếp hàng đi trước, request long-poll mới xếp sau nó — nếu ngược lại thì
+panel chi tiết sẽ chờ vô hạn chứ không phải 29,4 giây.
 
 Ngân sách 6 là của **origin trong cả trình duyệt**, không phải mỗi tab một bộ: đo với ba tab, mỗi
 tab bắn 10 request cùng origin, server vẫn chỉ nhận 6 cùng lúc. Vì vậy tab mới mở ra trắng trơn —
@@ -82,16 +88,17 @@ khác.
 
 **2. Đọc đúng dòng trong tab Timing.** Bốn đại lượng, bốn ý nghĩa, và chúng không thay nhau được:
 
-- **Queueing** đo từ lúc trang phát request tới lúc tầng mạng nhận việc. Ở đây 0,4ms, tức trình
+- **Queueing** đo từ lúc trang phát request tới lúc tầng mạng nhận việc. Ở đây 0,6ms, tức trình
   duyệt **không** hoãn vì ưu tiên thấp.
 - **Stalled** đo từ lúc tầng mạng nhận việc tới mốc DNS/kết nối/gửi đầu tiên — chính là quãng chờ
-  một chỗ trong pool. Ở đây 29.402ms.
+  một chỗ trong pool. Ở đây 29.397ms.
 - **Waiting (TTFB)** đo từ lúc gửi xong tới byte đầu tiên của response: thời gian **của server**.
   34ms.
 - **Content Download** đo phần thân response: 12ms.
 
-Server chậm thì TTFB lớn. Chờ chỗ thì Stalled lớn và TTFB nhỏ. Ở đây tỉ lệ là 29.402 so với 34,
-tức 99,9% thời gian nằm ngoài server — con số này một mình đã loại giả thuyết "API chậm".
+Server chậm thì TTFB lớn. Chờ chỗ thì Stalled lớn và TTFB nhỏ. Ở đây là 29.397 so với 34, tức
+quãng chờ chỗ dài gấp 865 lần quãng server suy nghĩ — một mình con số ấy đã loại giả thuyết
+"API chậm".
 
 **3. Đối chứng bằng một origin khác.** Trong lúc sáu chỗ đang bị giữ, gọi cùng một endpoint qua
 origin khác (tên miền staging, hoặc cổng khác của chính server đó): đo được **2–3ms**, Stalled
@@ -225,12 +232,16 @@ bản Chrome, chưa cần đổi sang trình duyệt khác?
 Ba chỗ để ý. Một, cùng một `AbortError` trong cùng một trình duyệt đã có **hai** thông điệp khác
 nhau, tuỳ huỷ trước hay trong lúc đọc body — thông điệp của `DOMException` không được đặc tả nào
 cố định cả, nó là chi tiết cài đặt. Hai, `AbortSignal.timeout()` cho ra `TimeoutError` chứ không
-phải `AbortError`, nên mã kiểm `name === 'AbortError'` sẽ **nuốt mất** trường hợp hết giờ, thứ
-người dùng cần được báo. Ba, truyền lý do tự đặt vào `abort(reason)` thì promise reject bằng đúng
-object đó: `name` thành `Error`, và mọi phép kiểm theo `name` sụp.
+phải `AbortError`: hai thứ khác nhau và **phải** xử lý khác nhau, vì hết giờ là lỗi thật cần báo
+còn huỷ là việc ta cố ý làm. Ba, truyền lý do tự đặt vào `abort(reason)` thì promise reject bằng
+đúng object đó: `name` thành `Error`, và mọi phép kiểm theo `name` sụp.
 
-Thứ duy nhất không phụ thuộc vào ai huỷ và huỷ bằng gì là trạng thái của chính cái signal:
-`ac.signal.aborted` là `true` ngay sau khi `abort()` chạy, bất kể có lý do hay không.
+Thứ không phụ thuộc vào ai huỷ và huỷ bằng gì là trạng thái của **chính cái controller của mình**:
+`ac.signal.aborted` là `true` ngay sau khi `ac.abort()` chạy, kể cả khi lý do là một `Error` tự
+đặt. Chỗ này có một cái bẫy đi kèm, đo được: gộp signal huỷ với signal hết giờ bằng
+`AbortSignal.any([ac.signal, AbortSignal.timeout(8000)])` rồi kiểm trên **signal gộp** thì khi hết
+giờ, `signalGop.aborted` là `true` còn `ac.signal.aborted` vẫn là `false`. Kiểm nhầm cái gộp là
+nuốt luôn trường hợp hết giờ.
 
 ### Cách chứng minh
 
@@ -272,22 +283,23 @@ Rẽ nhánh theo trạng thái của signal, và chỉ nuốt đúng trường h
 ```tsx
 useEffect(() => {
   const ac = new AbortController();
-  let huy = false;
+  // gộp hai nguồn dừng, nhưng vẫn giữ `ac` riêng để phân biệt được ai dừng
+  const sg = AbortSignal.any([ac.signal, AbortSignal.timeout(8000)]);
 
-  Promise.all([...])
+  Promise.all([layHopDong(id, sg), layLichSu(id, sg)])
     .then(([hd, ls]) => {
       if (ac.signal.aborted) return;        // không set state sau khi đã huỷ
       setHopDong(hd); setLichSu(ls);
     })
     .catch((err) => {
-      if (ac.signal.aborted) return;        // ta tự huỷ: không toast, không Sentry
+      if (ac.signal.aborted) return;        // TA huỷ (không phải hết giờ): im lặng
       if (err.name === 'TimeoutError') { toast.error('Máy chủ phản hồi chậm, thử lại?'); }
       else { toast.error('Tải thất bại'); }
       capture(err);
     })
     .finally(() => { if (!ac.signal.aborted) setDangTai(false); });
 
-  return () => { huy = true; ac.abort(); };
+  return () => ac.abort();
 }, [id]);
 ```
 
@@ -303,10 +315,12 @@ chết. Triệu chứng mới là skeleton quay mãi không ai hiểu vì sao, v
 Sentry để lần.
 
 **Kiểm `err.message.includes('abort')`.** Trông chắc chắn hơn kiểm `name` vì "thông điệp nói rõ
-mà". Bảng đo ở trên cho thấy nó hỏng ngay trong cùng một Chrome: huỷ trước khi đọc body ra
-`signal is aborted without reason`, huỷ trong lúc đọc body ra `The user aborted a request.` — một
-chuỗi có chữ `abort`, một chuỗi có chữ `aborted`, và phép kiểm `includes('abort')` khớp cả hai
-chỉ vì may. Đổi bản Chrome hoặc đổi trình duyệt thì chuỗi đổi, còn `name` là thứ đặc tả cố định.
+mà". Bảng đo ở trên đã đủ để bác: cùng một `name` trong cùng một Chrome cho hai thông điệp khác
+nhau, `signal is aborted without reason` và `The user aborted a request.` Phép kiểm tình cờ khớp
+cả hai nên nó *có vẻ* chạy được — khớp nhờ một chi tiết cài đặt không ai cam kết giữ nguyên. Nó
+trượt hẳn ở hai dòng còn lại của bảng: `signal timed out` và một lý do tự đặt như `rời trang` đều
+không chứa chữ `abort`, nên hết giờ và huỷ có lý do sẽ bị đối xử như lỗi mạng thật. `name` thì
+đặc tả cố định.
 
 **Bỏ hẳn `abort()` trong cleanup.** Sentry cũng sạch, vì không còn ai huỷ. Đổi lại request cũ vẫn
 chạy tới cùng và `setState` của nó vẫn chạy trên component đã unmount: hợp đồng vừa mở bị ghi đè
@@ -324,9 +338,10 @@ sáu kết nối giữ lâu thì hỏng thành ra thế nào.
 ### Câu đào sâu
 
 - "Đổi sang `AbortSignal.timeout(2000)` cho gọn thì nhánh `catch` cần sửa gì?" Chỗ hay gãy: nghĩ
-  mọi thứ huỷ đều cho ra `AbortError`. Đo được `TimeoutError` / `signal timed out`. Mã đang kiểm
-  `name === 'AbortError'` sẽ báo lỗi ra toast đúng như cũ — hoặc tệ hơn, nếu viết ngược lại thì
-  nó im lặng nuốt mất trường hợp server treo.
+  mọi thứ huỷ đều cho ra `AbortError`. Đo được `TimeoutError` / `signal timed out`, nên phép kiểm
+  `name === 'AbortError'` không khớp và hết giờ vẫn ra toast — lần này là đúng ý. Cái sai nằm ở
+  bản viết gọn hơn: gộp cả hai signal rồi kiểm `signalGop.aborted`, vì khi hết giờ nó cũng bật và
+  lỗi thật bị nuốt. Phải kiểm trên controller của mình, không kiểm trên signal gộp.
 - "Huỷ ở client thì server có dừng xử lý không?" Chỗ hay gãy: coi `abort()` là lệnh huỷ giao dịch.
   Nó chỉ đóng phía client; request đã tới server thì server chạy tới cùng và vẫn ghi dữ liệu —
   đo được ở `CDH-03-04`, nơi đúng cơ chế này tạo ra bản ghi trùng.
@@ -442,7 +457,7 @@ type OThe =
   | { trangThai: 'co-du-lieu'; tong: number }
   | { trangThai: 'loi'; thongDiep: string };
 
-const ds = await Promise.allSettled(KENH.map(layDoanhThu));
+const ds: PromiseSettledResult<{ tong: number }>[] = await Promise.allSettled(KENH.map(layDoanhThu));
 setThe(ds.map((d): OThe => d.status === 'fulfilled'
   ? { trangThai: 'co-du-lieu', tong: d.value.tong }
   : { trangThai: 'loi', thongDiep: String(d.reason) }));
@@ -457,7 +472,9 @@ con số trông như đã đủ.
 **`allSettled` rồi `?? 0`.** Đây là bản vá được viết trong năm phút và là lý do câu này tồn tại:
 
 ```ts
-setSo(ds.map(d => d.status === 'fulfilled' ? d.value.tong : 0));   // sai
+const so = ds.map((d: PromiseSettledResult<{ tong: number }>) =>
+  d.status === 'fulfilled' ? d.value.tong : 0);                      // sai
+setSo(so);
 ```
 
 Màn hình đẹp hẳn: bảy thẻ có số, thẻ đại lý hiện `0 ₫`. Không ai báo bug nữa vì trông như dữ liệu
@@ -586,7 +603,8 @@ không phải lúc gửi:
 
 ```ts
 const maLuot = crypto.randomUUID();                 // sinh trong onSubmit
-await goi('/api/receipts', { method: 'POST', headers: { 'X-Luot': maLuot }, body });
+await goi('/api/receipts', { method: 'POST', headers: { 'X-Luot': maLuot },
+  body: JSON.stringify(phieu) });
 ```
 
 Hai dòng log cùng `X-Luot` nghĩa là **một** lượt bấm bị retry. Hai dòng khác `X-Luot` nghĩa là
@@ -610,7 +628,8 @@ bấm lại sau khi thấy báo lỗi:
 
 ```ts
 const khoa = crypto.randomUUID();                          // sinh MỘT lần cho MỘT ý định
-await goi('/api/receipts', { method: 'POST', headers: { 'Idempotency-Key': khoa }, body });
+await goi('/api/receipts', { method: 'POST', headers: { 'Idempotency-Key': khoa },
+  body: JSON.stringify(phieu) });
 ```
 
 Server lưu khoá kèm kết quả trong một khoảng TTL; gặp lại khoá cũ thì trả lại đúng kết quả cũ
@@ -624,8 +643,11 @@ const lapLaiDuoc = (tuyChon: RequestInit) =>
   !tuyChon.method || ['GET', 'HEAD', 'OPTIONS'].includes(tuyChon.method.toUpperCase());
 ```
 
-`POST` chỉ được retry khi có `Idempotency-Key`. Và chỉ retry lỗi kết nối — `TypeError` khi không
-mở được kết nối — chứ không retry `TimeoutError`, vì hết giờ nghĩa là request **đã** tới nơi.
+`POST` chỉ được retry khi có `Idempotency-Key`, không có ngoại lệ nào khác. Riêng `TimeoutError`
+thì đừng retry cho thao tác ghi: hết giờ **không cho biết** request đã tới server hay chưa, và với
+một thao tác ghi thì "không biết" phải được xử lý như "đã tới". Cũng đừng tin ngược lại rằng
+`TypeError: Failed to fetch` chứng minh request chưa tới — nó còn xuất hiện khi response bị chặn
+sau lúc server đã xử lý xong. Khoá idempotency là thứ duy nhất không cần đoán.
 
 Ba, đặt timeout theo số đo: lớn hơn p99, ở đây 4.000ms, và tách timeout kết nối khỏi timeout đọc
 nếu tầng HTTP cho phép.
@@ -803,7 +825,9 @@ khoá thẳng cho thư viện.
 
 ```ts
 type PhanKhoa = string | number | boolean | null | readonly PhanKhoa[] | { [k: string]: PhanKhoa };
-export function useApi<T>(phan: readonly PhanKhoa[], lay: () => Promise<T>): T;
+export function useApi<T>(phan: readonly PhanKhoa[], lay: () => Promise<T>): T {
+  return useSuspense(layTuBo(khoaCua(phan), lay));   // thân hàm giữ nguyên
+}
 ```
 
 ### Vì sao cách sửa hiển nhiên lại sai
@@ -828,9 +852,9 @@ băm. Thêm vào đó khoá mất khả năng đọc, nên lần sau nhìn vào 
 chỗ nào.
 
 **Thêm tiền tố kiểu vào từng phần tử**, ví dụ `n7` cho số và `s7` cho chuỗi. Sửa được phần mất
-kiểu nhưng không sửa phần mất ranh giới: `['user', 's7-sadmin']` vẫn có thể đụng một khoá khác
-nếu dữ liệu chứa đúng mẫu đó. Nửa vời còn khó rà hơn vì nó làm bài kiểm nhanh bằng mắt trông như
-đã an toàn.
+kiểu nhưng không sửa phần mất ranh giới — đo thử: `['user', 'x', 7, 'admin']` và
+`['user', 'x-n7-sadmin']` cùng ra `suser-sx-n7-sadmin`. Nửa vời còn khó rà hơn vì nó làm bài kiểm
+nhanh bằng mắt trông như đã an toàn.
 
 ### Đánh đổi
 
