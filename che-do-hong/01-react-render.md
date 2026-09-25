@@ -520,6 +520,10 @@ nguyên khi đổi route) thì effect chạy lại, `done.current` đã là `tru
 - `CDH-01-03` — effect ở đó có cleanup đúng nên StrictMode không gây triệu chứng.
 - `CDH-01-02` — cùng chuyện instance: ở đó bị dùng lại ngoài ý muốn, ở đây bị mount lại nhiều hơn
   ứng viên tưởng.
+- `CDH-02-03` — mặt bộ nhớ của cùng lượt chạy đôi này: ở đó nó nhân đôi số timer mồ côi ngay lúc
+  vào trang, trước cả khi người dùng rời đi.
+- `CDH-02-06` — cũng lượt chạy đôi ấy, nhưng thứ bị nhân đôi là mục trong blob URL store; cleanup
+  không thu hồi thì mỗi lần mount ở dev bỏ lại gấp đôi.
 - Câu 35 và Câu 40 trong giáo án.
 
 ## CDH-01-05: Không ai chạm vào trang, tab vẫn ăn 70% CPU và Profiler đếm 412 commit trong 3 giây
@@ -541,10 +545,9 @@ function OrderPanel({ orders }) {
 }
 ```
 
-Chrome Task Manager (macOS: thanh menu **Window → Task Manager**; Windows và Linux: menu ⋮ → More
-tools → Task Manager, hoặc `Shift+Esc`): cột **CPU** của tab đứng quanh 70 trong khi không ai chạm
-vào trang. Profiler ghi 3 giây: **412 commit** cách đều nhau, mỗi commit 2–4ms và chỉ chứa đúng
-`OrderPanel` cùng `Summary`. Bản production không in gì ra Console.
+Chrome Task Manager: cột **CPU** của tab đứng quanh 70 trong khi không ai chạm vào trang. Profiler
+ghi 3 giây: **412 commit** cách đều nhau, mỗi commit 2–4ms và chỉ chứa đúng `OrderPanel` cùng
+`Summary`. Bản production không in gì ra Console.
 
 ### Câu hỏi
 
@@ -945,6 +948,8 @@ chạy bản cũ và ghi sai. Profiler không chỉ ra được lỗi này vì n
 - `CDH-01-08` — hàm so sánh tuỳ biến ở đây tạo ra đúng lỗi closure cũ của câu đó, có chủ đích.
 - `CDH-01-02` — `key` so với `props`: một cái quyết định giữ hay thay fiber, một cái quyết định
   render hay bailout.
+- `CDH-02-08` — cùng lỗi danh tính, nạn nhân là selector của store: một bản vá bộ nhớ trả mảng
+  mới ở mỗi lần gọi nên component đăng ký nó render lại ở mọi thay đổi.
 - Câu 94 và Câu 31 trong giáo án.
 
 ## CDH-01-08: Cmd+S trả 200 và hiện "Đã lưu", nhưng payload đúng bằng nội dung lúc mở tài liệu
@@ -1098,6 +1103,10 @@ sai thay vì tách hai phần đó ra.
 - `CDH-01-05` — cùng mảng deps, hai hướng ngược nhau: thừa dep gây vòng lặp, thiếu dep gây dữ
   liệu cũ.
 - `CDH-01-01` — bẫy "bỏ hàm khỏi deps cho `useMemo` trúng cache" ở đó dẫn thẳng tới lỗi này.
+- `CDH-02-09` — cùng khuôn "đăng ký một lần, bắt dữ liệu lúc đăng ký", nhưng hậu quả đo bằng MB
+  chứ không phải bằng payload sai, và phải so Shallow Size với Retained Size mới thấy.
+- `CDH-02-01` — cùng object `Context` của V8: ở đó closure không giữ giá trị cũ mà giữ nguyên một
+  cây DOM đã gỡ.
 - Câu 40 và Câu 6 trong giáo án.
 
 ## CDH-01-09: Gõ một ký tự vào ô lọc, Ranked chart đếm 312 component trong một commit
