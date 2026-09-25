@@ -58,9 +58,11 @@ thêm `panelRef.current = null` vào cleanup không đổi được con số nà
 tới khi tab đóng. `registerHotkey` chỉ có `push` và effect không trả cleanup, nên mười lần mở là
 mười closure được thêm vào.
 
-Closure không phải hàm trơ. V8 cấp cho mỗi scope có biến bị closure bắt một object `Context`, và
-closure giữ tham chiếu tới context đó. Thân handler nhắc `panel` và `rows`, nên context giữ hai
-slot: một trỏ vào `<div class="export-panel">`, một trỏ vào mảng 2.000 dòng.
+Closure không phải hàm trơ. V8 cấp cho mỗi scope có biến bị closure bắt một object `Context`.
+Thân handler nhắc `panel` (biến của lần chạy effect) và `rows` (biến của lần render component) —
+hai scope, nên closure giữ context của effect và context đó giữ tiếp context của component qua
+liên kết bao ngoài. Một đường tới `<div class="export-panel">`, một đường tới mảng 2.000 dòng, và
+cả hai chỉ mất đường về GC root khi context của effect mất.
 
 Giữ một node trong cây đã gỡ là giữ cả cây: từ `<div>` xuống `childNodes` tới mọi hậu duệ, từ hậu
 duệ ngược `parentNode` về gốc — cả cụm là một thành phần liên thông trong heap graph, GC thấy đúng
@@ -99,12 +101,17 @@ Tên cạnh là tên biến thật trong mã, nên chuỗi này đọc thẳng r
 `system / Context` không còn retainer phía trên → scope sống suốt phiên. Kết thúc ở `Window` thì
 thủ phạm là listener gắn thẳng lên `window`, chế độ hỏng khác.
 
-**3. Ba con số, ba ý nghĩa; chọn nhầm là kết luận sai.** Số hàng `Detached` nói *có* rò rỉ và quy
-mô theo node, không nói ai giữ. **Shallow Size** của hàng `Detached <div>` chỉ vài chục byte vì
-nó không tính con cháu — kết luận "vài chục byte, bỏ qua" từ con số đó là sai. **Retained Size**
-mới là thứ GC thu lại được nếu cắt đường giữ: ≈4,3MB, gồm 420 node cộng mảng `rows` 4,1MB mà cùng
-context giữ. Nhân 10 ra 43MB, khớp phần tăng ở cột JavaScript Memory — phần nặng không phải DOM
-mà là dữ liệu đi kèm.
+**3. Ba con số, ba ý nghĩa — và đọc trên đúng hàng.** Số hàng `Detached` nói *có* rò rỉ và quy mô
+theo node, không nói ai giữ. **Shallow Size** của hàng `Detached <div>` chỉ vài chục byte vì nó
+không tính con cháu — kết luận "vài chục byte, bỏ qua" từ con số đó là sai. **Retained Size** của
+chính hàng div ấy chỉ vài chục KB: đúng bằng cây con 420 node, vì xoá cái div không giải phóng
+`rows` — `rows` vẫn tới được từ GC root qua `Context → handlers → scope module`, nên nó không
+nằm trong con số của hàng div.
+
+Con số giải thích được +43MB nằm ở **hàng khác**: hàng `system / Context` mà bước 2 vừa chỉ ra,
+Retained Size ≈4,3MB — cây con 420 node cộng mảng `rows` 4,1MB, vì cắt chính context đó thì cả
+hai cùng mất đường về GC root. Nhân 10 ra 43MB. Một rò rỉ, hai hàng, hai con số chênh hai bậc; chỉ
+hàng thứ hai cho kết luận phần nặng là dữ liệu chứ không phải DOM.
 
 **4. Comparison để chắc nó tuyến tính theo thao tác.** Snapshot 1 → mở rồi đóng đúng **một** lần →
 snapshot 2 → đổi dropdown **Summary** sang **Comparison**, lọc `Detached`: `# Delta` **+420**,
@@ -242,10 +249,12 @@ vì **không có giới hạn trên**, không phải vì nó nặng.
 ### Cách chứng minh
 
 **1. Đếm, đừng cân.** Console gõ `getEventListeners(window).resize?.length ?? 0`. Ghi con số nền
-khi app vừa mở và chưa vào trang (ví dụ 2, do thư viện khác gắn), rồi vào–rời 10 lần và đọc lại:
-12. Effect có deps rỗng nên mỗi lần mount gắn đúng một listener; tăng đúng 1 mỗi vòng nghĩa là
-không lần gỡ nào ăn. `getEventListeners` là hàm tiện ích **của Console DevTools**, không có trong
-mã trang, và chỉ đọc execution context đang chọn ở dropdown trên cùng Console (mặc định `top`).
+khi app vừa mở và chưa vào trang — ở app này là **0** — rồi vào–rời 10 lần và đọc lại: **10**.
+Thứ cần theo dõi là *độ tăng*, không phải giá trị tuyệt đối: app có sẵn listener `resize` của thư
+viện khác thì lấy con số nền đó làm mốc. Effect có deps rỗng nên mỗi lần mount gắn đúng một
+listener; tăng đúng 1 mỗi vòng nghĩa là không lần gỡ nào ăn. `getEventListeners` là hàm tiện ích
+**của Console DevTools**, không có trong mã trang, và chỉ đọc execution context đang chọn ở
+dropdown trên cùng Console (mặc định `top`).
 
 **2. Phân biệt "không có cleanup" với "cleanup gỡ nhầm hàm".** Hai giả thuyết cho cùng một triệu
 chứng mà bước 1 không tách được. Chạy hai lần:
@@ -271,8 +280,7 @@ EventTarget.prototype.addEventListener = function (t, fn, o) {
 Hữu ích nhất khi nhiều hook cùng gắn `resize`: stack tách được hook nào trong số đó bỏ lại
 listener. Đoạn vá sống tới khi reload.
 
-**4. Đừng lấy kích thước heap làm bằng chứng.** Hai con số ở phần Tình huống — chênh dưới 1MB,
-`Detached` ra 0 — đọc y như một trang sạch. Công cụ đúng cho chế độ hỏng này là **số đếm**,
+**4. Đừng lấy kích thước heap làm bằng chứng.** Công cụ đúng cho chế độ hỏng này là **số đếm**,
 không phải **kích thước**.
 
 ### Cách sửa
@@ -288,9 +296,8 @@ useEffect(() => {
 }, []);
 ```
 
-Khuôn này biến một bất biến phải nhớ thành một bất biến do cấu trúc mã bảo đảm. Gắn nhiều listener
-trong một effect thì truyền `{ signal: ac.signal }` của một `AbortController` rồi `ac.abort()`
-trong cleanup — một lệnh gỡ hết (hỗ trợ từ Chrome 90, Firefox 86, Safari 15).
+Gắn nhiều listener trong một effect thì truyền `{ signal: ac.signal }` của một `AbortController`
+rồi `ac.abort()` trong cleanup — một lệnh gỡ hết (hỗ trợ từ Chrome 90, Firefox 86, Safari 15).
 
 Handler thật sự cần đọc state mới nhất mà không muốn gắn lại listener thì khuôn ref vẫn dùng
 được — nhưng phải gắn một hàm **ổn định** gọi *qua* ref, không gắn thẳng `ref.current`:
@@ -305,8 +312,6 @@ useEffect(() => {
   return () => window.removeEventListener('resize', stable);
 }, []);
 ```
-
-Ref chỉ để **gọi**, không để **đăng ký**.
 
 ### Vì sao cách sửa hiển nhiên lại sai
 
@@ -450,7 +455,8 @@ khác: track **Main** trống mà Network vẫn có request thì nguồn là ser
 thư viện, không phải timer của trang.
 
 **4. Đọc chuỗi Retainers để biết vì sao 64MB không thu được.** Heap snapshot → sắp theo **Retained
-Size** → khoảng 20 hàng `system / Context` mỗi hàng ~3,2MB. Mở Retainers của một hàng: chuỗi
+Size**. Summary gom theo constructor nên `system / Context` lên đầu dưới dạng **một hàng nhóm**;
+phải bấm mở rộng mới thấy khoảng 20 mục con, mỗi mục ~3,2MB. Mở Retainers của một mục: chuỗi
 **không** dẫn về bất kỳ biến nào trong mã bạn viết, nó dừng ở một nút native. Đó chính là dấu hiệu
 nhận dạng của timer mồ côi — Retained Size lớn mà không ai trong mã của bạn giữ nó, vì thứ giữ nó
 là hàng đợi timer của renderer. Rò rỉ do biến cấp module thì ngược lại: chuỗi kết thúc ở một
@@ -488,7 +494,8 @@ nhịp nếu request lâu hơn chu kỳ":
 ```tsx
 let timerId;                                   // vẫn là biến cấp module
 const loop = async () => {
-  setRows((p) => mergeById(p, await fetchOpen(team)));
+  const fresh = await fetchOpen(team);
+  setRows((p) => mergeById(p, fresh));
   timerId = window.setTimeout(loop, 5000);
 };
 useEffect(() => { loop(); return () => clearTimeout(timerId); }, [team]);
@@ -629,7 +636,9 @@ bản; hàng cần đọc là hàng cuối, vì chỉ nó nêu tên biến trong
 **Store as global variable** → Console gõ `temp1.size` ra **200**, đúng bằng số lô đã mở trong ca.
 Đây là chỗ hay kết luận sai: 200 là con số nhỏ và trông vô hại. Thứ quyết định là **Retained Size**
 của chính hàng `Map` đó — 680MB. Đếm entry không đo được bộ nhớ, vì mỗi entry to nhỏ khác nhau tới
-hai bậc độ lớn.
+hai bậc độ lớn. Ở production không có Memory panel thì `performance.memory.usedJSHeapSize` (chỉ
+Chromium, và là con số của cả tab) chỉ cho biết tổng — muốn theo dõi riêng cache phải tự cộng dồn
+kích thước ước lượng lúc ghi.
 
 **4. Loại ba giả thuyết khác trong ba thao tác rẻ.** Lọc `Detached` ra 0 → không cây DOM nào bị
 giữ. `getEventListeners(window)` không mục nào dài bất thường → không phải listener tích luỹ. Đáy
@@ -638,16 +647,26 @@ vì mỗi phép trỏ sang một chế độ hỏng hoàn toàn khác.
 
 ### Cách sửa
 
-Cache phải có trần. LRU dựa trên tính chất `Map` duyệt khoá theo **thứ tự chèn**:
+Cache phải có trần. `Map` duyệt khoá theo **thứ tự chèn**, nên xoá rồi chèn lại là cách đẩy một
+khoá xuống cuối — và phải làm ở **cả đường đọc**, nếu không thì thứ bạn cài là FIFO chứ không phải
+LRU: khoá được đọc liên tục vẫn già đi và vẫn bị đuổi.
 
 ```ts
 const MAX = 20;
 const cache = new Map<string, Shipment>();
 
-export function put(id: string, value: Shipment) {
-  if (cache.has(id)) cache.delete(id);          // xoá rồi set lại để đẩy khoá xuống cuối
+const touch = (id: string, value: Shipment) => {
+  cache.delete(id);                             // xoá rồi set lại để đẩy khoá xuống cuối
   cache.set(id, value);
+};
+
+export async function getShipment(id: string) {
+  const hit = cache.get(id);
+  if (hit) { touch(id, hit); return hit; }      // đọc cũng làm mới độ gần đây — đây mới là LRU
+  const data = await fetch(`/api/shipments/${id}`).then((r) => r.json());
+  touch(id, data);
   if (cache.size > MAX) cache.delete(cache.keys().next().value);   // khoá cũ nhất ở đầu
+  return data;
 }
 ```
 
@@ -680,8 +699,9 @@ Payload biến thiên mạnh thì phải cộng dồn kích thước ước lư�
 
 ### Đánh đổi
 
-- LRU 20 khoá nghĩa là thao tác tới lô thứ 21 sẽ làm lô đầu phải tải lại. Đặt trần theo nhu cầu
-  thật — một ca xem bao nhiêu lô đan xen nhau — chứ không theo con số tròn.
+- LRU 20 khoá nghĩa là mở lô thứ 21 sẽ đuổi lô lâu nhất chưa động tới, và lô đó phải tải lại nếu
+  quay về. Đặt trần theo nhu cầu thật — một ca xem bao nhiêu lô đan xen nhau — chứ không theo con
+  số tròn.
 - Cache chỉ giữ phần tóm tắt thì màn hình chi tiết luôn phải tải lại: đổi bộ nhớ lấy một request
   và một trạng thái loading.
 - Bỏ cache tự viết để dùng thư viện thêm một phụ thuộc và một mô hình vòng đời phải học, đổi lại
@@ -689,13 +709,15 @@ Payload biến thiên mạnh thì phải cộng dồn kích thước ước lư�
 
 ### Câu đào sâu
 
-- "Muốn cảnh báo sớm trong production thì đo cái gì, khi ở đó không có heap snapshot?" Chỗ hay
-  gãy: chọn `cache.size` vì nó có sẵn và rẻ — số entry không tỉ lệ với byte. Phải cộng dồn kích
-  thước ước lượng ngay lúc ghi và đặt trần theo byte, hoặc lấy `performance.memory.usedJSHeapSize`
-  (chỉ Chromium, và là con số của cả tab chứ không riêng cache).
-- "`Detached` ra 0 nói lên điều gì?" Chỗ hay gãy: bỏ qua vì nó là số 0. Nó loại cả một nhóm giả
-  thuyết chỉ bằng một lần lọc, và nói rằng thứ đang tích luỹ là dữ liệu thuần — nên đi tìm nơi
-  tích dữ liệu, đừng đi tìm cleanup thiếu.
+- "Hai chỗ trên màn hình cùng gọi `getShipment('SH-10293')` trong một tick thì sao?" Chỗ hay gãy:
+  trả lời "`Map` đồng bộ nên không có race". Race nằm ở khoảng giữa `cache.get` (trượt) và
+  `cache.set` (chạy sau `await`): cả hai lời gọi đều `fetch`, đều parse ra một object 3,4MB, rồi
+  cái sau đè cái trước — gấp đôi băng thông và một lần cấp phát 3,4MB thành rác ngay lúc sinh ra.
+  Cách sửa là cache **promise** thay vì cache giá trị.
+- "Đưa cache vào một React Context thay vì để ở cấp module thì khác gì?" Chỗ hay gãy: nghĩ "nằm
+  trong React thì React dọn hộ". Vòng đời context value là vòng đời Provider; Provider bọc toàn
+  app thì nó sống đúng bằng biến cấp module, không đổi lấy một byte. Cái đổi là khả năng thay thế
+  khi test và cho mỗi subtree một cache riêng — không phải trần bộ nhớ.
 
 ### Nối với
 
@@ -728,13 +750,13 @@ function ThroughputChart({ series }) {
 Vào dashboard rồi rời 12 lần. Heap snapshot trên bản dev, ô filter gõ tên constructor của thư
 viện: **12 hàng**, đáng lẽ là 0. Lọc `Detached` ra 12 hàng vàng `Detached <div class="chart-box">`.
 Chrome Task Manager (macOS: thanh menu **Window → Task Manager**): cột **JavaScript Memory** chỉ
-tăng **41MB**, nhưng cột **Memory Footprint** tăng **180MB**.
+tăng **41MB**, trong khi **Memory Footprint** cộng **GPU Memory** tăng **180MB**.
 
 ### Câu hỏi
 
 React đã unmount component, đã gỡ `<div>` khỏi `document` và đã gán `boxRef.current = null`. Vậy
-vì sao còn 12 instance, vì sao hai cột bộ nhớ lệch nhau tới 139MB, và vì sao thêm `dispose()` vào
-cleanup vẫn có thể làm lần vào tiếp theo hỏng?
+vì sao còn 12 instance, vì sao heap snapshot lệch 139MB so với bộ nhớ thật của tab, và vì sao thêm
+`dispose()` vào cleanup vẫn có thể làm lần vào tiếp theo hỏng?
 
 ### Thực sự đang xảy ra gì
 
@@ -754,16 +776,18 @@ giữ dữ liệu `series` và giữ các listener resize nó tự đăng ký. V
 không thu được: trong snapshot nó là một hàng `Detached <div>` **tô vàng** — có tham chiếu trực
 tiếp từ JavaScript — với retainer là instance.
 
-Vì sao hai cột bộ nhớ lệch nhau: backing store của `<canvas>` **không nằm trong JS heap**. Một
-canvas 1.200 × 600 CSS pixel ở `devicePixelRatio` 2 là 2.400 × 1.200 pixel × 4 byte ≈ 11,5MB bộ
-nhớ ảnh, do renderer cấp phát ở phía native. Heap snapshot và cột JavaScript Memory gần như không
-thấy nó; chỉ Memory Footprint thấy. Mười hai instance là ~138MB riêng canvas, cộng 41MB object JS,
-khớp với 180MB đo được.
+Vì sao con số ở heap snapshot lệch: vùng đệm ảnh của `<canvas>` **không nằm trong JS heap**. Một
+canvas 1.200 × 600 CSS pixel ở `devicePixelRatio` 2 là 2.400 × 1.200 pixel × 4 byte ≈ 11,5MB, cấp
+phát phía native. Nó rơi vào cột nào thì tuỳ: Chrome tăng tốc canvas 2D bằng GPU theo mặc định ở
+kích thước này và khi đó vùng đệm nằm ở tiến trình GPU, hiện dưới **GPU Memory**; canvas chạy bằng
+phần mềm thì nó nằm trong **Memory Footprint** của renderer. Nên phải cộng hai cột. Mười hai
+instance là ~138MB riêng vùng đệm ảnh, cộng 41MB object JS, khớp 180MB đo được.
 
 Còn một lỗi thứ hai trong cùng mấy dòng: deps là `[series]`, nên effect gọi `init` lại trên
-**cùng một container** mỗi lần dữ liệu về. Thư viện hoặc cảnh báo rồi trả lại instance cũ (echarts
-làm vậy ở bản dev), hoặc dựng chồng một instance mới — cả hai đều sai: cập nhật dữ liệu phải đi
-qua `setOption`.
+**cùng một container** mỗi lần dữ liệu về. Thư viện hoặc trả lại instance đang có, hoặc dựng chồng
+một instance mới. ECharts thuộc nhóm đầu ở **cả hai** bản build khi container còn thuộc tính
+`_echarts_instance_`; chỉ riêng cảnh báo `There is a chart instance already initialized on the dom`
+là bị chặn ngoài bản dev. Cả hai nhánh đều sai: cập nhật dữ liệu phải đi qua `setOption`.
 
 ### Cách chứng minh
 
@@ -779,10 +803,11 @@ vàng** mang tên class của container — 12 hàng vàng là 12 instance chưa
 đúng là chỗ phải sửa. Trả về `undefined` → instance đã ra khỏi registry và thứ giữ node là chỗ
 khác, đi đọc Retainers. Lưu ý chính `temp1` giữ node, nên đo xong phải reload trước khi chụp lại.
 
-**3. Phân biệt hai cột bộ nhớ, nếu không sẽ báo cáo thiếu bốn lần.** Trong Chrome Task Manager,
-chuột phải vào hàng tiêu đề để bật thêm **JavaScript Memory** và **GPU Memory** bên cạnh
-**Memory Footprint**. Sau 12 vòng: JavaScript Memory +41MB, Memory Footprint +180MB. Chênh lệch
-139MB là backing store của canvas, thứ heap snapshot không đo.
+**3. Phân biệt các cột bộ nhớ, và bật đủ cột.** Trong Chrome Task Manager, chuột phải vào hàng
+tiêu đề để bật **JavaScript Memory** và **GPU Memory** bên cạnh **Memory Footprint** — phải có cả
+hai cột sau, vì vùng đệm ảnh nằm ở cột nào là tuỳ canvas có được GPU tăng tốc hay không. Sau 12
+vòng: JavaScript Memory +41MB, Memory Footprint cộng GPU Memory +180MB. Chênh lệch 139MB là vùng
+đệm ảnh, thứ heap snapshot không đo — chỉ đọc snapshot thì quy mô bị báo thiếu hơn bốn lần.
 
 **4. Xác nhận nguồn là mount chứ không phải cập nhật dữ liệu.** Vào–rời thêm 3 lần: số instance
 thành 15, tức bằng **số lần vào trang** chứ không bằng số lần `series` đổi. Nếu nó bằng số lần dữ
