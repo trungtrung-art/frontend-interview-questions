@@ -904,3 +904,339 @@ báo nào. Vắng cảnh báo không chứng minh instance đã được huỷ �
 - `CDH-01-04` — StrictMode gọi effect hai lần ở dev, thứ làm lộ ra những đường dựng–huỷ không chịu
   được gọi lặp.
 - Câu 17 trong giáo án.
+
+## CDH-02-06: Đóng hết ticket rồi, `chrome://blob-internals` vẫn còn 200 mục và Chrome ăn thêm 300MB
+
+### Tình huống
+
+Tool xử lý ticket của bộ phận hỗ trợ. Ảnh đính kèm nằm sau endpoint có kiểm quyền nên không gắn
+thẳng vào `<img src>` được — phải tải bằng `fetch` kèm token rồi dựng object URL cho từng ảnh:
+
+```tsx
+function AttachmentGrid({ ticketId }: { ticketId: string }) {
+  const [urls, setUrls] = useState<string[]>([]);
+
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      const files = await fetchAttachments(ticketId);      // 8 ảnh, mỗi ảnh ~1,5MB
+      const made = files.map((f) => URL.createObjectURL(f.blob));
+      if (alive) setUrls(made);
+    })();
+    return () => { alive = false; };                       // không thu hồi gì
+  }, [ticketId]);
+
+  return (
+    <div className="grid">
+      {urls.map((u) => <img key={u} src={u} loading="lazy" />)}
+    </div>
+  );
+}
+```
+
+Một ca trực mở 25 ticket rồi đóng hết. Bấm **Collect garbage** rồi chụp heap snapshot: lọc
+`Detached` ra **0 hàng**, `performance.memory.usedJSHeapSize` chênh chưa tới 2MB so với lúc mới mở
+app. Nhưng Chrome Task Manager (macOS: thanh menu **Window → Task Manager**) cho thấy hàng
+**Browser**, cột **Memory footprint**, đi từ 240MB lên **540MB** rồi đứng yên. Mở
+`chrome://blob-internals`: **200 mục**, đúng bằng 25 × 8.
+
+### Câu hỏi
+
+React đã unmount component, đã gỡ mọi `<img>` khỏi `document`, `urls` đã mất mọi tham chiếu, heap
+snapshot sạch. Vậy 300MB nằm ở đâu, ai giữ, và vì sao con số của tab đứng yên còn con số của
+Chrome thì không?
+
+### Thực sự đang xảy ra gì
+
+`URL.createObjectURL(blob)` không phải một hàm định dạng chuỗi. Nó thêm một **mục vào blob URL
+store** — bảng ánh xạ từ chuỗi `blob:https://…/<uuid>` sang chính Blob đó, gắn với environment của
+tài liệu đang chạy. Mục ấy giữ Blob bằng tham chiếu **mạnh** và chỉ biến mất khi có người gọi
+`URL.revokeObjectURL` với đúng chuỗi ấy, hoặc khi tài liệu bị huỷ.
+
+Mã trên hụt cả hai nhánh.
+
+**Chuỗi mới là chủ sở hữu, không phải `<img>`.** Gỡ `<img>` khỏi DOM không xoá mục nào; thả mảng
+`urls` cũng không; thả luôn object `Blob` phía JS cũng không. Bảng ánh xạ là một GC root riêng.
+
+**Tài liệu ở đây không bao giờ bị huỷ.** SPA điều hướng bằng History API, tài liệu sống từ lúc
+đăng nhập tới lúc đóng tab, nên nhánh dọn dẹp còn lại không chạy lần nào trong 4 tiếng.
+
+Còn vì sao heap snapshot không thấy gì: nội dung Blob không nằm trong heap JS. Chrome giữ byte của
+blob ở tiến trình **browser** — renderer chỉ cầm một handle qua Mojo — nên phần tăng rơi vào hàng
+Browser của Task Manager, không vào hàng của tab. Object `Blob` phía JS cũng chỉ là cái tay cầm
+vài chục byte, mà bảng ánh xạ giữ handle tới dữ liệu chứ không giữ cái tay cầm ấy, nên wrapper có
+thể bị thu trong khi dữ liệu vẫn sống — đếm `Blob` trong snapshot không phải phép đếm rò rỉ này.
+
+### Cách chứng minh
+
+**1. Đếm ở đúng bảng.** Mở `chrome://blob-internals` trong một tab khác. Trang liệt kê từng blob
+đang sống kèm UUID, kiểu nội dung, kích thước và nơi lưu — bộ nhớ hay đĩa, vì Chrome đẩy phần dư
+xuống đĩa khi vượt hạn ngạch dành cho blob; nhãn cột đổi theo phiên bản, cách đọc không đổi. Ghi số mục lúc mới đăng nhập, mở rồi đóng **một** ticket, đọc lại: **+8**; thêm ticket nữa
+lại **+8**, và mở lại đúng ticket vừa xem cũng **+8** vì `createObjectURL` sinh chuỗi mới ở mỗi
+lời gọi. Tăng đúng bằng số ảnh mỗi lần mở và không bao giờ giảm — đó là toàn bộ chẩn đoán, và nó
+chỉ thẳng ra chỗ sửa.
+
+**2. Phân biệt "chưa thu hồi" với "chưa huỷ tài liệu".** Sau 25 ticket, reload cứng
+(`Cmd+Shift+R`) rồi mở lại `chrome://blob-internals`: **0 mục**, Memory footprint hàng Browser tụt
+về mốc cũ. Reload huỷ tài liệu nên trình duyệt xoá mọi mục thuộc environment đó; điều hướng SPA
+thì không. Chênh lệch giữa hai thao tác chứng minh vòng đời của mục gắn với **tài liệu** chứ không
+gắn với component — nếu điều hướng SPA cũng làm con số về 0 thì thủ phạm nằm chỗ khác.
+
+**3. Bốn con số, bốn kết luận khác nhau.**
+
+- `performance.memory.usedJSHeapSize` (chỉ Chromium, số của cả tab) không đổi → **chỉ** kết luận
+  được "thứ tích luỹ không phải object JS", không kết luận được "không có rò rỉ".
+- Heap snapshot lọc `Blob`: Shallow Size và Retained Size mỗi hàng đều vài chục byte → kết luận
+  được "snapshot không đo được phần này". Số hàng thì không nói gì, vì wrapper bị thu không có
+  nghĩa là dữ liệu được thu.
+- `chrome://blob-internals` 200 mục → số lần gọi `revokeObjectURL` còn thiếu.
+- Memory footprint hàng **Browser** +300MB → quy mô byte. Nếu ngược lại hàng **tab** tăng còn
+  blob-internals đứng yên thì thứ tích luỹ là `ArrayBuffer` hay ảnh đã giải mã, chế độ hỏng khác.
+
+### Cách sửa
+
+Ai tạo thì người đó thu hồi, ở cleanup:
+
+```tsx
+useEffect(() => {
+  let alive = true;
+  let made: string[] = [];
+
+  (async () => {
+    const files = await fetchAttachments(ticketId);
+    made = files.map((f) => URL.createObjectURL(f.blob));
+    if (alive) setUrls(made);
+    else made.forEach((u) => URL.revokeObjectURL(u));   // cleanup đã chạy trước khi tải xong
+  })();
+
+  return () => {
+    alive = false;
+    made.forEach((u) => URL.revokeObjectURL(u));
+  };
+}, [ticketId]);
+```
+
+Nhánh `else` không phải cho đẹp: cleanup chạy trước khi `fetchAttachments` về là chuyện thường —
+bấm qua hai ticket nhanh là đủ — và lúc đó `made` vẫn rỗng nên `forEach` trong cleanup không thu
+hồi gì. Thiếu nhánh ấy thì mỗi lần đổi ticket dở chừng bỏ lại đúng 8 mục.
+
+Sửa thứ hai cắt gốc: ảnh phục vụ được qua URL thường (cookie phiên, hoặc URL ký có hạn) thì không
+cần object URL lần nào.
+
+### Vì sao cách sửa hiển nhiên lại sai
+
+**Thu hồi trong `onLoad` của `<img>`.** Bản vá được đề xuất nhiều nhất, tài liệu cũng nêu, và với
+một ảnh dùng một lần thì đúng. Ở lưới này nó hỏng hai đường.
+
+Một, `loading="lazy"`: ảnh ngoài màn hình không được tải nên `onLoad` không bắn. Người dùng xem
+hai ảnh đầu rồi đóng ticket — sáu mục còn lại không ai thu hồi. Rò rỉ chỉ giảm còn 75%, và phần
+còn lại dồn vào đúng những ticket người dùng ít cuộn nhất, nên khó lặp lại ở máy dev hơn bản gốc.
+
+Hai, một chuỗi thường có nhiều nơi dùng: thumbnail, lightbox mở khi bấm vào nó, nút "Tải về" gắn
+cùng chuỗi vào `<a href download>`. `onLoad` của thumbnail bắn trước, thu hồi chuỗi, hai tính năng
+kia gãy — lightbox ra ảnh vỡ, nút tải về không ra file. Quy tắc đúng là **người tiêu thụ cuối cùng
+thu hồi**, mà trong React thì "cuối cùng" là cleanup của chủ sở hữu.
+
+**Gọi `revokeObjectURL` trong `beforeunload`.** Vô dụng theo đúng định nghĩa: `beforeunload` chỉ
+chạy khi tài liệu sắp bị huỷ, mà đúng lúc đó trình duyệt đã xoá sạch mọi mục của environment ấy —
+bản vá chạy đúng ở tình huống duy nhất nó không cần thiết.
+
+**Đổi sang `FileReader.readAsDataURL` cho khỏi phải thu hồi.** Data URL đúng là không có gì để thu
+hồi, nhưng base64 làm dữ liệu phình khoảng 4/3 nên 12MB ảnh mỗi ticket thành 16MB chuỗi — và lần
+này nó nằm **trong heap JS**, trong state React và trong thuộc tính `src` của DOM. Đổi một chỗ giữ
+ngoài heap lấy một chỗ giữ to hơn trong heap; khá hơn mỗi ở chỗ snapshot nhìn thấy nó.
+
+### Đánh đổi
+
+- Thu hồi ở cleanup nghĩa là chuỗi chết ngay khi component unmount, nên mở lại ticket cũ phải tải
+  lại 12MB. Giữ cho lần sau thì cần cache đứng trên vòng đời component — và cache đó lại cần trần
+  của chính nó, đúng bài toán của `CDH-02-04`.
+- Nhiều nơi dùng chung một chuỗi thì phải có đúng một chủ sở hữu, và mỗi lớp đếm tham chiếu tay
+  là một chỗ sai mới; thường đáng hơn là cho mỗi nơi một chuỗi riêng.
+
+### Câu đào sâu
+
+- "`URL.revokeObjectURL` có giải phóng Blob không?" Chỗ hay gãy: coi thu hồi là "xoá dữ liệu". Nó
+  chỉ xoá **một mục trong bảng ánh xạ**. JS còn giữ chính object `Blob` — trong state, trong một
+  `File` lấy từ `<input type="file">` — thì byte vẫn sống: thu hồi là một điều kiện, thả tham
+  chiếu JS là điều kiện còn lại.
+- "Gọi `createObjectURL` hai lần trên **cùng một** Blob được một chuỗi hay hai?" Chỗ hay gãy: cho
+  rằng trình duyệt trả lại chuỗi cũ. Mỗi lời gọi tạo một chuỗi mới và một mục mới, cùng trỏ về một
+  Blob — nên "số mục" và "số Blob" là hai con số khác nhau, và bản vá sót đúng một mục vẫn giữ
+  nguyên 100% số byte.
+
+### Nối với
+
+- `CDH-02-05` — "Câu đào sâu" ở đó liệt kê object URL là tài nguyên React không tự dọn; đây là
+  câu khai triển nó. Cả hai đều có phần nặng ngoài heap JS: ở đó là vùng đệm canvas ở tiến trình
+  GPU, ở đây là byte blob ở tiến trình browser.
+- `CDH-02-01` — cùng hình dạng "bảng đăng ký ngoài tầm React giữ thứ React tưởng đã bỏ", khác ở
+  chỗ bảng này do trình duyệt sở hữu: không sửa được cấu trúc, chỉ gọi đúng hàm thu hồi.
+- Câu 14, Câu 17 trong giáo án.
+
+## CDH-02-07: Một dòng chat rời đi là cả danh sách ngừng đo lại, và `callbacks.size` lên 6.000
+
+### Tình huống
+
+Console hỗ trợ khách hàng, khung hội thoại ảo hoá: khoảng 40 dòng trong DOM cùng lúc, cao thấp
+khác nhau nên bộ ảo hoá cần chiều cao thật của từng dòng. Một `ResizeObserver` cấp module dùng
+chung cho mọi dòng:
+
+```ts
+// measure.ts
+const callbacks = new Map<Element, (h: number) => void>();
+
+const ro = new ResizeObserver((entries) => {
+  for (const e of entries) callbacks.get(e.target)?.(e.contentRect.height);
+});
+
+export function measure(el: Element, onHeight: (h: number) => void) {
+  callbacks.set(el, onHeight);
+  ro.observe(el);
+  return () => { ro.disconnect(); };          // cleanup của từng dòng
+}
+```
+
+```tsx
+function MessageRow({ msg, onHeight }: RowProps) {   // onHeight ổn định, do bộ ảo hoá cấp
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => measure(ref.current!, onHeight), [onHeight]);
+  return <div ref={ref} className="msg-row">{renderBubble(msg)}</div>;   // ~35 node DOM
+}
+```
+
+Hai triệu chứng, được báo như hai bug riêng. Một: cuộn xuống vài dòng rồi cuộn lên, các dòng
+chồng lên nhau và thanh cuộn nhảy — không dòng nào báo lại chiều cao nữa. Hai: sau một ca 4 tiếng,
+Chrome Task Manager (macOS: thanh menu **Window → Task Manager**) cho thấy cột **Memory
+footprint** của tab tăng **60MB** còn cột **JavaScript Memory** chỉ tăng **12MB**; heap snapshot
+lọc `Detached` ra khoảng **210.000 hàng**.
+
+### Câu hỏi
+
+Cleanup có tồn tại, có chạy, và gọi đúng một API dọn dẹp của `ResizeObserver`. Vậy vì sao một
+dòng rời đi làm mọi dòng còn lại ngừng cập nhật, vì sao 210.000 node vẫn bị giữ **sau khi**
+observer đã ngắt hết, và vì sao hai cột bộ nhớ chênh 5 lần?
+
+### Thực sự đang xảy ra gì
+
+`unobserve(el)` và `disconnect()` khác nhau về **phạm vi**: `unobserve` gỡ một target khỏi danh
+sách quan sát, `disconnect()` xoá **toàn bộ** danh sách. Cả hai đều im lặng khi không có gì để gỡ
+— cùng luật thất bại không báo của `removeEventListener` và `clearInterval`.
+
+Observer ở đây chỉ có một, dùng chung cho 40 dòng đang hiển thị. Dòng đầu tiên cuộn ra khỏi vùng
+ảo hoá sẽ unmount, cleanup của nó gọi `disconnect()`, danh sách quan sát rỗng ngay — 39 dòng còn
+lại vẫn hiển thị, vẫn cần đo, và không còn được quan sát; không ai `observe` lại chúng vì effect
+của chúng đã chạy xong từ lúc mount. Triệu chứng thứ nhất vì vậy xuất hiện **trọn vẹn ở lần cuộn
+đầu tiên** chứ không tích luỹ dần — chi tiết dùng để nhận dạng.
+
+Phần bộ nhớ đến từ `callbacks`: một `Map` cấp module, sống suốt phiên, không chỗ nào xoá khỏi nó.
+Mỗi dòng từng mount để lại một entry giữ chính element ấy bằng tham chiếu mạnh, mà giữ element là
+giữ cả cây con 35 node cộng closure `onHeight`. Một ca trực cuộn qua khoảng 6.000 dòng, nên
+`callbacks.size` là 6.000.
+
+Hai cột chênh nhau vì chúng đo hai heap khác nhau. **JavaScript Memory** báo heap của V8; closure
+`onHeight` cùng object tin nhắn nó bắt nằm ở đó, ~2KB mỗi entry — 12MB. Node DOM không nằm trong
+heap V8: Blink cấp phát chúng trên heap riêng, ~8KB cho cây 35 node — 48MB. **Memory footprint**
+tính cả hai, nên 60MB. Đọc riêng JavaScript Memory rồi kết luận "12MB, bỏ qua" là bỏ sót 80%
+khối lượng.
+
+### Cách chứng minh
+
+**1. Một thao tác phân biệt `disconnect` với `unobserve`.** Kéo hẹp cạnh cửa sổ vài chục pixel:
+mọi dòng tính lại chiều cao. Giờ ép **đúng một** dòng unmount — cuộn vừa đủ để dòng trên cùng ra
+khỏi vùng ảo hoá — rồi kéo lần nữa: không dòng nào tính lại, chữ tràn ra ngoài khung. Một lần
+unmount làm tắt phép đo của **mọi** dòng là chữ ký của `disconnect()`; cleanup gọi `unobserve` thì
+chỉ dòng vừa rời đi im. Tìm chỗ gọi thì vá `ResizeObserver.prototype.disconnect` in
+`console.trace`.
+
+**2. Đếm observer trước khi tìm thứ khác.** Heap snapshot → ô filter gõ `ResizeObserver`. **Một
+hàng** nghĩa là observer dùng chung, và khi đó mọi API cấp observer gọi từ cleanup cấp dòng đều là
+lỗi. **Nhiều hàng, tăng theo số dòng đã mount**, nghĩa là mã tạo observer riêng cho từng dòng, và
+chẩn đoán đi hướng khác — hai kiến trúc ấy hỏng theo hai kiểu ngược nhau.
+
+**3. Đọc Retainers, rồi đọc Retained Size ở đúng hàng.** Lọc `Detached`, chọn một hàng **vàng**
+`Detached <div class="msg-row">` — vàng là node có tham chiếu trực tiếp từ JavaScript:
+
+```
+Detached <div class="msg-row"> @52107
+ └─ key in Map @51880
+     └─ callbacks in system / Context @51802     ← scope cấp module measure.ts
+```
+
+`ResizeObserver` không có mặt trong chuỗi: `disconnect()` đã gỡ nó khỏi mọi element.
+
+Trên hàng div: **Shallow Size** vài chục byte, **Retained Size** khoảng **8KB** — bằng cây con 35
+node, không hơn, vì closure `onHeight` không nằm dưới div mà nằm bên cạnh trong `Map`. Con số giải
+thích được 60MB nằm ở hàng khác: chọn chính hàng `Map`, Retained Size ≈ **60MB**. Nhân 6.000 × 8KB
+chỉ ra 48MB, bỏ sót 12MB closure.
+
+**4. Đếm entry.** Chuột phải hàng `Map` → **Store as global variable** → Console `temp1.size` ra
+**6.000**: *bao nhiêu chỗ chưa dọn*, không phải *bao nhiêu byte*. Nó có ích sau bản vá — không tụt
+về xấp xỉ số dòng đang hiển thị nghĩa là bản vá chưa chạm tới `Map`.
+
+### Cách sửa
+
+Tách phạm vi: cleanup cấp dòng chỉ đụng tới dòng của chính nó.
+
+```ts
+export function measure(el: Element, onHeight: (h: number) => void) {
+  callbacks.set(el, onHeight);
+  ro.observe(el);
+  return () => {
+    ro.unobserve(el);        // gỡ đúng một target
+    callbacks.delete(el);    // và gỡ cả entry — thiếu dòng này là còn nguyên 60MB
+  };
+}
+```
+
+Hai dòng, hai việc, bỏ dòng nào cũng còn một nửa lỗi: `unobserve` trả `el` về cho GC từ phía
+observer, `callbacks.delete` trả nó về từ phía registry của bạn. `disconnect()` chỉ đúng khi chủ
+sở hữu observer biến mất — mà chủ sở hữu của observer cấp module là tài liệu.
+
+### Vì sao cách sửa hiển nhiên lại sai
+
+**Đổi `disconnect()` thành `unobserve(el)` rồi dừng ở đó.** Bản vá đúng nghĩa đen là đổi tên một
+hàm, và nó chữa triệu chứng ồn ào: danh sách đo lại bình thường, thanh cuộn hết nhảy, bug được
+đóng. Chạy lại phép đo: `Detached` vẫn **210.000 hàng**, `callbacks.size` vẫn **6.000**, Memory
+footprint vẫn +60MB — không con số nào đổi, vì `Map` chưa bao giờ là thứ observer giữ. Nó tệ hơn
+không sửa gì: lấy đi triệu chứng sẽ khiến người ta quay lại nhìn, giữ nguyên số byte.
+
+**Đổi `callbacks` sang `WeakMap` cho "an toàn bộ nhớ".** Khoá yếu chỉ yếu khi không còn ai khác
+giữ mạnh. Chừng nào `ro.observe(el)` chưa được gỡ, observer vẫn giữ `el`, nên khoá vẫn reachable
+và `WeakMap` không nhả gì — nó là lưới đỡ cho trường hợp bạn *đã* `unobserve`, không phải thứ thay
+cho `unobserve`. Kèm một mất mát: `WeakMap` không có `size`, mất luôn con số ở bước 4.
+
+
+
+### Đánh đổi
+
+- Observer dùng chung gom mọi thay đổi trong một khung hình vào **một** lần gọi callback với mảng
+  `entries`, nên bộ ảo hoá gộp được một lượt cập nhật; đổi lại một lời gọi `disconnect()` sai chỗ
+  làm hỏng tất cả. Cho mỗi dòng một observer riêng thì không có phạm vi để mà nhầm, đổi lại nhiều
+  lần gọi callback trong cùng khung hình, mất `callbacks.size` làm chỗ kiểm đếm, và vẫn phải xoá
+  entry khỏi `Map` như cũ.
+- `measure` trả hàm gỡ là đúng hình dạng, nhưng nơi gọi quên dùng giá trị trả về thì vẫn im lặng
+  — lint không bắt được, y như `CDH-02-01`.
+
+### Câu đào sâu
+
+- "Callback chạy lúc nào trong một khung hình, và nếu chính nó làm đổi kích thước target thì
+  sao?" Chỗ hay gãy: coi nó như sự kiện bình thường, chạy lúc nào cũng được. Nó chạy **sau layout,
+  trước paint**, trong cùng khung hình. Callback ghi DOM làm target đổi kích thước thì
+  trình duyệt phải chạy thêm một lượt; quá giới hạn thì Chrome đẩy phần thông báo còn lại sang
+  khung hình sau và in `ResizeObserver loop completed with undelivered notifications.` — chiều cao
+  sai một khung hình, với bộ ảo hoá là một lần nhảy thanh cuộn.
+- "Đã có `entry.contentRect` rồi thì gọi `getBoundingClientRect()` trong callback khác gì?" Chỗ
+  hay gãy: coi hai thứ là hai cách đọc cùng một số. `contentRect` tính sẵn trong lượt layout vừa
+  xong nên đọc không tốn gì thêm; `getBoundingClientRect()` đọc trạng thái *hiện tại*, nên nếu
+  callback đã kịp ghi DOM trước đó — bộ ảo hoá hay ghi — trình duyệt phải chạy lại layout ngay tại
+  chỗ: với 40 dòng là một lượt layout so với 40.
+
+### Nối với
+
+- `CDH-02-01` — cùng bài toán hai đường giữ độc lập phải cắt cả hai; ở đó là ref và context, ở
+  đây là observer và `Map`.
+- `CDH-02-05` — đối chiếu chỗ bộ nhớ đi trốn: ở đó là vùng đệm canvas, ngoài cả heap snapshot; ở
+  đây là node DOM, trong snapshot nhưng ngoài cột JavaScript Memory.
+- `CDH-02-03` — cùng luật "cleanup chỉ đụng thứ của lần chạy đó", ở đó là `id` timer.
+- Câu 17 trong giáo án.
