@@ -1448,8 +1448,8 @@ function OrderBoard() {
 Chrome Task Manager (macOS: thanh menu **Window → Task Manager**) cho thấy cột **JavaScript
 Memory** của tab đi từ 50MB lên **248MB** trong hai phút đầu rồi **đứng yên suốt 9 tiếng**. Heap
 snapshot lọc `Detached` ra **0 hàng**, `getEventListeners(window)` sạch, không timer nào, hai
-snapshot cách 30 phút có `Size Delta` gần **0**. Cùng mã ấy trên máy dev với 400 đơn thì tab đứng
-ở 52MB.
+snapshot cách 30 phút có `Size Delta` gần **0**. Cùng mã ấy trên máy dev với 400 đơn thì mảng
+chưa tới 0,5MB và tab không rời mốc 50MB.
 
 ### Câu hỏi
 
