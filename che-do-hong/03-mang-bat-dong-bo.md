@@ -677,3 +677,190 @@ và sẽ bị nuốt mất một phiếu; còn retry xảy ra sau 5 giây — đ
   xuất hiện cùng nhau trên mạng kém.
 - `CDH-03-03` — cùng gốc "áp một chính sách chung cho nhiều request khác bản chất".
 - Câu 114 và Câu 78 trong giáo án.
+
+## CDH-03-05: Hai `useQuery` khác tham số, panel bên phải hiện hồ sơ đầy đủ của người khác và Network chỉ có một request
+
+### Tình huống
+
+Trang Hồ sơ nhân sự có hai chỗ cùng cần dữ liệu người dùng, qua cùng một hook tự viết:
+
+```ts
+// useApi.ts
+const bo = new Map<string, Promise<unknown>>();
+const khoaCua = (phan: (string | number)[]) => phan.join('-');   // nối chuỗi
+
+export function useApi<T>(phan: (string | number)[], lay: () => Promise<T>) {
+  const k = khoaCua(phan);
+  if (!bo.has(k)) bo.set(k, lay());
+  return useSuspense(bo.get(k) as Promise<T>);
+}
+```
+
+```tsx
+// thẻ bên trái: hồ sơ đầy đủ, 14 trường, gồm lương và số điện thoại
+const hoSo = useApi(['user', id, vaiTro], () => layHoSo(id, vaiTro));      // id = 7, vaiTro = 'admin'
+
+// panel Nhật ký thao tác bên phải: backend trả actor dạng "7-admin"
+const nguoiLam = useApi(['user', muc.actor], () => layRutGon(muc.actor));  // muc.actor = '7-admin'
+```
+
+`layRutGon` gọi `/api/users/7-admin` và trả bản rút gọn đúng **3 trường**: tên, ảnh, phòng ban.
+Trên màn hình, panel Nhật ký hiện đủ **14 trường** — cả lương — còn nếu đổi thứ tự mount hai
+component thì ngược lại: thẻ hồ sơ chỉ còn 3 trường và 11 ô trống.
+
+Network panel có đúng **một** dòng cho cả hai chỗ. `bo.size` bằng **1**, không phải 2.
+
+### Câu hỏi
+
+Hai lời gọi có tham số khác nhau, hai endpoint khác nhau, hai hình dạng dữ liệu khác nhau. Vì sao
+chỉ có một request, vì sao kết quả phụ thuộc vào thứ tự mount, và vì sao thêm một dấu phân cách
+hiếm gặp vào hàm khoá không sửa được lỗi này?
+
+### Thực sự đang xảy ra gì
+
+`join('-')` không đơn ánh. Nhiều mảng khác nhau cho ra cùng một chuỗi, và đo trực tiếp thì thấy
+ngay:
+
+```js
+['user', 7, 'admin'].join('-')   // 'user-7-admin'
+['user', '7-admin'].join('-')    // 'user-7-admin'   ← bằng nhau
+```
+
+Nối chuỗi làm mất hai thứ cùng lúc. Mất **ranh giới phần tử**: dấu `-` trong dữ liệu không phân
+biệt được với dấu `-` do hàm khoá thêm vào, nên một phần tử chứa dấu phân cách tự tách thành hai.
+Và mất **kiểu**: `7` với `'7'` cùng ra `'7'`, nên `['user', 7]` và `['user', '7']` cũng là một
+khoá.
+
+Chuyện xấu thêm vì chính backend cũng ghép chuỗi: nó trả `actor: '7-admin'`, tức đã dùng đúng dấu
+mà hàm khoá đang dùng. Hai tầng cùng ghép bằng một ký tự là công thức chắc chắn cho va chạm.
+
+Phần còn lại là cơ chế cache thông thường: `bo.has(k)` thấy khoá đã có nên trả lại promise cũ và
+**không gọi `lay()`** của chỗ thứ hai. Vì vậy chỉ có một request, và request đó là của chỗ nào
+mount trước. Thứ tự mount quyết định ai lấy dữ liệu của ai — đó là lý do lỗi đổi hình khi đổi bố
+cục, và là lý do nó qua được review: ở màn hình của người viết, thứ tự mount cho ra kết quả trông
+đúng.
+
+Chuyện này khác hẳn **dedup có chủ ý** — hai chỗ cố tình dùng chung một khoá để khỏi gọi hai lần.
+Ở đó hai tham số **bằng nhau**; ở đây hai tham số **khác nhau** mà khoá lại bằng nhau. Cùng một
+triệu chứng "một request cho hai chỗ", hai nguyên nhân ngược nhau.
+
+### Cách chứng minh
+
+**1. In khoá ra trước khi kết luận.** Đây là bước phân định giữa hai giả thuyết trên:
+
+```js
+console.log(khoaCua(['user', 7, 'admin']), '|', khoaCua(['user', '7-admin']));
+// 'user-7-admin' | 'user-7-admin'
+```
+
+Hai khoá **bằng nhau** trong khi tham số khác nhau thì lỗi nằm ở hàm khoá. Hai khoá **khác nhau**
+mà vẫn dùng chung dữ liệu thì hàm khoá vô can và phải đi soi tầng cache — ví dụ có ai đó đang
+chuẩn hoá khoá ở một chỗ khác nữa.
+
+**2. Đổi thứ tự mount rồi xem dữ liệu có đổi chỗ theo không.** Đảo hai component trong JSX rồi
+tải lại: nếu bên trái giờ chỉ còn 3 trường còn bên phải có 14, thì thứ quyết định là **thứ tự
+đến trước**, đúng dấu hiệu của va chạm khoá. Nếu dữ liệu không đổi chỗ thì backend đang trả sai
+và mọi thứ ở trên là đi nhầm hướng.
+
+**3. Đếm hai con số cùng lúc.** `bo.size` bằng 1 và Network có 1 dòng. Cả hai phải cùng sai mới
+kết luận được: `bo.size` bằng 2 mà Network chỉ 1 dòng nghĩa là cache HTTP hoặc service worker trả
+lời chỗ thứ hai, một chế độ hỏng khác hẳn.
+
+**4. Quét va chạm trên toàn bộ khoá đang sống.** Đừng dò từng chỗ bằng mắt:
+
+```js
+const theoBam = new Map();
+for (const phan of moiKhoaDangDung) {                  // mảng gốc, chưa nối
+  const k = khoaCua(phan);
+  const nhom = theoBam.get(k) ?? new Set();
+  nhom.add(JSON.stringify(phan));                      // so bằng dạng có cấu trúc
+  theoBam.set(k, nhom);
+}
+for (const [k, nhom] of theoBam) if (nhom.size > 1) console.warn('va chạm', k, [...nhom]);
+```
+
+Nhóm nào có nhiều hơn một mảng gốc là một va chạm thật. Chạy trên một phiên làm việc đầy đủ chứ
+không phải một trang, vì va chạm chỉ lộ khi hai khoá cùng sống một lúc.
+
+### Cách sửa
+
+Băm có cấu trúc, và sắp khoá của object để cùng dữ liệu luôn ra cùng chuỗi:
+
+```ts
+const khoaCua = (phan: unknown[]) => JSON.stringify(phan, (_k, v) =>
+  v && typeof v === 'object' && !Array.isArray(v)
+    ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a.localeCompare(b)))
+    : v);
+```
+
+Đo lại hai ví dụ: `["user",7,"admin"]` và `["user","7-admin"]` là hai chuỗi khác nhau, và
+`["user",7]` khác `["user","7"]` — ranh giới phần tử nằm trong dấu ngoặc, kiểu nằm trong dấu nháy,
+không cái nào lẫn vào dữ liệu được. Đây cũng là cách các thư viện server-state dựng khoá, nên nếu
+đang dùng một thư viện như vậy thì bản vá đúng thường là **bỏ hàm khoá tự viết đi** và trả mảng
+khoá thẳng cho thư viện.
+
+Ép luôn kiểu để đừng ai nối chuỗi ở chỗ gọi:
+
+```ts
+type PhanKhoa = string | number | boolean | null | readonly PhanKhoa[] | { [k: string]: PhanKhoa };
+export function useApi<T>(phan: readonly PhanKhoa[], lay: () => Promise<T>): T;
+```
+
+### Vì sao cách sửa hiển nhiên lại sai
+
+**Đổi dấu phân cách sang một ký tự "chắc chắn không có trong dữ liệu".** Bản vá một dòng, được
+đề xuất ngay khi ai đó hiểu ra vấn đề. Đo thử với `|`:
+
+```js
+['bao-cao', 'q1|q2'].join('|')     // 'bao-cao|q1|q2'
+['bao-cao', 'q1', 'q2'].join('|')  // 'bao-cao|q1|q2'   ← vẫn bằng nhau
+```
+
+Không có ký tự nào chắc chắn không xuất hiện trong dữ liệu người dùng nhập. Dùng một ký tự điều
+khiển thật hiếm, kiểu `\u0000`, thì tần suất va chạm tụt xuống — và đó chính là chỗ nguy hiểm: lỗi
+từ chỗ tái hiện được mỗi lần mở trang biến thành chỗ mỗi quý xảy ra một lần trên dữ liệu của một
+khách hàng, không ai dựng lại được. Bạn đổi một lỗi dễ bắt lấy một lỗi khó bắt, trong khi nguyên
+nhân — hàm khoá không đơn ánh — còn nguyên.
+
+**Băm chuỗi đã nối bằng md5 hay hàm hash nào đó.** Nghe "chắc chắn" hơn vì có chữ hash. Chuỗi đưa
+vào hàm băm vẫn là chuỗi đã nối, nên hai khoá va chạm từ trước khi băm vẫn ra cùng một giá trị
+băm. Thêm vào đó khoá mất khả năng đọc, nên lần sau nhìn vào cache chẳng ai biết khoá nào của
+chỗ nào.
+
+**Thêm tiền tố kiểu vào từng phần tử**, ví dụ `n7` cho số và `s7` cho chuỗi. Sửa được phần mất
+kiểu nhưng không sửa phần mất ranh giới: `['user', 's7-sadmin']` vẫn có thể đụng một khoá khác
+nếu dữ liệu chứa đúng mẫu đó. Nửa vời còn khó rà hơn vì nó làm bài kiểm nhanh bằng mắt trông như
+đã an toàn.
+
+### Đánh đổi
+
+- `JSON.stringify` không ổn định với thứ tự khoá object — đo được `{a:1,b:2}` và `{b:2,a:1}` ra
+  hai chuỗi khác nhau — nên phải sắp khoá, và chi phí ấy trả mỗi lần render có khoá là object.
+  Bỏ qua bước sắp thì lỗi đổi chiều: cùng một bộ lọc lại thành hai khoá, hai request, cache không
+  bao giờ trúng.
+- Khoá chỉ được chứa giá trị thuần. Nhét `Date`, `Map` hay một instance class vào khoá thì
+  `JSON.stringify` cho ra chuỗi ISO, `{}` hoặc mất trường — va chạm quay lại ở một hình dạng khác.
+- Khoá dài hơn và không còn dùng làm mảnh URL hay tên file cache được nữa; chỗ nào cần chuỗi ngắn
+  thì băm **sau** khi đã serialize có cấu trúc, đừng băm trước.
+
+### Câu đào sâu
+
+- "Chỗ này khác dedup cố ý của React Query ở đâu?" Chỗ hay gãy: thấy "một request cho hai hook"
+  rồi kết luận cache đang chạy đúng. Dedup cố ý là hai chỗ có **cùng tham số** nên cố tình dùng
+  chung; ở đây hai tham số khác nhau mà khoá trùng. Phép phân biệt nằm ở so tham số chứ không ở
+  so khoá — và đó đúng là lý do bước 1 phải in cả hai ra.
+- "Nếu hai chỗ vô tình dùng chung khoá nhưng hình dạng dữ liệu **giống hệt** nhau thì sao?" Chỗ
+  hay gãy: nghĩ như vậy là vô hại vì màn hình trông đúng. Nó vẫn sai ở hai điểm: mỗi lần
+  `invalidate` một chỗ là kéo theo chỗ kia refetch, và quyền xem có thể khác nhau — bản rút gọn
+  vốn không kèm lương, còn bản đầy đủ thì có, nên va chạm khoá vừa biến một ô công khai thành chỗ
+  rò dữ liệu nhạy cảm.
+
+### Nối với
+
+- `CDH-01-02` — cùng một hình dạng ở tầng khác: định danh không đơn ánh làm dữ liệu nhảy sang
+  hàng khác. Ở đó là `key` của danh sách, ở đây là khoá cache.
+- `CDH-03-03` — cùng gốc "một quyết định nhỏ ở tầng dùng chung quyết định số phận của mọi chỗ
+  gọi".
+- `CDH-03-02` — hai chỗ cùng khoá thì cũng dùng chung một `AbortController` nếu controller gắn
+  theo khoá; huỷ ở chỗ này làm hỏng chỗ kia.
+- Câu 61 và Câu 62 trong giáo án.
