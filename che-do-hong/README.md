@@ -16,6 +16,21 @@ nhân quả đúng.
 Năm mảng còn lại — mạng và bất đồng bộ, tải trang và bundle, pipeline dựng hình,
 realtime và nhiều tab, build và deploy — sẽ thêm theo từng đợt.
 
+## Mở Chrome Task Manager
+
+Nhiều câu bảo đọc một cột trong Chrome Task Manager. Cách mở:
+
+- **macOS** — thanh menu **Window → Task Manager**. Không phải `Shift+Esc`, và không nằm trong
+  menu More tools.
+- **Windows và Linux** — menu ⋮ → **More tools → Task Manager**, hoặc `Shift+Esc`.
+
+Cột **Memory footprint** và cột **JavaScript Memory** đo hai thứ khác nhau: footprint là bộ nhớ
+của cả tiến trình, JavaScript Memory chỉ là heap V8. Node DOM nằm ở heap Oilpan của Blink nên
+**không** vào cột JavaScript Memory — đo được chênh 5,01MB so với 0,40MB, xem
+[số đo](../docs/superpowers/2026-09-25-so-do-chrome-mang-2.md).
+
+Nếu cột cần đọc không hiện, chuột phải vào hàng tiêu đề để bật thêm cột.
+
 ## Khuôn một câu
 
 Đúng 9 mục, đúng thứ tự: Tình huống · Câu hỏi · Thực sự đang xảy ra gì · Cách chứng minh ·

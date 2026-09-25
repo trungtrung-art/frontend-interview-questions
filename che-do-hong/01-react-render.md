@@ -545,10 +545,9 @@ function OrderPanel({ orders }) {
 }
 ```
 
-Chrome Task Manager (macOS: thanh menu **Window → Task Manager**; Windows và Linux: menu ⋮ → More
-tools → Task Manager, hoặc `Shift+Esc`): cột **CPU** của tab đứng quanh 70 trong khi không ai chạm
-vào trang. Profiler ghi 3 giây: **412 commit** cách đều nhau, mỗi commit 2–4ms và chỉ chứa đúng
-`OrderPanel` cùng `Summary`. Bản production không in gì ra Console.
+Chrome Task Manager: cột **CPU** của tab đứng quanh 70 trong khi không ai chạm vào trang. Profiler
+ghi 3 giây: **412 commit** cách đều nhau, mỗi commit 2–4ms và chỉ chứa đúng `OrderPanel` cùng
+`Summary`. Bản production không in gì ra Console.
 
 ### Câu hỏi
 

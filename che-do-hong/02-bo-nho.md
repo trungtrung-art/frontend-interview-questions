@@ -43,10 +43,9 @@ function ExportDialog({ rows, onClose }) {        // rows: 2.000 dòng đã tả
 ```
 
 QA mở rồi đóng đúng 10 lần, bấm **Collect garbage** trong Memory panel rồi chụp heap snapshot: ô
-filter gõ `Detached` ra **10 hàng** `Detached <div class="export-panel">`. Chrome Task Manager
-(macOS: thanh menu **Window → Task Manager**; Windows và Linux: menu ⋮ → More tools → Task
-Manager, hoặc `Shift+Esc`): cột **JavaScript Memory** của tab đi từ 78MB lên 119MB và không tụt
-lại. Elements panel sạch, không còn `.export-panel` nào. Không lỗi, không ai báo bug.
+filter gõ `Detached` ra **10 hàng** `Detached <div class="export-panel">`. Chrome Task Manager: cột
+**JavaScript Memory** của tab đi từ 78MB lên 119MB và không tụt lại. Elements panel sạch, không còn
+`.export-panel` nào. Không lỗi, không ai báo bug.
 
 ### Câu hỏi
 
@@ -400,9 +399,9 @@ function OrderTable({ team }) {
 ```
 
 Sau một buổi sáng vào rồi rời trang 10 lần: đứng yên ở trang Cài đặt 60 giây, Network lọc
-`status=open` đếm **240 request**, đáng lẽ phải là 0. Chrome Task Manager (macOS: thanh menu
-**Window → Task Manager**) cho thấy cột **JavaScript Memory** đi từ 96MB lên 160MB và không tụt
-sau khi bấm **Collect garbage**. Heap snapshot lọc `Detached` ra **0 hàng**.
+`status=open` đếm **240 request**, đáng lẽ phải là 0. Chrome Task Manager cho thấy cột **JavaScript
+Memory** đi từ 96MB lên 160MB và không tụt sau khi bấm **Collect garbage**. Heap snapshot lọc
+`Detached` ra **0 hàng**.
 
 ### Câu hỏi
 
@@ -584,10 +583,10 @@ export async function getShipment(id: string) {
 ```
 
 Mỗi lô khoảng 1.500 kiện nên response JSON 2,1MB, parse ra object nặng ~3,4MB trong heap. Một ca
-trực 4 tiếng mở 200 lô: **JavaScript Memory** trong Chrome Task Manager (macOS: thanh menu
-**Window → Task Manager**) đi từ 110MB lên 790MB và không tụt sau khi bấm **Collect garbage**.
-Heap snapshot lọc `Detached` ra **0 hàng**, `getEventListeners(window)` không mục nào dài bất
-thường, và ngồi yên không thao tác 20 phút thì con số đứng im.
+trực 4 tiếng mở 200 lô: **JavaScript Memory** trong Chrome Task Manager đi từ 110MB lên 790MB và
+không tụt sau khi bấm **Collect garbage**. Heap snapshot lọc `Detached` ra **0 hàng**,
+`getEventListeners(window)` không mục nào dài bất thường, và ngồi yên không thao tác 20 phút thì
+con số đứng im.
 
 ### Câu hỏi
 
@@ -761,10 +760,10 @@ function ThroughputChart({ series }) {
 }
 ```
 
-Vào dashboard rồi rời 12 lần. Heap snapshot trên bản dev, ô filter gõ tên constructor của thư
-viện: **12 hàng**, đáng lẽ là 0. Lọc `Detached` ra 12 hàng vàng `Detached <div class="chart-box">`.
-Chrome Task Manager (macOS: thanh menu **Window → Task Manager**): cột **JavaScript Memory** chỉ
-tăng **41MB**, trong khi **Memory Footprint** cộng **GPU Memory** tăng **180MB**.
+Vào dashboard rồi rời 12 lần. Heap snapshot trên bản dev, ô filter gõ tên constructor của thư viện:
+**12 hàng**, đáng lẽ là 0. Lọc `Detached` ra 12 hàng vàng `Detached <div class="chart-box">`.
+Chrome Task Manager: cột **JavaScript Memory** chỉ tăng **41MB**, trong khi **Memory Footprint**
+cộng **GPU Memory** tăng **180MB**.
 
 ### Câu hỏi
 
@@ -944,9 +943,9 @@ function AttachmentGrid({ ticketId }: { ticketId: string }) {
 
 Một ca trực mở 25 ticket rồi đóng hết. Bấm **Collect garbage** trong Memory panel rồi chụp heap
 snapshot: lọc `Detached` ra **0 hàng**, `performance.memory.usedJSHeapSize` chênh chưa tới 2MB so
-với lúc mới mở app. Nhưng Chrome Task Manager (macOS: thanh menu **Window → Task Manager**) cho
-thấy hàng **Browser**, cột **Memory footprint**, đi từ 240MB lên **540MB** rồi đứng yên. Mở
-`chrome://blob-internals`: **200 khối**, đúng bằng 25 × 8.
+với lúc mới mở app. Nhưng Chrome Task Manager cho thấy hàng **Browser**, cột **Memory footprint**,
+đi từ 240MB lên **540MB** rồi đứng yên. Mở `chrome://blob-internals`: **200 khối**, đúng bằng 25 ×
+8.
 
 ### Câu hỏi
 
@@ -1116,11 +1115,10 @@ function MessageRow({ msg, onHeight }: RowProps) {   // onHeight: bộ ảo hoá
 }
 ```
 
-Hai triệu chứng, được báo như hai bug riêng. Một: cuộn xuống vài dòng rồi cuộn lên, các dòng
-chồng lên nhau và thanh cuộn nhảy — không dòng nào báo lại chiều cao nữa. Hai: sau một ca 4 tiếng,
-Chrome Task Manager (macOS: thanh menu **Window → Task Manager**) cho thấy cột **Memory
-footprint** của tab tăng **62MB** còn cột **JavaScript Memory** chỉ tăng **0,6MB**; heap snapshot
-lọc `Detached` ra khoảng **210.000 hàng**.
+Hai triệu chứng, được báo như hai bug riêng. Một: cuộn xuống vài dòng rồi cuộn lên, các dòng chồng
+lên nhau và thanh cuộn nhảy — không dòng nào báo lại chiều cao nữa. Hai: sau một ca 4 tiếng, Chrome
+Task Manager cho thấy cột **Memory footprint** của tab tăng **62MB** còn cột **JavaScript Memory**
+chỉ tăng **0,6MB**; heap snapshot lọc `Detached` ra khoảng **210.000 hàng**.
 
 ### Câu hỏi
 
@@ -1276,11 +1274,11 @@ api.interceptors.response.use((res) => {
 ```
 
 Bốn endpoint polling nhịp 12 giây, đúng **20 sự kiện mỗi phút** mà không cần ai chạm vào máy;
-payload trung bình sau `JSON.parse` khoảng **35KB**. Sau một ca 4 tiếng, Chrome Task Manager
-(macOS: thanh menu **Window → Task Manager**) cho thấy cột **JavaScript Memory** đi từ 105MB lên
-**275MB**. Heap snapshot lọc `Detached` ra **0 hàng**, `getEventListeners(window)` không mục nào
-dài bất thường, `chrome://blob-internals` rỗng. Để máy qua đêm thì sáng vào thấy trang tự tải lại
-và mất hết bộ lọc — Chrome đã loại tab khỏi bộ nhớ vì máy thiếu RAM.
+payload trung bình sau `JSON.parse` khoảng **35KB**. Sau một ca 4 tiếng, Chrome Task Manager cho
+thấy cột **JavaScript Memory** đi từ 105MB lên **275MB**. Heap snapshot lọc `Detached` ra **0
+hàng**, `getEventListeners(window)` không mục nào dài bất thường, `chrome://blob-internals` rỗng.
+Để máy qua đêm thì sáng vào thấy trang tự tải lại và mất hết bộ lọc — Chrome đã loại tab khỏi bộ
+nhớ vì máy thiếu RAM.
 
 ### Câu hỏi
 
@@ -1455,11 +1453,10 @@ function OrderBoard() {
 }
 ```
 
-Chrome Task Manager (macOS: thanh menu **Window → Task Manager**) cho thấy cột **JavaScript
-Memory** của tab đi từ 50MB lên **248MB** trong hai phút đầu rồi **đứng yên suốt 9 tiếng**. Heap
-snapshot lọc `Detached` ra **0 hàng**, `getEventListeners(window)` sạch, không timer nào, hai
-snapshot cách 30 phút có `Size Delta` gần **0**. Cùng mã ấy trên máy dev với 400 đơn thì mảng
-chưa tới 0,5MB và tab không rời mốc 50MB.
+Chrome Task Manager cho thấy cột **JavaScript Memory** của tab đi từ 50MB lên **248MB** trong hai
+phút đầu rồi **đứng yên suốt 9 tiếng**. Heap snapshot lọc `Detached` ra **0 hàng**,
+`getEventListeners(window)` sạch, không timer nào, hai snapshot cách 30 phút có `Size Delta` gần
+**0**. Cùng mã ấy trên máy dev với 400 đơn thì mảng chưa tới 0,5MB và tab không rời mốc 50MB.
 
 ### Câu hỏi
 
