@@ -250,10 +250,10 @@ vì **không có giới hạn trên**, không phải vì nó nặng.
 
 ### Cách chứng minh
 
-**1. Đếm, đừng cân.** Console gõ `getEventListeners(window).resize?.length ?? 0`. Ghi con số nền
-khi app vừa mở và chưa vào trang — ở app này là **0** — rồi vào–rời 10 lần và đọc lại: **10**.
-Thứ cần theo dõi là *độ tăng*, không phải giá trị tuyệt đối: app có sẵn listener `resize` của thư
-viện khác thì lấy con số nền đó làm mốc. Effect có deps rỗng nên mỗi lần mount gắn đúng một
+**1. Đếm listener, đừng đo heap.** Console gõ `getEventListeners(window).resize?.length ?? 0`. Ghi
+con số nền khi app vừa mở và chưa vào trang — ở app này là **0** — rồi vào–rời 10 lần và đọc lại:
+**10**. Thứ cần theo dõi là *độ tăng*, không phải giá trị tuyệt đối: app có sẵn listener `resize`
+của thư viện khác thì lấy con số nền đó làm mốc. Effect có deps rỗng nên mỗi lần mount gắn đúng một
 listener; tăng đúng 1 mỗi vòng nghĩa là không lần gỡ nào ăn. `getEventListeners` là hàm tiện ích
 **của Console DevTools**, không có trong mã trang, và chỉ đọc execution context đang chọn ở
 dropdown trên cùng Console (mặc định `top`).
@@ -512,11 +512,11 @@ lặp vẫn sống. Đổi lại rò rỉ đổi hình dạng theo hướng xấ
 Một, vòng lặp tự hẹn lại **sau khi** response về, nên chu kỳ trôi theo độ trễ server: request thôi
 gom cụm và thôi cách đều. Đúng cái hình dạng bạn vừa dùng ở bước 1 để phát hiện ra nó biến mất.
 
-Hai, có một cửa sổ mà `clearTimeout` không thể thắng. Nếu cleanup chạy đúng lúc `fetchOpen` đang
+Hai, có một cửa sổ mà `clearTimeout` không huỷ được gì. Nếu cleanup chạy đúng lúc `fetchOpen` đang
 bay thì **chưa có** timeout nào đang chờ, `clearTimeout` huỷ một id đã bắn xong, tức không huỷ gì;
-khi response về, `loop` hẹn một timeout mới — sau khi component đã unmount. Vòng lặp tự hồi sinh,
-kể cả với cái bảng mà cleanup đọc **đúng** id. `setInterval` không có lỗ này vì một id huỷ cả
-chuỗi nhịp.
+khi response về, `loop` hẹn một timeout mới — sau khi component đã unmount. Vòng lặp tự hẹn lại và
+chạy tiếp, kể cả với cái bảng mà cleanup đọc **đúng** id. `setInterval` không có cửa sổ này vì một
+id huỷ cả chuỗi nhịp.
 
 Ba, muốn `setTimeout` đệ quy đúng thì phải có cờ huỷ riêng cho từng lần chạy effect — và khi đã
 viết `let cancelled = false` bên trong effect thì thứ sửa được lỗi là **cái binding cục bộ** đó,
@@ -735,7 +735,7 @@ Payload biến thiên mạnh thì phải cộng dồn kích thước ước lư�
   không theo thời gian.
 - Câu 14 và Câu 15 trong giáo án.
 
-## CDH-02-05: Vào dashboard 12 lần, heap còn 12 instance biểu đồ và tab ăn thêm 180MB
+## CDH-02-05: Vào dashboard 12 lần, heap còn 12 instance biểu đồ và tab tốn thêm 180MB
 
 ### Tình huống
 
@@ -805,11 +805,11 @@ minify, tên constructor bị rút còn một hai ký tự nên lọc theo tên 
 là "không có instance nào". Trên production hãy đếm cách khác: lọc `Detached`, đếm số **hàng
 vàng** mang tên class của container — 12 hàng vàng là 12 instance chưa được huỷ.
 
-**2. Xác nhận instance vẫn nằm trong registry, không phải chỉ còn xác.** Chọn một hàng
+**2. Xác nhận instance vẫn nằm trong registry chứ không phải đã bị gỡ khỏi đó.** Chọn một hàng
 `Detached <div class="chart-box">` → chuột phải → **Store as global variable** → Console:
-`echarts.getInstanceByDom(temp1)`. Trả về một instance → registry vẫn đang giữ, và `dispose()`
-đúng là chỗ phải sửa. Trả về `undefined` → instance đã ra khỏi registry và thứ giữ node là chỗ
-khác, đi đọc Retainers. Lưu ý chính `temp1` giữ node, nên đo xong phải reload trước khi chụp lại.
+`echarts.getInstanceByDom(temp1)`. Trả về một instance → registry vẫn đang giữ, và `dispose()` đúng
+là chỗ phải sửa. Trả về `undefined` → instance đã ra khỏi registry và thứ giữ node là chỗ khác, đi
+đọc Retainers. Lưu ý chính `temp1` giữ node, nên đo xong phải reload trước khi chụp lại.
 
 **3. Phân biệt các cột bộ nhớ, và bật đủ cột.** Trong Chrome Task Manager, chuột phải vào hàng
 tiêu đề để bật **JavaScript Memory** và **GPU Memory** bên cạnh **Memory Footprint** — phải có cả
@@ -864,7 +864,7 @@ trang. Kiểm trước khi tin bản vá: trong Console gọi `dispose()` hai l�
 và xem có ném không — đây là thuộc tính của từng thư viện, phải thử chứ không đoán.
 
 **Cất instance ở một biến cấp module thay vì `useRef`.** Hai biểu đồ trên cùng màn hình thì cleanup
-của cái này huỷ instance của cái kia, còn cái kia sống mãi — chính là `CDH-02-03` đội lốt khác, và
+của cái này huỷ instance của cái kia, còn cái kia sống mãi — chính là `CDH-02-03` ở dạng khác, và
 triệu chứng lần này là một biểu đồ trắng chứ không phải một con số bộ nhớ.
 
 **Coi "dev không cảnh báo gì" là bằng chứng đã sạch.** StrictMode chạy `init → dispose → init`
@@ -905,7 +905,7 @@ báo nào. Vắng cảnh báo không chứng minh instance đã được huỷ �
   được gọi lặp.
 - Câu 17 trong giáo án.
 
-## CDH-02-06: Đóng hết ticket rồi, `chrome://blob-internals` còn 200 khối và Chrome ăn thêm 300MB
+## CDH-02-06: Đóng hết ticket rồi, `chrome://blob-internals` còn 200 khối và Chrome tốn thêm 300MB
 
 ### Tình huống
 
@@ -962,9 +962,9 @@ nào.
 
 Còn vì sao heap snapshot không thấy gì: nội dung Blob không nằm trong heap JS. Chrome giữ byte của
 blob ở tiến trình **browser** — renderer chỉ cầm một handle qua Mojo — nên phần tăng rơi vào hàng
-Browser của Task Manager, không vào hàng của tab. Object `Blob` phía JS cũng chỉ là cái tay cầm,
-mà bảng ánh xạ giữ handle tới dữ liệu chứ không giữ cái tay cầm ấy, nên wrapper có thể bị thu
-trong khi dữ liệu vẫn sống — đếm `Blob` trong snapshot không phải phép đếm rò rỉ này.
+Browser của Task Manager, không vào hàng của tab. Object `Blob` phía JS cũng chỉ là một handle, mà
+bảng ánh xạ giữ handle tới dữ liệu chứ không giữ object `Blob` ấy, nên wrapper có thể bị thu trong
+khi dữ liệu vẫn sống — đếm `Blob` trong snapshot không phải phép đếm rò rỉ này.
 
 ### Cách chứng minh
 
@@ -1144,13 +1144,13 @@ nhích hơn nửa MB sau bốn tiếng thì không ai đi tìm tiếp — mà **
 
 ### Cách chứng minh
 
-**1. Một thao tác phân biệt `disconnect` với `unobserve`.** Kéo hẹp cạnh cửa sổ vài chục pixel:
-mọi dòng tính lại chiều cao. Giờ ép **đúng một** dòng unmount — cuộn vừa đủ để dòng trên cùng ra
-khỏi vùng ảo hoá — rồi kéo lần nữa: 39 dòng cũ đứng im, chữ tràn ra ngoài khung, và **đúng một
-dòng vẫn tính lại**: dòng vừa mount ở đáy, vì effect của nó gọi `measure()` sau lời
-`disconnect()`. Một lần unmount làm tắt phép đo của mọi dòng có sẵn từ trước là chữ ký của
-`disconnect()`; cleanup gọi `unobserve` thì ngược hẳn — chỉ dòng vừa rời đi im. Tìm chỗ gọi thì
-vá `ResizeObserver.prototype.disconnect` để in `console.trace`.
+**1. Một thao tác phân biệt `disconnect` với `unobserve`.** Kéo hẹp cạnh cửa sổ vài chục pixel: mọi
+dòng tính lại chiều cao. Giờ ép **đúng một** dòng unmount — cuộn vừa đủ để dòng trên cùng ra khỏi
+vùng ảo hoá — rồi kéo lần nữa: 39 dòng cũ đứng im, chữ tràn ra ngoài khung, và **đúng một dòng vẫn
+tính lại**: dòng vừa mount ở đáy, vì effect của nó gọi `measure()` sau lời `disconnect()`. Một lần
+unmount làm tắt phép đo của mọi dòng có sẵn từ trước là dấu hiệu nhận dạng của `disconnect()`;
+cleanup gọi `unobserve` thì ngược hẳn — chỉ dòng vừa rời đi im. Tìm chỗ gọi thì vá
+`ResizeObserver.prototype.disconnect` để in `console.trace`.
 
 **2. Đếm observer trước khi tìm thứ khác.** Heap snapshot → ô filter gõ `ResizeObserver`. **Một
 hàng** nghĩa là observer dùng chung, và khi đó mọi API cấp observer gọi từ cleanup cấp dòng đều là
@@ -1168,10 +1168,10 @@ Detached <div class="msg-row"> @52107
 
 `ResizeObserver` không có mặt trong chuỗi — `disconnect()` đã gỡ nó khỏi mọi element.
 
-Trên hàng div: **Shallow Size** khoảng 100 byte — ô của riêng element đó. **Retained Size**
-khoảng **10,3KB**, cân khoảng 104 node chứ không phải 35, vì mỗi element còn kéo theo Text node và
-chuỗi: `Detached` đếm element, Retained Size cân cả đồ thị, đừng trộn hai phép đếm. Con số giải
-thích được tổng nằm ở hàng `Map`: Retained Size ≈ **62MB** = 6.000 × 10,3KB, **99% là DOM**.
+Trên hàng div: **Shallow Size** khoảng 100 byte — ô của riêng element đó. **Retained Size** khoảng
+**10,3KB**, tính cả khoảng 104 node chứ không phải 35, vì mỗi element còn kéo theo Text node và
+chuỗi: `Detached` đếm element, Retained Size đo byte của cả đồ thị, đừng trộn hai con số. Con số
+giải thích được tổng nằm ở hàng `Map`: Retained Size ≈ **62MB** = 6.000 × 10,3KB, **99% là DOM**.
 
 **4. Đếm entry.** Chuột phải hàng `Map` → **Store as global variable** → Console `temp1.size` ra
 **6.000**: *bao nhiêu chỗ chưa dọn*, không phải *bao nhiêu byte*. Nó có ích sau bản vá — không tụt
@@ -1203,12 +1203,13 @@ module là tài liệu, nên lúc ấy không bao giờ tới.
 hàm, và nó chữa triệu chứng ồn ào: danh sách đo lại bình thường, thanh cuộn hết nhảy, bug được
 đóng. Chạy lại phép đo: `Detached` vẫn **210.000 hàng**, `callbacks.size` vẫn **6.000**, Memory
 footprint vẫn +62MB — không con số nào đổi, vì `Map` chưa bao giờ là thứ observer giữ. Nó tệ hơn
-không sửa gì: lấy đi triệu chứng sẽ khiến người ta quay lại nhìn, giữ nguyên số byte.
+không sửa gì: triệu chứng là thứ khiến người ta quay lại nhìn, mà bản vá lấy đi đúng triệu chứng và
+giữ nguyên số byte.
 
-**Đổi `callbacks` sang `WeakMap` cho "an toàn bộ nhớ".** Khoá yếu chỉ yếu khi không còn ai khác
-giữ mạnh. Chừng nào `ro.observe(el)` chưa được gỡ, observer vẫn giữ `el`, nên khoá vẫn reachable
-và `WeakMap` không nhả gì — nó là lưới đỡ cho trường hợp bạn *đã* `unobserve`, không phải thứ thay
-cho `unobserve`. Kèm mất mát: `WeakMap` không có `size`, mất luôn con số ở bước 4.
+**Đổi `callbacks` sang `WeakMap` cho "an toàn bộ nhớ".** Khoá yếu chỉ yếu khi không còn ai khác giữ
+mạnh. Chừng nào `ro.observe(el)` chưa được gỡ, observer vẫn giữ `el`, nên khoá vẫn reachable và
+`WeakMap` không nhả gì — nó chỉ có tác dụng sau khi bạn *đã* `unobserve`, không phải thứ thay cho
+`unobserve`. Kèm mất mát: `WeakMap` không có `size`, mất luôn con số ở bước 4.
 
 ### Đánh đổi
 
@@ -1237,8 +1238,9 @@ cho `unobserve`. Kèm mất mát: `WeakMap` không có `size`, mất luôn con s
 
 - `CDH-02-01` — cùng bài toán hai đường giữ độc lập phải cắt cả hai; ở đó là ref và context, ở
   đây là observer và `Map`.
-- `CDH-02-05` — đối chiếu chỗ bộ nhớ đi trốn: ở đó là vùng đệm canvas, ngoài cả heap snapshot; ở
-  đây là node DOM, trong snapshot nhưng ngoài cột JavaScript Memory.
+- `CDH-02-05` — đối chiếu chỗ bộ nhớ không hiện ra trong phép đo quen dùng: ở đó là vùng đệm
+  canvas, ngoài cả heap snapshot; ở đây là node DOM, trong snapshot nhưng ngoài cột JavaScript
+  Memory.
 - `CDH-02-03` — cùng luật "cleanup chỉ đụng thứ của lần chạy đó", ở đó là `id` của timer.
 - Câu 17 trong giáo án.
 
