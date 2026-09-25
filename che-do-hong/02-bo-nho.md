@@ -935,10 +935,9 @@ function AttachmentGrid({ ticketId }: { ticketId: string }) {
 ```
 
 Một ca trực mở 25 ticket rồi đóng hết. Bấm **Collect garbage** trong Memory panel rồi chụp heap
-snapshot: lọc
-`Detached` ra **0 hàng**, `performance.memory.usedJSHeapSize` chênh chưa tới 2MB so với lúc mới mở
-app. Nhưng Chrome Task Manager (macOS: thanh menu **Window → Task Manager**) cho thấy hàng
-**Browser**, cột **Memory footprint**, đi từ 240MB lên **540MB** rồi đứng yên. Mở
+snapshot: lọc `Detached` ra **0 hàng**, `performance.memory.usedJSHeapSize` chênh chưa tới 2MB so
+với lúc mới mở app. Nhưng Chrome Task Manager (macOS: thanh menu **Window → Task Manager**) cho
+thấy hàng **Browser**, cột **Memory footprint**, đi từ 240MB lên **540MB** rồi đứng yên. Mở
 `chrome://blob-internals`: **200 khối**, đúng bằng 25 × 8.
 
 ### Câu hỏi
@@ -1037,8 +1036,8 @@ còn lại dồn vào những ticket người dùng ít cuộn nhất, nên khó
 
 Hai, một chuỗi thường có nhiều nơi dùng: thumbnail, lightbox mở khi bấm vào nó, nút "Tải về" gắn
 cùng chuỗi vào `<a href download>`. `onLoad` của thumbnail bắn trước, thu hồi chuỗi, hai tính năng
-kia gãy. Quy tắc đúng là **người tiêu thụ cuối cùng thu hồi**, mà trong React thì đó là cleanup
-của chủ sở hữu.
+kia gãy — lightbox ra ảnh vỡ, nút tải về không ra file. Quy tắc đúng là **người tiêu thụ cuối cùng
+thu hồi**, mà trong React thì đó là cleanup của chủ sở hữu.
 
 **Gọi `revokeObjectURL` trong `beforeunload`.** Vô dụng theo đúng định nghĩa: nó chỉ chạy khi tài
 liệu sắp bị huỷ, mà đúng lúc đó trình duyệt đã xoá sạch mọi mục của environment ấy — bản vá chạy
@@ -1151,7 +1150,7 @@ khỏi vùng ảo hoá — rồi kéo lần nữa: 39 dòng cũ đứng im, ch�
 dòng vẫn tính lại**: dòng vừa mount ở đáy, vì effect của nó gọi `measure()` sau lời
 `disconnect()`. Một lần unmount làm tắt phép đo của mọi dòng có sẵn từ trước là chữ ký của
 `disconnect()`; cleanup gọi `unobserve` thì ngược hẳn — chỉ dòng vừa rời đi im. Tìm chỗ gọi thì
-vá `ResizeObserver.prototype.disconnect`.
+vá `ResizeObserver.prototype.disconnect` để in `console.trace`.
 
 **2. Đếm observer trước khi tìm thứ khác.** Heap snapshot → ô filter gõ `ResizeObserver`. **Một
 hàng** nghĩa là observer dùng chung, và khi đó mọi API cấp observer gọi từ cleanup cấp dòng đều là
@@ -1194,18 +1193,17 @@ export function measure(el: Element, onHeight: (h: number) => void) {
 ```
 
 Hai dòng, hai việc, bỏ dòng nào cũng còn một nửa lỗi: `unobserve` trả `el` về cho GC từ phía
-observer, `callbacks.delete` trả nó về từ phía registry của bạn — hai đường giữ độc lập, đúng như
-`CDH-02-01`. `disconnect()` chỉ đúng khi chủ sở hữu observer biến mất, mà chủ sở hữu của một
-observer cấp module là tài liệu, nên lúc ấy không bao giờ tới.
+observer, `callbacks.delete` trả nó về từ phía registry của bạn — hai đường giữ độc lập nhau.
+`disconnect()` chỉ đúng khi chủ sở hữu observer biến mất, mà chủ sở hữu của một observer cấp
+module là tài liệu, nên lúc ấy không bao giờ tới.
 
 ### Vì sao cách sửa hiển nhiên lại sai
 
 **Đổi `disconnect()` thành `unobserve(el)` rồi dừng ở đó.** Bản vá đúng nghĩa đen là đổi tên một
 hàm, và nó chữa triệu chứng ồn ào: danh sách đo lại bình thường, thanh cuộn hết nhảy, bug được
-đóng. Chạy lại phép đo:
-`Detached` vẫn **210.000 hàng**, `callbacks.size` vẫn **6.000**, Memory footprint vẫn +62MB —
-không con số nào đổi, vì `Map` chưa bao giờ là thứ observer giữ. Nó tệ hơn không sửa gì: lấy đi
-triệu chứng sẽ khiến người ta quay lại nhìn, giữ nguyên số byte.
+đóng. Chạy lại phép đo: `Detached` vẫn **210.000 hàng**, `callbacks.size` vẫn **6.000**, Memory
+footprint vẫn +62MB — không con số nào đổi, vì `Map` chưa bao giờ là thứ observer giữ. Nó tệ hơn
+không sửa gì: lấy đi triệu chứng sẽ khiến người ta quay lại nhìn, giữ nguyên số byte.
 
 **Đổi `callbacks` sang `WeakMap` cho "an toàn bộ nhớ".** Khoá yếu chỉ yếu khi không còn ai khác
 giữ mạnh. Chừng nào `ro.observe(el)` chưa được gỡ, observer vẫn giữ `el`, nên khoá vẫn reachable
@@ -1312,9 +1310,8 @@ mục tăng thêm trỏ vào một chỗ nằm trên đường đi của **mọi
 
 **3. Comparison hai snapshot cách nhau 10 phút.** Snapshot 1 → đợi 10 phút không thao tác →
 snapshot 2 → dropdown **Summary** sang **Comparison**, so với Snapshot 1, sắp theo **Size Delta**
-giảm dần: tổng ≈
-**+7MB**, `# Deleted` gần 0. `# Deleted` xấp xỉ `# New` thì dữ liệu cũ *có* được thu và đó là
-bloat tạm thời, không phải tích luỹ.
+giảm dần: tổng ≈ **+7MB**, `# Deleted` gần 0. `# Deleted` xấp xỉ `# New` thì dữ liệu cũ *có* được
+thu và đó là bloat tạm thời, không phải tích luỹ.
 
 **4. Đọc Retained Size ở hàng mảng, và biết nó không đếm gì.** Sắp theo **Retained Size** giảm
 dần: hàng `Array` đầu bảng ≈ **168MB**. Mở **Retainers**:
@@ -1451,7 +1448,8 @@ function OrderBoard() {
 Chrome Task Manager (macOS: thanh menu **Window → Task Manager**) cho thấy cột **JavaScript
 Memory** của tab đi từ 50MB lên **248MB** trong hai phút đầu rồi **đứng yên suốt 9 tiếng**. Heap
 snapshot lọc `Detached` ra **0 hàng**, `getEventListeners(window)` sạch, không timer nào, hai
-snapshot cách 30 phút có `Size Delta` gần **0**.
+snapshot cách 30 phút có `Size Delta` gần **0**. Cùng mã ấy trên máy dev với 400 đơn thì tab đứng
+ở 52MB.
 
 ### Câu hỏi
 
@@ -1506,8 +1504,9 @@ thì `Context` có hai chủ, không hàm nào là dominator, và 198MB **chuy�
 nặng lên**, đừng đoán từ tên hàm xuống.
 
 **4. Xác nhận mảng bị giữ là mảng *cũ*.** Chuột phải hàng `Array` → **Store as global variable**
-→ `temp1.length` ra **180.000** trong khi bảng hiện 200 dòng. Bằng đúng số dòng hiển thị thì bộ
-nhớ ấy là chi phí thật của tính năng, và câu hỏi thành "vì sao tải hết về client".
+→ Console `temp1.length` ra **180.000** trong khi bảng hiện 200 dòng, và `temp1[0].id` là một đơn
+không còn trên màn hình. Bằng đúng số dòng hiển thị thì bộ nhớ ấy là chi phí thật của tính năng,
+và câu hỏi thành "vì sao tải hết về client".
 
 ### Cách sửa
 
@@ -1573,15 +1572,18 @@ mà không ai nối được với bản vá ba tuần trước.
 - "Sửa xong thì 198MB tụt ngay chứ?" Chỗ hay gãy: kỳ vọng con số đổi ngay. Mất đường về GC root
   là điều kiện để *được phép* thu, không phải lệnh thu: V8 chỉ trả vùng nhớ sau một lượt Major GC,
   và cả khi đó bộ cấp phát vẫn giữ lại trang đã giải phóng để tái dùng, nên **Memory footprint**
-  thường không tụt bằng — đo bằng **Collect garbage** rồi đọc Retained Size.
+  thường không tụt bằng — đo bằng **Collect garbage** rồi đọc lại Retained Size: snapshot chạy GC
+  trước khi chụp, Task Manager thì không.
 
 ### Nối với
 
 - `CDH-02-01` — cùng cơ chế `Context`, ngược nhau ở hình dạng: ở đó mỗi lần mở hộp thoại thêm
   một closure nên bộ nhớ tăng theo thao tác và phép đếm nào cũng thấy; ở đây đúng một closure,
-  phẳng.
+  phẳng, và không phép đếm nào thấy.
 - `CDH-01-08` — cùng khuôn "đăng ký một lần, bắt dữ liệu lúc đăng ký", khác ở cách phát hiện:
   bên đó nhìn tab **Payload** thấy nội dung cũ, bên này phải so Shallow với Retained.
-- `CDH-02-04` — cùng câu hỏi "đây có phải leak không": ở đó dữ liệu vẫn tra được nên theo nghĩa
-  hẹp là không; ở đây không đường nào chạm tới `all` nữa, nên là leak theo cả hai nghĩa.
+- `CDH-02-04` — định nghĩa hẹp không tách được hai câu: `all` vẫn tra được qua `onPatch` y như
+  cache kia tra được bằng id. Cái tách là tỉ lệ giữ-trên-dùng: ở đó mỗi entry rồi sẽ được tra lại
+  nên bản vá là đặt trần, ở đây handler chỉ cần một trường của một đơn nên bản vá là đừng bắt cả
+  tập — đặt trần cho `all` thì vô nghĩa.
 - Câu 14 và Câu 95 trong giáo án.
