@@ -361,3 +361,519 @@ nhau".
   cleanup. Ở đó là `id` của timer trong một biến cấp module.
 - `CDH-01-04` — StrictMode gọi effect hai lần ở dev; câu này là ví dụ về loại lỗi nó *không* bắt.
 - Câu 17 trong giáo án.
+
+## CDH-02-03: Rời trang danh sách 10 phút rồi, Network vẫn đếm 240 request trong một phút
+
+### Tình huống
+
+Trang "Đơn đang xử lý" hiển thị ba bảng cạnh nhau — đang lấy hàng, đang giao, chờ đối soát — cùng
+một component `OrderTable` với prop `team` khác nhau. Mỗi bảng tự polling:
+
+```tsx
+let timerId: number;                                   // biến cấp module
+
+function OrderTable({ team }) {
+  const [rows, setRows] = useState<Order[]>(() => seedFromCache(team));  // 2.800 đơn, ~3,2MB
+
+  useEffect(() => {
+    timerId = window.setInterval(async () => {
+      const fresh = await fetchOpen(team);
+      setRows(mergeById(rows, fresh));                 // callback nhắc `rows`
+    }, 5000);
+    return () => clearInterval(timerId);
+  }, [team]);
+
+  return <Table rows={rows} />;
+}
+```
+
+Sau một buổi sáng vào rồi rời trang 10 lần: đứng yên ở trang Cài đặt 60 giây, Network lọc
+`status=open` đếm **240 request**, đáng lẽ phải là 0. Chrome Task Manager (macOS: thanh menu
+**Window → Task Manager**) cho thấy cột **JavaScript Memory** đi từ 96MB lên 164MB và không tụt
+sau khi bấm **Collect garbage**. Heap snapshot lọc `Detached` ra **0 hàng**.
+
+### Câu hỏi
+
+Cleanup có `clearInterval` và nó có chạy. Vậy vì sao vẫn còn timer sống, vì sao số request là 240
+chứ không phải 12, và 68MB kia nằm ở đâu khi không có node DOM nào bị giữ?
+
+### Thực sự đang xảy ra gì
+
+`setInterval` trả một **số nguyên**, không phải handle tới timer. `clearInterval(id)` tra số đó
+trong bảng timer của document; không có trong bảng thì nó im lặng bỏ qua — cùng luật im lặng khi
+thất bại như `removeEventListener`.
+
+`timerId` là biến **cấp module**: một ô nhớ duy nhất dùng chung cho mọi instance của
+`OrderTable`. Ba bảng mount lần lượt, ô nhớ lần lượt giữ `id₁`, `id₂`, `id₃`, và sau khi cả ba
+mount xong nó giữ `id₃`. Rời trang: React chạy ba cleanup, cả ba đọc cùng một ô nhớ và cùng thấy
+`id₃`, nên `clearInterval(id₃)` chạy ba lần còn `id₁` với `id₂` không bao giờ bị huỷ. Mỗi lần vào
+rồi rời trang bỏ lại đúng **2 timer**. Mười lần là 20 timer, mỗi timer 12 nhịp một phút: 240
+request.
+
+Lỗi không lộ ra khi chỉ có một instance: ghi rồi đọc mà không ai chen vào giữa thì cleanup gỡ
+đúng. Nó chỉ xuất hiện khi có **quá một instance sống cùng lúc**, và đó là lý do nó qua được
+review.
+
+Phần bộ nhớ đến từ chỗ timer sống. Timer không phải object JS bạn đang giữ: nó nằm trong hàng đợi
+timer của renderer, một GC root ngoài heap JS. Callback của nó — và mọi thứ closure của callback
+bắt — sống tới khi `clearInterval` gọi đúng id hoặc document bị huỷ. Thân callback nhắc `rows`,
+nên mỗi timer mồ côi ghim nguyên mảng 3,2MB của lần render mà effect chạy: 20 timer là 64MB không
+bao giờ thu được, và không có node DOM nào trong đó — đúng như `Detached` ra 0.
+
+Ở dev con số còn xấu hơn: StrictMode chạy hết lượt cleanup của cả cây rồi mới chạy lại lượt setup,
+nên ngay khi vào trang đã có `id₁`, `id₂` mồ côi trước cả khi người dùng rời đi.
+
+### Cách chứng minh
+
+**1. Đọc hình dạng ở Network, không chỉ đọc con số.** Network panel, ô filter gõ `status=open`,
+đứng yên ở trang khác 60 giây rồi nhìn waterfall: request đến thành **từng cặp** cách nhau vài
+mili giây, và có **10 cặp** ở 10 pha khác nhau, mỗi cặp lặp lại đúng 5.000ms. Số cặp bằng số lần
+đã vào–rời trang, số request mỗi cụm bằng số timer bỏ lại mỗi vòng. Nếu chỉ có **một** timer bị
+rút chu kỳ xuống 250ms thì request cách đều nhau và không gom cụm — đó là cách phân biệt "một
+timer chạy nhanh" với "nhiều timer cùng chu kỳ".
+
+**2. Đếm timer sống.** Dán vào Console rồi mới thao tác:
+
+```js
+window.__live = new Set();
+const _si = window.setInterval, _ci = window.clearInterval;
+window.setInterval = (...a) => { const id = _si(...a); window.__live.add(id); return id; };
+window.clearInterval = (id) => { window.__live.delete(id); _ci(id); };
+```
+
+Vào rồi rời trang 3 lần, đọc `window.__live.size`: ra **6**, đáng lẽ là 0. Con số **tăng đúng 2
+mỗi vòng** mới là phần kết luận được: cleanup không chạy thì nó phải tăng **3** mỗi vòng. Tăng 2
+nghĩa là cleanup *có* chạy và huỷ trùng một id — hai chẩn đoán khác nhau, hai chỗ sửa khác nhau.
+Đoạn vá này chỉ sống tới lần reload kế tiếp.
+
+**3. Xác nhận nguồn là timer của trang.** Performance panel → Record 15 giây khi đang ở trang
+khác. Track **Main** có các sự kiện **`Timer Fired`** rải đúng theo nhịp đã thấy ở Network. Track
+Main trống mà Network vẫn có request thì nguồn không phải timer của trang — đi tìm service worker
+hoặc retry của thư viện.
+
+**4. Đọc chuỗi Retainers để biết vì sao 64MB không thu được.** Heap snapshot → sắp theo **Retained
+Size** → khoảng 20 hàng `system / Context` mỗi hàng ~3,2MB. Mở Retainers của một hàng: chuỗi
+**không** dẫn về bất kỳ biến nào trong mã bạn viết, nó dừng ở một nút native. Đó chính là dấu hiệu
+nhận dạng của timer mồ côi — Retained Size lớn mà không ai trong mã của bạn giữ nó, vì thứ giữ nó
+là hàng đợi timer của renderer. Rò rỉ do biến cấp module thì ngược lại: chuỗi kết thúc ở một
+`system / Context` đọc ra đúng tên biến.
+
+### Cách sửa
+
+Đưa id vào scope của chính lần chạy effect:
+
+```tsx
+useEffect(() => {
+  const id = window.setInterval(tick, 5000);   // binding riêng của lần chạy này
+  return () => window.clearInterval(id);
+}, [team]);
+```
+
+Mỗi lần effect chạy có một `id` riêng và cleanup đóng trên đúng binding đó. Không còn ô nhớ dùng
+chung thì không còn gì để ghi đè, bất kể bao nhiêu instance sống cùng lúc.
+
+Rồi cắt phần bộ nhớ bằng dạng hàm của setter:
+
+```tsx
+const fresh = await fetchOpen(team);
+setRows((prev) => mergeById(prev, fresh));     // không nhắc `rows`, không ghim 3,2MB
+```
+
+Sửa này trả luôn một lỗi dữ liệu có sẵn: `rows` trong closure là bản của lần render mà effect
+chạy, nên mọi lần merge sau đó đều merge vào dữ liệu cũ.
+
+### Vì sao cách sửa hiển nhiên lại sai
+
+**Chuyển sang `setTimeout` đệ quy.** Được đề xuất ngay khi ai đó đọc được "`setInterval` chồng
+nhịp nếu request lâu hơn chu kỳ":
+
+```tsx
+let timerId;                                   // vẫn là biến cấp module
+const loop = async () => {
+  setRows((p) => mergeById(p, await fetchOpen(team)));
+  timerId = window.setTimeout(loop, 5000);
+};
+useEffect(() => { loop(); return () => clearTimeout(timerId); }, [team]);
+```
+
+Gốc không bị đụng tới: `timerId` vẫn là ô nhớ dùng chung, ba bảng vẫn ghi đè lẫn nhau, hai vòng
+lặp vẫn sống. Đổi lại rò rỉ đổi hình dạng theo hướng xấu hơn hai bậc.
+
+Một, vòng lặp tự hẹn lại **sau khi** response về, nên chu kỳ trôi theo độ trễ server: request thôi
+gom cụm và thôi cách đều. Đúng cái hình dạng bạn vừa dùng ở bước 1 để phát hiện ra nó biến mất.
+
+Hai, có một cửa sổ mà `clearTimeout` không thể thắng. Nếu cleanup chạy đúng lúc `fetchOpen` đang
+bay thì **chưa có** timeout nào đang chờ, `clearTimeout` huỷ một id đã bắn xong, tức không huỷ gì;
+khi response về, `loop` hẹn một timeout mới — sau khi component đã unmount. Vòng lặp tự hồi sinh,
+kể cả với cái bảng mà cleanup đọc **đúng** id. `setInterval` không có lỗ này vì một id huỷ cả
+chuỗi nhịp.
+
+Ba, muốn `setTimeout` đệ quy đúng thì phải có cờ huỷ riêng cho từng lần chạy effect — và khi đã
+viết `let cancelled = false` bên trong effect thì thứ sửa được lỗi là **cái binding cục bộ** đó,
+không phải việc đổi API.
+
+**Đổi `timerId` thành `useRef`.** Cái này thật sự chữa được phần ba bảng ghi đè nhau, và cũng
+không lệch trong cùng một component vì React chạy cleanup của lần trước xong mới chạy setup của
+lần sau. Nhưng nó chỉ **dời** ô nhớ dùng chung chứ không bỏ: thêm một interval thứ hai trong cùng
+component mà dùng lại `idRef` là lỗi quay lại y nguyên. Và nó không chạm tới 64MB, vì phần đó đến
+từ việc callback bắt `rows`.
+
+### Đánh đổi
+
+- Id cục bộ bắt mọi thứ cần huỷ phải nằm trong cùng effect. Muốn tạm dừng polling từ một nút bấm
+  thì trạng thái đó phải vào deps, tức effect chạy lại và nhịp polling bị đặt lại từ đầu mỗi lần
+  bật tắt.
+- `setRows(prev => …)` bỏ được closure nặng nhưng hàm merge không đọc được state khác của
+  component; cần thêm dữ liệu thì phải kéo vào deps và chấp nhận dựng lại timer.
+
+### Câu đào sâu
+
+- "`window.__live.size` tăng 2 hay tăng 3 mỗi vòng thì khác gì nhau?" Chỗ hay gãy: coi hai con số
+  là cùng một kết luận "có rò rỉ". Tăng 3 nghĩa là cleanup không chạy — effect thiếu `return`,
+  hoặc component không unmount thật. Tăng 2 nghĩa là cleanup có chạy nhưng huỷ trùng một id. Hai
+  nguyên nhân, hai chỗ sửa khác nhau, và bước đếm chỉ hữu ích khi phân biệt được chúng.
+- "Vì sao lỗi không lộ ra khi trang chỉ có một bảng?" Chỗ hay gãy: kết luận "biến cấp module luôn
+  sai". Với một người dùng duy nhất của ô nhớ, ghi rồi đọc không ai chen vào giữa nên cleanup gỡ
+  đúng. Hỏi tiếp: khi deps đổi, React chạy cleanup trước hay sau setup? Trước — nên ghi đè *theo
+  thời gian* trong một component không gây lỗi này, chỉ ghi đè *giữa các instance sống cùng lúc*
+  mới gây.
+
+### Nối với
+
+- `CDH-02-02` — cùng gốc: thứ dùng để huỷ được đọc từ một ô nhớ có thể bị ghi đè. Ở đó là
+  `handlerRef.current`, ở đây là `timerId` cấp module.
+- `CDH-02-01` — đối chiếu hai chuỗi Retainers: kết thúc ở `system / Context` đọc ra tên biến, so
+  với kết thúc ở nút native.
+- `CDH-01-04` — StrictMode gọi effect hai lần ở dev; ở đây nó nhân đôi số timer mồ côi ngay lúc
+  vào trang.
+- Câu 17 và Câu 90 trong giáo án.
+
+## CDH-02-04: Bộ nhớ tăng đúng 3,4MB mỗi lần mở một lô hàng, và không có node detached nào
+
+### Tình huống
+
+Tool tra cứu vận đơn của bộ phận chăm sóc khách hàng. Mỗi lần mở một lô, trang gọi
+`getShipment(id)`:
+
+```ts
+// api/shipments.ts
+const cache = new Map<string, Shipment>();      // khoá là id dạng chuỗi
+
+export async function getShipment(id: string) {
+  const hit = cache.get(id);
+  if (hit) return hit;
+  const data = await fetch(`/api/shipments/${id}`).then((r) => r.json());
+  cache.set(id, data);                          // không có chỗ nào xoá
+  return data;
+}
+```
+
+Mỗi lô khoảng 1.500 kiện nên response JSON 2,1MB, parse ra object nặng ~3,4MB trong heap. Một ca
+trực 4 tiếng mở 200 lô: **JavaScript Memory** trong Chrome Task Manager (macOS: thanh menu
+**Window → Task Manager**) đi từ 110MB lên 790MB và không tụt sau khi bấm **Collect garbage**.
+Heap snapshot lọc `Detached` ra **0 hàng**, `getEventListeners(window)` không mục nào dài bất
+thường, và ngồi yên không thao tác 20 phút thì con số đứng im.
+
+### Câu hỏi
+
+Không node detached, không listener dư, không timer nào chạy — mà bộ nhớ vẫn nhích đúng 3,4MB mỗi
+lần mở một lô mới. Đây có phải rò rỉ không, ai đang giữ, và vì sao `cache.size` chỉ là 200?
+
+### Thực sự đang xảy ra gì
+
+`cache` khai ở cấp module. Module nạp một lần và scope của nó sống tới khi tab đóng, nên `cache`
+reachable từ GC root suốt phiên — GC không bao giờ có lý do xoá nó.
+
+`Map` giữ tham chiếu **mạnh** tới cả khoá lẫn giá trị. Một entry chỉ biến mất khi có người gọi
+`delete` hoặc `clear`, và trong mã không có lời gọi nào như vậy. Vì vậy số byte bị giữ là hàm của
+**số khoá khác nhau đã gặp** — không phải hàm của thời gian, của số lần render, hay của số
+request. Ngồi yên thì nó đứng; mở lại một lô đã mở thì nó cũng đứng; chỉ mở một lô **mới** nó mới
+nhích.
+
+`Detached` ra 0 không phải một con số vô nghĩa, nó là thông tin: thứ đang tích luỹ là dữ liệu
+thuần từ `JSON.parse`, không có node DOM nào dính vào. Nếu cache giữ cả element đã render hay một
+ref thì đã thấy detached node, và chẩn đoán sẽ đi hướng khác.
+
+Đây là chỗ phải nói rõ ở vòng phỏng vấn. Theo định nghĩa hẹp — bộ nhớ bị giữ mà chương trình
+không còn đường chạm tới — đây **không** phải leak: mọi entry vẫn tra được bằng id, không có gì bị
+mất dấu. Theo hệ quả thì nó giống hệt leak: tăng đơn điệu, không có trần, kết thúc bằng renderer
+chạm trần heap và tab chết với trang "Aw, Snap!". Hai cách gọi tên dẫn tới hai cách sửa khác nhau,
+nên trả lời "có" hay "không" mà không nói đang dùng định nghĩa nào là trả lời hụt.
+
+### Cách chứng minh
+
+**1. Tăng theo thời gian hay tăng theo thao tác.** Performance panel → tick ô **Memory** →
+Record 3 phút. Đường **JS Heap** răng cưa, nhưng thứ phải đọc là **đáy** sau mỗi lần GC:
+
+- Ngồi yên 3 phút: đáy phẳng → không phải timer, không phải subscription.
+- Mở 10 lô **khác nhau**: đáy nhích 10 bậc, mỗi bậc ~3,4MB.
+- Mở đúng **một** lô đó 10 lần liên tiếp: đáy nhích **một** bậc rồi phẳng.
+
+Bước thứ ba là bước quyết định. Nếu mỗi request đều rò rỉ thì mở lại cùng một lô cũng phải làm đáy
+nhích. Đáy phẳng chứng minh thứ tích luỹ được đánh chỉ mục theo **khoá** — tức một cache không có
+chính sách xoá, chứ không phải rò rỉ theo request.
+
+**2. Comparison để biết cái gì tích luỹ.** Snapshot 1 → mở 20 lô chưa từng mở → snapshot 2 →
+dropdown **Summary** đổi sang **Comparison**, so với Snapshot 1, sắp theo **Size Delta** giảm dần.
+Hàng đầu là `Object` với `# Delta` là bội số của 20, `Size Delta` khoảng +68MB, `# Deleted` gần 0.
+Chọn một object mới, mở **Retainers**:
+
+```
+Object @44219
+ └─ 118 in (object elements) @44001
+     └─ table in Map @43990
+         └─ cache in system / Context @43902   ← scope cấp module api/shipments.ts
+```
+
+Tên hai hàng giữa là chi tiết cài đặt của `Map` trong V8 và có thể hiển thị khác nhau tuỳ phiên
+bản; hàng cần đọc là hàng cuối, vì chỉ nó nêu tên biến trong mã của bạn.
+
+**3. Đọc thẳng kích thước cache — và đừng đọc nhầm con số.** Chuột phải vào hàng `Map` →
+**Store as global variable** → Console gõ `temp1.size` ra **200**, đúng bằng số lô đã mở trong ca.
+Đây là chỗ hay kết luận sai: 200 là con số nhỏ và trông vô hại. Thứ quyết định là **Retained Size**
+của chính hàng `Map` đó — 680MB. Đếm entry không đo được bộ nhớ, vì mỗi entry to nhỏ khác nhau tới
+hai bậc độ lớn.
+
+**4. Loại ba giả thuyết khác trong ba thao tác rẻ.** Lọc `Detached` ra 0 → không cây DOM nào bị
+giữ. `getEventListeners(window)` không mục nào dài bất thường → không phải listener tích luỹ. Đáy
+heap phẳng khi ngồi yên → không phải timer. Ba phép loại này nên chạy **trước** khi đọc snapshot,
+vì mỗi phép trỏ sang một chế độ hỏng hoàn toàn khác.
+
+### Cách sửa
+
+Cache phải có trần. LRU dựa trên tính chất `Map` duyệt khoá theo **thứ tự chèn**:
+
+```ts
+const MAX = 20;
+const cache = new Map<string, Shipment>();
+
+export function put(id: string, value: Shipment) {
+  if (cache.has(id)) cache.delete(id);          // xoá rồi set lại để đẩy khoá xuống cuối
+  cache.set(id, value);
+  if (cache.size > MAX) cache.delete(cache.keys().next().value);   // khoá cũ nhất ở đầu
+}
+```
+
+Sửa thứ hai hiệu quả hơn nhiều: **đừng cache cả payload**. Màn hình danh sách chỉ hiển thị mã lô,
+trạng thái và ngày, nên cache một object 200 byte thay vì 3,4MB — 200 khoá chỉ tốn 40KB, phần chi
+tiết tải lại khi thật sự mở.
+
+Đã dùng React Query hay SWR thì bỏ hẳn cache tự viết: cả hai đã có thời gian sống cho entry
+(React Query gọi là `gcTime`, trước v5 là `cacheTime`) cùng cơ chế invalidation viết sẵn.
+
+### Vì sao cách sửa hiển nhiên lại sai
+
+**Đổi `Map` thành `WeakMap`.** Bản vá được nêu gần như ngay lập tức, và nó không chạy được:
+`new WeakMap().set('SH-10293', data)` ném `TypeError: Invalid value used as weak map key` —
+`WeakMap` chỉ nhận object (và symbol chưa đăng ký) làm khoá, không nhận chuỗi. Cách chữa cháy tiếp
+theo còn sai sâu hơn: đổi khoá thành chính object lô hàng. Lúc đó muốn tra cache bạn phải **đang
+cầm** object khoá — mà nếu đã cầm thì nó còn sống, không có gì để thu, và cache thành vô dụng.
+`WeakMap` hợp với việc gắn dữ liệu phụ vào một object do nơi khác quản lý vòng đời; nó không phải
+công cụ để giới hạn bộ nhớ của một cache tra theo id.
+
+**`cache.clear()` khi rời trang.** Con số về đúng ngay, và đó là lý do nó hấp dẫn. Nhưng nó xoá
+**tính năng** chứ không xoá **lỗi**: tỉ lệ trúng cache về 0, nhân viên quay lại lô vừa xem phải
+chờ tải lại 2,1MB. Và nó không chạm tới trường hợp thật sự đau — một ca trực mở 200 lô mà không
+rời trang lần nào vẫn tăng đúng 680MB.
+
+**Đặt trần theo số entry mà không theo kích thước.** `MAX = 20` nghe như đã có trần, nhưng trần đó
+tính theo *số khoá*, không theo *byte*. Hai mươi lô nhỏ là 4MB, hai mươi lô lớn là 70MB — chênh
+gần 20 lần cho cùng một cấu hình, và chỗ nguy hiểm là con số cấu hình thì vẫn nhìn "an toàn".
+Payload biến thiên mạnh thì phải cộng dồn kích thước ước lượng lúc ghi chứ không đếm entry.
+
+### Đánh đổi
+
+- LRU 20 khoá nghĩa là thao tác tới lô thứ 21 sẽ làm lô đầu phải tải lại. Đặt trần theo nhu cầu
+  thật — một ca xem bao nhiêu lô đan xen nhau — chứ không theo con số tròn.
+- Cache chỉ giữ phần tóm tắt thì màn hình chi tiết luôn phải tải lại: đổi bộ nhớ lấy một request
+  và một trạng thái loading.
+- Bỏ cache tự viết để dùng thư viện thêm một phụ thuộc và một mô hình vòng đời phải học, đổi lại
+  trần bộ nhớ và invalidation là thứ đã được viết và kiểm sẵn.
+
+### Câu đào sâu
+
+- "`cache.size` là 200 mà heap tăng 680MB. Con số nào dùng để đặt cảnh báo?" Chỗ hay gãy: chọn
+  `size` vì nó có sẵn và rẻ. Số entry không tỉ lệ với byte; phải đọc **Retained Size** của `Map`
+  trong snapshot, hoặc tự cộng dồn kích thước ước lượng lúc ghi rồi đặt trần theo byte.
+- "Đây có phải memory leak không?" Chỗ hay gãy: trả lời dứt khoát có hoặc không mà không nêu định
+  nghĩa đang dùng. Theo nghĩa hẹp thì không, theo hệ quả thì có — và hai cách gọi dẫn tới hai
+  hướng chẩn đoán: leak thì đi tìm *ai giữ*, cache phình thì đi tìm *chính sách xoá*.
+- "`Detached` ra 0 nói lên điều gì?" Chỗ hay gãy: bỏ qua vì nó là số 0. Nó loại cả một nhóm giả
+  thuyết chỉ bằng một lần lọc, và nói rằng thứ đang tích luỹ là dữ liệu thuần — nên đi tìm nơi
+  tích dữ liệu, đừng đi tìm cleanup thiếu.
+
+### Nối với
+
+- `CDH-02-01` — đối lập có ích: cùng dạng chuỗi Retainers kết thúc ở `system / Context` cấp
+  module, nhưng ở đó kèm 4.200 node detached còn ở đây không node nào, vì thứ bị giữ là dữ liệu.
+- `CDH-02-03` — bước 1 của câu này chính là thứ loại bỏ câu đó: đáy heap nhích theo thao tác chứ
+  không theo thời gian.
+- Câu 14 và Câu 15 trong giáo án.
+
+## CDH-02-05: Vào dashboard 12 lần, heap còn 12 instance biểu đồ và tab ăn thêm 180MB
+
+### Tình huống
+
+Dashboard vận hành có một biểu đồ nhịp giao hàng dựng bằng ECharts trong một khung 1.200 × 600 CSS
+pixel:
+
+```tsx
+function ThroughputChart({ series }) {
+  const boxRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const chart = echarts.init(boxRef.current!);
+    chart.setOption(buildOption(series));
+  }, [series]);                                    // không có cleanup
+
+  return <div ref={boxRef} className="chart-box" style={{ width: 1200, height: 600 }} />;
+}
+```
+
+Vào dashboard rồi rời 12 lần. Heap snapshot trên bản dev, ô filter gõ tên constructor của thư
+viện: **12 hàng**, đáng lẽ là 0. Lọc `Detached` ra 12 hàng vàng `Detached <div class="chart-box">`.
+Chrome Task Manager (macOS: thanh menu **Window → Task Manager**): cột **JavaScript Memory** chỉ
+tăng **41MB**, nhưng cột **Memory Footprint** tăng **180MB**.
+
+### Câu hỏi
+
+React đã unmount component, đã gỡ `<div>` khỏi `document` và đã gán `boxRef.current = null`. Vậy
+vì sao còn 12 instance, vì sao hai cột bộ nhớ lệch nhau tới 139MB, và vì sao thêm `dispose()` vào
+cleanup vẫn có thể làm lần vào tiếp theo hỏng?
+
+### Thực sự đang xảy ra gì
+
+Ba tầng giữ, và React chỉ chạm tới tầng đầu.
+
+**Tầng 1 — React.** Unmount xong React gỡ `<div>` khỏi cha và gán `boxRef.current = null`. Hết
+phần việc của nó. React không biết instance của thư viện tồn tại: nó chưa bao giờ được cho biết.
+
+**Tầng 2 — registry của thư viện.** `echarts.init(el)` không chỉ trả một object. Nó gắn một thuộc
+tính đánh dấu lên chính phần tử container (`_echarts_instance_`) rồi cất instance vào một map nội
+bộ của module echarts, khoá theo dấu đó — đó là cách `echarts.getInstanceByDom(el)` tra ngược
+được. Map ấy nằm trong scope module nên sống suốt phiên, và `dispose()` là đường duy nhất lấy
+instance ra khỏi nó.
+
+**Tầng 3 — instance giữ ngược lại DOM.** Instance giữ container, giữ `<canvas>` nó tạo bên trong,
+giữ dữ liệu `series` và giữ các listener resize nó tự đăng ký. Vì vậy `<div>` React đã gỡ vẫn
+không thu được: trong snapshot nó là một hàng `Detached <div>` **tô vàng** — có tham chiếu trực
+tiếp từ JavaScript — với retainer là instance.
+
+Vì sao hai cột bộ nhớ lệch nhau: backing store của `<canvas>` **không nằm trong JS heap**. Một
+canvas 1.200 × 600 CSS pixel ở `devicePixelRatio` 2 là 2.400 × 1.200 pixel × 4 byte ≈ 11,5MB bộ
+nhớ ảnh, do renderer cấp phát ở phía native. Heap snapshot và cột JavaScript Memory gần như không
+thấy nó; chỉ Memory Footprint thấy. Mười hai instance là ~138MB riêng canvas, cộng 41MB object JS,
+khớp với 180MB đo được.
+
+Còn một lỗi thứ hai trong cùng mấy dòng: deps là `[series]`, nên effect gọi `init` lại trên
+**cùng một container** mỗi lần dữ liệu về. Thư viện hoặc cảnh báo rồi trả lại instance cũ (echarts
+làm vậy ở bản dev), hoặc dựng chồng một instance mới — cả hai đều sai: cập nhật dữ liệu phải đi
+qua `setOption`.
+
+### Cách chứng minh
+
+**1. Đếm instance, và biết bản build đang đo.** Memory → Heap snapshot → ô filter gõ tên
+constructor của thư viện: 12 hàng sau 12 lần vào–rời. **Cảnh báo:** trong bundle production đã
+minify, tên constructor bị rút còn một hai ký tự nên lọc theo tên sẽ ra rỗng và bạn kết luận nhầm
+là "không có instance nào". Trên production hãy đếm cách khác: lọc `Detached`, đếm số **hàng
+vàng** mang tên class của container — 12 hàng vàng là 12 instance chưa được huỷ.
+
+**2. Xác nhận instance vẫn nằm trong registry, không phải chỉ còn xác.** Chọn một hàng
+`Detached <div class="chart-box">` → chuột phải → **Store as global variable** → Console:
+`echarts.getInstanceByDom(temp1)`. Trả về một instance → registry vẫn đang giữ, và `dispose()`
+đúng là chỗ phải sửa. Trả về `undefined` → instance đã ra khỏi registry và thứ giữ node là chỗ
+khác, đi đọc Retainers. Lưu ý chính `temp1` giữ node, nên đo xong phải reload trước khi chụp lại.
+
+**3. Phân biệt hai cột bộ nhớ, nếu không sẽ báo cáo thiếu bốn lần.** Trong Chrome Task Manager,
+chuột phải vào hàng tiêu đề để bật thêm **JavaScript Memory** và **GPU Memory** bên cạnh
+**Memory Footprint**. Sau 12 vòng: JavaScript Memory +41MB, Memory Footprint +180MB. Chênh lệch
+139MB là backing store của canvas, thứ heap snapshot không đo. Chỉ nhìn heap snapshot thì quy mô
+rò rỉ bị báo thấp hơn thực tế hơn bốn lần, và rất dễ kết luận "không đáng sửa".
+
+**4. Xác nhận nguồn là mount chứ không phải cập nhật dữ liệu.** Vào–rời thêm 3 lần: số instance
+thành 15, tức bằng **số lần vào trang** chứ không bằng số lần `series` đổi. Nếu nó bằng số lần dữ
+liệu đổi thì thư viện đang dựng chồng instance mỗi lần `init`, và bạn có hai lỗi chứ không phải
+một.
+
+### Cách sửa
+
+Tách hai việc: dựng và huỷ theo vòng đời component, cập nhật theo dữ liệu.
+
+```tsx
+const chartRef = useRef<echarts.ECharts>();
+
+useEffect(() => {
+  const chart = echarts.init(boxRef.current!);
+  chartRef.current = chart;
+  return () => { chart.dispose(); chartRef.current = undefined; };
+}, []);
+
+useEffect(() => {
+  chartRef.current?.setOption(buildOption(series));
+}, [series]);
+```
+
+Cleanup gọi `dispose()` trên `chart` — biến cục bộ của chính lần chạy effect đó, không đọc lại từ
+ref — nên không có chuyện huỷ nhầm instance của một lần mount khác, cùng luật với `CDH-02-03`.
+
+`dispose()` mới là thứ gỡ instance khỏi registry, xoá dấu trên container và trả lại bộ nhớ canvas.
+Gỡ node DOM không làm việc đó, và `container.innerHTML = ''` cũng không: nó xoá `<canvas>` khỏi
+DOM nhưng registry vẫn giữ instance, instance vẫn giữ canvas, và bạn mất luôn đường gọi `dispose()`
+cho đúng.
+
+### Vì sao cách sửa hiển nhiên lại sai
+
+**Đặt `dispose()` trong cleanup của effect có deps `[series]`.** Đúng API, sai vòng đời: mỗi lần
+dữ liệu về — ở dashboard này là 5 giây một lần — biểu đồ bị huỷ rồi dựng lại toàn bộ. Rò rỉ hết
+thật và snapshot sạch, đổi lại người dùng mất vùng zoom và vùng brush đang chọn ngay giữa thao
+tác, và mỗi nhịp tốn ~140ms dựng lại thay vì ~8ms cập nhật. Đây là kiểu bản vá đo thì đẹp mà dùng
+thì tệ, và nó qua review dễ vì phần diff chỉ có một dòng `return`.
+
+**Gọi `dispose()` ở hai nơi "cho chắc".** Sau sự cố, người ta hay thêm một effect dọn dẹp thứ hai
+bên cạnh cleanup đã có. Lần gọi thứ hai chạy trên một instance đã huỷ: thư viện nào chịu được thì
+im, thư viện nào không thì ném ngay trong cleanup — và React **không nuốt** lỗi đó, nó đẩy lên
+error boundary gần nhất. Một dòng thêm "cho chắc" biến rò rỉ im lặng thành màn hình lỗi lúc rời
+trang. Kiểm trước khi tin bản vá: trong Console gọi `dispose()` hai lần liên tiếp trên một instance
+và xem có ném không — đây là thuộc tính của từng thư viện, phải thử chứ không đoán.
+
+**Cất instance ở một biến cấp module thay vì `useRef`.** Hai biểu đồ trên cùng màn hình thì cleanup
+của cái này huỷ instance của cái kia, còn cái kia sống mãi — chính là `CDH-02-03` đội lốt khác, và
+triệu chứng lần này là một biểu đồ trắng chứ không phải một con số bộ nhớ.
+
+**Coi "dev không cảnh báo gì" là bằng chứng đã sạch.** StrictMode chạy `init → dispose → init`
+ngay lúc mount nên nó là chỗ rẻ nhất để lộ ra `dispose()` không chịu được gọi lặp. Nhưng chiều
+ngược lại không đúng: bản vá quên hẳn `dispose()` vẫn chạy trơn tru, và production không in cảnh
+báo nào. Vắng cảnh báo không chứng minh instance đã được huỷ — chỉ phép đếm ở bước 1 chứng minh
+được.
+
+### Đánh đổi
+
+- Tách hai effect thêm một ref phải bảo trì và một thứ tự phải nhớ — effect dựng chạy trước effect
+  cập nhật vì nó khai trước — đổi lại vòng đời instance khớp vòng đời component, không khớp dữ
+  liệu.
+- Huỷ rồi dựng lại là thao tác đắt: đổi theme hay đổi kích thước nên dùng API nhẹ hơn của thư viện
+  (`resize()`, `setOption` với `notMerge`) trước khi nghĩ tới `dispose()`.
+- Giữ instance sống suốt vòng đời component nghĩa là 11,5MB bộ nhớ canvas bị chiếm cả khi widget
+  đã cuộn ra ngoài màn hình. Dashboard nhiều biểu đồ thì huỷ theo `IntersectionObserver` tiết kiệm
+  đáng kể, đổi lại có một khoảng dựng lại khi cuộn trở vào.
+
+### Câu đào sâu
+
+- "Vì sao JavaScript Memory chỉ tăng 41MB mà tab ăn thêm 180MB?" Chỗ hay gãy: cho rằng heap
+  snapshot đo được toàn bộ bộ nhớ của trang. Backing store của `<canvas>`, texture GPU, ảnh đã
+  giải mã và bộ đệm audio đều nằm ngoài JS heap. Hỏi tiếp cho chắc: tính thử bộ nhớ một canvas
+  1.200 × 600 ở `devicePixelRatio` 2 — 2.400 × 1.200 × 4 byte ≈ 11,5MB.
+- "React có cách nào tự biết mà huỷ instance không?" Chỗ hay gãy: trông chờ React dọn hộ. React
+  chỉ quản lý cây fiber và những node DOM chính nó tạo; mọi tài nguyên dựng bên ngoài — instance
+  thư viện, WebSocket, worker, object URL — đều phải có một cleanup do bạn viết. Đó là lý do
+  `useEffect` được thiết kế để trả về một hàm.
+
+### Nối với
+
+- `CDH-02-01` — cùng hình dạng registry nằm ngoài React; ở đó registry do bạn viết nên sửa được
+  trực tiếp, ở đây nó nằm trong thư viện và `dispose()` là đường ra duy nhất.
+- `CDH-02-03` — cùng luật "đóng trên biến cục bộ của lần chạy effect": ở đó là `id` của timer, ở
+  đây là `chart`.
+- `CDH-01-04` — StrictMode gọi effect hai lần ở dev, thứ làm lộ ra những đường dựng–huỷ không chịu
+  được gọi lặp.
+- Câu 17 trong giáo án.
