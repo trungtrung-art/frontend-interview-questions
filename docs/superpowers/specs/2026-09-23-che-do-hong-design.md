@@ -17,7 +17,7 @@ mô hình nhân quả đúng. Tài liệu tiếng Anh đã có (`lydiahallie/jav
 ## Mục tiêu
 
 Đưa số câu chế độ hỏng từ 14 lên **58–72** (tổng của bảng đợt bên dưới), ở độ sâu 6.000–9.500 ký tự mỗi câu (đo bằng `node tools/check-che-do-hong.mjs
---stats`; mảng 1 đạt 6.036–8.026, mảng 2 đạt 8.523–9.339), tổ chức theo
+--stats`; mảng 1 đạt 6.036–8.026, mảng 2 đạt 8.477–9.453), tổ chức theo
 mảng kỹ thuật. Điểm khác biệt không nằm ở số lượng câu mà ở **cách tổ chức**: sắp theo chế độ
 hỏng trong production, không sắp theo chủ đề.
 
@@ -75,7 +75,8 @@ che-do-hong/
   07-build-deploy.md           Build và deploy
 ```
 
-Mỗi file 8–12 câu, khoảng 100–110KB (mảng 1: 103KB cho 12 câu). Không gộp vào `ly-thuyet/01-giao-an...` vì file đó đã 405KB.
+Mỗi file 8–12 câu (mảng 1: 12 câu / 102KB, mảng 2: 9 câu / 97KB). Số câu mới là thứ đáng
+nhắm; kích thước file chỉ là hệ quả, đừng lấy nó làm đích. Không gộp vào `ly-thuyet/01-giao-an...` vì file đó đã 405KB.
 
 **Định danh câu:** `CDH-<số file>-<số thứ tự trong file>`, cả hai đều hai chữ số. Ví dụ câu thứ
 ba trong `01-react-render.md` là `CDH-01-03`. Không dùng lại dãy "Câu N" của giáo án để tránh
