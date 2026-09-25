@@ -953,7 +953,7 @@ store** — bảng ánh xạ từ chuỗi `blob:https://…/<uuid>` sang chính 
 tài liệu đang chạy. Mục ấy giữ Blob bằng tham chiếu **mạnh** và chỉ biến mất khi có người gọi
 `URL.revokeObjectURL` với đúng chuỗi ấy, hoặc khi tài liệu bị huỷ.
 
-Mã trên hụt cả hai nhánh.
+Mã trên không đi vào nhánh nào.
 
 **Chuỗi mới là chủ sở hữu, không phải `<img>`.** Gỡ `<img>` khỏi DOM không xoá mục nào; thả mảng
 `urls` cũng không; thả luôn object `Blob` phía JS cũng không. Bảng ánh xạ là một GC root riêng.
@@ -971,10 +971,11 @@ thể bị thu trong khi dữ liệu vẫn sống — đếm `Blob` trong snapsh
 
 **1. Đếm ở đúng bảng.** Mở `chrome://blob-internals` trong một tab khác. Trang liệt kê từng blob
 đang sống kèm UUID, kiểu nội dung, kích thước và nơi lưu — bộ nhớ hay đĩa, vì Chrome đẩy phần dư
-xuống đĩa khi vượt hạn ngạch dành cho blob; nhãn cột đổi theo phiên bản, cách đọc không đổi. Ghi số mục lúc mới đăng nhập, mở rồi đóng **một** ticket, đọc lại: **+8**; thêm ticket nữa
-lại **+8**, và mở lại đúng ticket vừa xem cũng **+8** vì `createObjectURL` sinh chuỗi mới ở mỗi
-lời gọi. Tăng đúng bằng số ảnh mỗi lần mở và không bao giờ giảm — đó là toàn bộ chẩn đoán, và nó
-chỉ thẳng ra chỗ sửa.
+xuống đĩa khi vượt hạn ngạch dành cho blob; nhãn cột đổi theo phiên bản, cách đọc không đổi. Ghi
+số mục lúc mới đăng nhập, mở rồi đóng **một** ticket, đọc lại: **+8**; thêm ticket nữa lại **+8**,
+và mở lại đúng ticket vừa xem cũng **+8** vì `createObjectURL` sinh chuỗi mới ở mỗi lời gọi. Tăng
+đúng bằng số ảnh mỗi lần mở và không bao giờ giảm — đó là toàn bộ chẩn đoán, và nó chỉ thẳng ra
+chỗ sửa.
 
 **2. Phân biệt "chưa thu hồi" với "chưa huỷ tài liệu".** Sau 25 ticket, reload cứng
 (`Cmd+Shift+R`) rồi mở lại `chrome://blob-internals`: **0 mục**, Memory footprint hàng Browser tụt
@@ -1035,7 +1036,7 @@ còn lại dồn vào đúng những ticket người dùng ít cuộn nhất, n�
 Hai, một chuỗi thường có nhiều nơi dùng: thumbnail, lightbox mở khi bấm vào nó, nút "Tải về" gắn
 cùng chuỗi vào `<a href download>`. `onLoad` của thumbnail bắn trước, thu hồi chuỗi, hai tính năng
 kia gãy — lightbox ra ảnh vỡ, nút tải về không ra file. Quy tắc đúng là **người tiêu thụ cuối cùng
-thu hồi**, mà trong React thì "cuối cùng" là cleanup của chủ sở hữu.
+thu hồi**, mà trong React thì đó là cleanup của chủ sở hữu.
 
 **Gọi `revokeObjectURL` trong `beforeunload`.** Vô dụng theo đúng định nghĩa: `beforeunload` chỉ
 chạy khi tài liệu sắp bị huỷ, mà đúng lúc đó trình duyệt đã xoá sạch mọi mục của environment ấy —
@@ -1322,12 +1323,12 @@ Array @33912
 ```
 
 Chuột phải hàng `Array` → **Store as global variable** → Console `temp1.length` ra **4.800**, và
-`temp1.at(-1)` cho thấy `body` là nguyên response chứ không phải vài trường tóm tắt.
+`temp1.at(-1)` cho thấy `body` là nguyên response, không phải vài trường tóm tắt.
 
 Chỗ phải cẩn thận: **Retained Size của mảng chỉ tính phần mà mảng là đường duy nhất đi tới**.
 Payload của ba nhịp polling gần nhất vẫn reachable từ state của component nên **không** nằm trong
-168MB — 0,1MB, ở quy mô này không thấy, nhưng quy tắc mới là thứ dùng được: đó là **cận dưới** của
-phần sẽ giải phóng được nếu cắt mảng.
+168MB — khoảng 0,1MB, ở quy mô này không thấy, nhưng quy tắc mới là thứ dùng được: đó là **cận
+dưới** của phần sẽ giải phóng được nếu cắt mảng.
 
 ### Cách sửa
 
@@ -1445,9 +1446,9 @@ function OrderBoard() {
 ```
 
 Chrome Task Manager (macOS: thanh menu **Window → Task Manager**) cho thấy cột **JavaScript
-Memory** của tab đi từ 50MB lên **248MB** trong hai phút đầu rồi **đứng yên suốt 9 tiếng**. Heap snapshot lọc
-`Detached` ra **0 hàng**, `getEventListeners(window)` sạch, không timer nào, hai snapshot cách 30
-phút có `Size Delta` gần **0**.
+Memory** của tab đi từ 50MB lên **248MB** trong hai phút đầu rồi **đứng yên suốt 9 tiếng**. Heap
+snapshot lọc `Detached` ra **0 hàng**, `getEventListeners(window)` sạch, không timer nào, hai
+snapshot cách 30 phút có `Size Delta` gần **0**.
 
 ### Câu hỏi
 
@@ -1544,8 +1545,8 @@ Retained Size **198MB** — đường giữ không đi qua state lần nào.
 
 **Gán `all = []` ở cuối `.then`.** Cái này *thật sự* nhả được 198MB — `onPatch` và thân `.then`
 dùng chung một ô nhớ, ghi đè ô đó là mảng cũ mất đường về GC root — và đó là lý do nó nguy hiểm
-nhất. Con số đẹp lại ngay, còn `all.find(...)` từ đó luôn trả `undefined` nên bản tin về
-đơn ngoài 200 dòng hiện hành được áp với `route` rỗng: không lỗi, không cảnh báo, chỉ vài ô tuyến
+nhất. Con số đẹp lại ngay, còn `all.find(...)` từ đó luôn trả `undefined` nên bản tin về đơn
+ngoài 200 dòng hiện hành được áp với `route` rỗng: không lỗi, không cảnh báo, chỉ vài ô tuyến
 trống mà không ai nối được với bản vá ba tuần trước.
 
 ### Đánh đổi
