@@ -4,13 +4,14 @@ Chín chế độ hỏng quanh việc thứ đáng lẽ phải được thu gom 
 
 ---
 
-## CDH-02-01: Đóng hộp thoại xuất báo cáo 10 lần, heap snapshot đếm 4.200 node `Detached`
+## CDH-02-01: Đóng hộp thoại xuất báo cáo 10 lần, ô filter `Detached` còn đúng 10 hàng vàng
 
 ### Tình huống
 
-Tool vận hành kho. Nút "Xuất báo cáo" mở hộp thoại có bảng xem trước 20 dòng × 10 cột — khoảng
-420 node DOM kể cả `<tr>`, `<td>` và node văn bản. Enter phải bấm nút chính, nên hộp thoại đăng ký
-phím tắt vào bộ điều phối dùng chung:
+Tool vận hành kho. Nút "Xuất báo cáo" mở hộp thoại có bảng xem trước 20 dòng × 10 cột, mỗi ô một
+`<span>` bọc nội dung: 200 `<td>` + 200 `<span>` + 20 `<tr>` + `<tbody>` + `<table>` + nút +
+`<div>` = **424 element**. Enter phải bấm nút chính, nên hộp thoại đăng ký phím tắt vào bộ điều
+phối dùng chung:
 
 ```ts
 // shortcuts.ts
@@ -42,14 +43,14 @@ function ExportDialog({ rows, onClose }) {        // rows: 2.000 dòng đã tả
 ```
 
 QA mở rồi đóng đúng 10 lần, bấm **Collect garbage** trong Memory panel rồi chụp heap snapshot: ô
-filter gõ `Detached` ra **4.200 hàng**. Chrome Task Manager (macOS: thanh menu **Window → Task
-Manager**; Windows và Linux: menu ⋮ → More tools → Task Manager, hoặc `Shift+Esc`): cột
-**JavaScript Memory** của tab đi từ 78MB lên 120MB và không tụt lại. Elements panel sạch, không
-còn `.export-panel` nào. Không lỗi, không cảnh báo, không ai báo bug.
+filter gõ `Detached` ra **10 hàng** `Detached <div class="export-panel">`. Chrome Task Manager
+(macOS: thanh menu **Window → Task Manager**; Windows và Linux: menu ⋮ → More tools → Task
+Manager, hoặc `Shift+Esc`): cột **JavaScript Memory** của tab đi từ 78MB lên 119MB và không tụt
+lại. Elements panel sạch, không còn `.export-panel` nào. Không lỗi, không ai báo bug.
 
 ### Câu hỏi
 
-Node đã rời `document` và React đã unmount component. Vậy 4.200 node kia ai còn giữ, và vì sao
+Node đã rời `document` và React đã unmount component. Vậy mười cây con kia ai còn giữ, và vì sao
 thêm `panelRef.current = null` vào cleanup không đổi được con số nào?
 
 ### Thực sự đang xảy ra gì
@@ -66,11 +67,11 @@ cả hai chỉ mất đường về GC root khi context của effect mất.
 
 Giữ một node trong cây đã gỡ là giữ cả cây: từ `<div>` xuống `childNodes` tới mọi hậu duệ, từ hậu
 duệ ngược `parentNode` về gốc — cả cụm là một thành phần liên thông trong heap graph, GC thấy đúng
-một cạnh đi vào là giữ nguyên 420 node.
+một cạnh đi vào là giữ nguyên cả 424 element.
 
 Gán `null` cho ref vô nghĩa vì React **đã** làm việc đó: ở commit phase, khi fiber bị xoá React
 chạy `safelyDetachRef` — ref dạng object thì gán `current = null`, ref dạng callback thì gọi lại
-với `null`. Hộp thoại đóng xong `panelRef.current` đã là `null` mà 420 node vẫn còn, vì
+với `null`. Hộp thoại đóng xong `panelRef.current` đã là `null` mà cây con vẫn còn, vì
 `const panel = panelRef.current` **sao giá trị** ra một binding riêng trong scope của lần chạy
 effect. Hai đường đi tới node, độc lập nhau; cắt đường qua ref không chạm đường qua context.
 
@@ -82,9 +83,13 @@ số Task Manager, nơi trình duyệt có thể giữ lại vùng nhớ đã gi
 
 Ô filter gõ `Detached`. Hàng tô **vàng** là node có tham chiếu **trực tiếp** từ JavaScript; hàng
 tô **đỏ** là node detached không bị JS trỏ thẳng, sống nhờ nằm chung cây với một node vàng. Ở đây
-có đúng **10 hàng vàng** `Detached <div class="export-panel">` và khoảng 4.190 hàng đỏ. Số hàng
-vàng bằng số lần mở hộp thoại và mỗi hàng vàng là một chỗ phải sửa; tổng 4.200 chỉ nói quy mô.
-Nhãn hàng đổi theo phiên bản Chrome, cách đọc không đổi.
+có đúng **10 hàng vàng** `Detached <div class="export-panel">`: bằng số lần mở hộp thoại, mỗi
+hàng một chỗ phải sửa.
+
+**Đừng đếm tổng số hàng.** Cờ detached chỉ gắn cho element, không gắn cho node văn bản, và Chrome
+chỉ lan nó xuống con cháu khi heap còn nhẹ: trên Chrome 153, cùng kịch bản ra **4.240** hàng lúc
+heap gần rỗng nhưng **đúng 10** khi mỗi hộp giữ 4,1MB dữ liệu. Hàng vàng không đổi. Nhãn đổi theo
+phiên bản, cách đọc thì không.
 
 **2. Retainers cho biết ai giữ.** Chọn một hàng vàng → panel **Retainers** ở nửa dưới, đọc từ
 trên xuống là đi ngược về GC root:
@@ -99,26 +104,27 @@ Detached <div class="export-panel"> @81723
 
 Tên cạnh là tên biến thật trong mã, nên chuỗi này đọc thẳng ra chỗ phải sửa. Nó kết thúc ở một
 `system / Context` không còn retainer phía trên → scope sống suốt phiên. Kết thúc ở `Window` thì
-thủ phạm là listener gắn thẳng lên `window`, chế độ hỏng khác.
+thủ phạm là listener gắn thẳng lên `window`, hỏng kiểu khác.
 
-**3. Ba con số, ba ý nghĩa — và đọc trên đúng hàng.** Số hàng `Detached` nói *có* rò rỉ và quy mô
-theo node, không nói ai giữ. **Shallow Size** của hàng `Detached <div>` chỉ vài chục byte vì nó
-không tính con cháu — kết luận "vài chục byte, bỏ qua" từ con số đó là sai. **Retained Size** của
-chính hàng div ấy khoảng 100KB: đúng bằng cây con 420 node, vì xoá cái div không giải phóng `rows`
-— `rows` vẫn tới được từ GC root qua `Context → handlers → scope module`, nên nó không nằm trong
-con số của hàng div.
+**3. Ba con số, ba ý nghĩa — và đọc trên đúng hàng.** **Shallow Size** của hàng `Detached <div>`
+là **104 byte** vì nó không tính con cháu — kết luận "trăm byte, bỏ qua" từ con số đó là sai.
+**Retained Size** của chính hàng div ấy **52KB**: 424 element của cây con, trong đồ thị là 626
+node vì thêm node văn bản và chuỗi — đừng trộn hai phép đếm. Nó không gồm `rows`, thứ vẫn tới
+được từ GC root qua `Context → handlers → scope module`.
 
-Con số giải thích được +42MB nằm ở **hàng khác**: hàng `panel in system / Context` ở bước 2, tức
-context của lần chạy effect, Retained Size ≈4,2MB — mảng `rows` 4,1MB cộng cây con 420 node, vì
-cắt chính context đó thì cả hai cùng mất đường về GC root. Nhân 10 ra 42MB. Đừng đọc nhầm sang
-hàng `handlers in system / Context` ở cuối chuỗi: nó giữ cả mười lần mở nên Retained Size của nó
-là ~42MB, đúng tổng chứ không phải chi phí một lần. Chỉ hàng của effect mới cho kết luận phần nặng
-là dữ liệu chứ không phải DOM.
+Con số giải thích được +41MB nằm ở **hàng khác**: hàng `panel in system / Context` ở bước 2, tức
+context của lần chạy effect, Retained Size ≈**4,15MB** — mảng `rows` 4,1MB cộng cây con 52KB, vì
+cắt chính context đó thì cả hai cùng mất đường về GC root. Nhân 10 ra 41,5MB, trong đó 0,5MB là
+DOM nên nằm ngoài cột **JavaScript Memory**: cột ấy tăng 41MB. Đừng đọc nhầm sang hàng
+`handlers in system / Context` ở cuối chuỗi: nó giữ cả mười lần mở nên Retained Size của nó là
+~41,5MB, đúng tổng chứ không phải chi phí một lần. Chỉ hàng của effect mới cho kết luận phần nặng
+là dữ liệu, không phải DOM.
 
 **4. Comparison để chắc nó tuyến tính theo thao tác.** Snapshot 1 → mở rồi đóng đúng **một** lần →
-snapshot 2 → đổi dropdown **Summary** sang **Comparison**, lọc `Detached`: `# Delta` **+420**,
-`# Deleted` **0**. `# Deleted` cũng xấp xỉ 420 thì node cũ có được thu, là bloat tạm thời. Lưu ý
-một `console.log(el)` còn trong lịch sử Console cũng đủ để DevTools tự giữ node.
+snapshot 2 → đổi dropdown **Summary** sang **Comparison**, lọc `export-panel`: `# Delta` **+1**,
+`# Deleted` **0** — lọc tên class chứ không lọc `Detached`, vì lý do ở bước 1. `# Deleted` cũng
+là 1 thì hộp thoại cũ có được thu, là bloat tạm thời. Lưu ý một `console.log(el)` trong lịch sử
+Console cũng đủ giữ node lại.
 
 ### Cách sửa
 
@@ -145,20 +151,20 @@ useEffect(() => {
 
 Hai chỗ nữa nên sửa cùng lúc, mỗi chỗ cắt một phần Retained Size. **Đừng sao node ra biến:** đọc
 `panelRef.current` lúc handler chạy, React tự gán `null` khi unmount nên kể cả quên gỡ đăng ký
-thì 420 node vẫn được thu. **Đừng bắt cả `rows`:** bắt `rows.length > 0` thay vì cả mảng.
+thì cây con 424 element vẫn được thu. **Đừng bắt cả `rows`:** bắt `rows.length > 0` thay vì cả
+mảng.
 
 ### Vì sao cách sửa hiển nhiên lại sai
 
 **`panelRef.current = null` trong cleanup.** Bản vá được đề xuất nhiều nhất, và nó không đổi con
-số nào: chạy lại 10 lần vẫn đúng 4.200 hàng `Detached`, Task Manager vẫn +42MB. Bản vá hấp dẫn
-vì nó *nghe* đúng với câu "ref giữ node", và vì không ai đo lại sau khi merge.
+số nào: chạy lại 10 lần vẫn đúng 10 hàng vàng, Task Manager vẫn +41MB. Bản vá hấp dẫn vì nó
+*nghe* đúng với câu "ref giữ node", và vì không ai đo lại sau khi merge.
 
 **`panel.innerHTML = ''` trong cleanup.** Nguy hiểm hơn vì nó *có* làm con số đẹp lại: gỡ hết con
-cháu thì 4.200 tụt còn 10 và người đo kết luận "hết rò rỉ". Nhưng `handlers` vẫn dài thêm 1 mỗi
-lần mở, closure vẫn giữ `rows`, nên 42MB không giảm — bạn phá **phép đo** chứ không phá **rò rỉ**,
-và người tiếp theo cầm con số 10 sẽ đi tìm chỗ khác. Biến thể `panel.remove()` trong
-`useLayoutEffect` — chạy *trước* khi React gỡ node khỏi cha — còn có thể làm React ném
-`NotFoundError` khi tới lượt nó gỡ.
+cháu thì Retained Size mỗi hàng vàng tụt từ 52KB còn trăm byte, và người đo kết luận "hết rò rỉ".
+Nhưng `handlers` vẫn dài thêm 1 mỗi lần mở, closure vẫn giữ `rows`, nên 41MB không giảm — bạn phá
+**phép đo** chứ không phá **rò rỉ**. Biến thể `panel.remove()` trong `useLayoutEffect` — chạy
+*trước* khi React gỡ node khỏi cha, còn có thể làm React ném `NotFoundError` khi tới lượt nó gỡ.
 
 ### Đánh đổi
 
@@ -730,7 +736,7 @@ Payload biến thiên mạnh thì phải cộng dồn kích thước ước lư�
 ### Nối với
 
 - `CDH-02-01` — đối lập có ích: cùng dạng chuỗi Retainers kết thúc ở `system / Context` cấp
-  module, nhưng ở đó kèm 4.200 node detached còn ở đây không node nào, vì thứ bị giữ là dữ liệu.
+  module, nhưng ở đó kèm mười cây DOM detached còn ở đây không node nào, vì thứ bị giữ là dữ liệu.
 - `CDH-02-03` — bước 1 của câu này chính là thứ loại bỏ câu đó: đáy heap nhích theo thao tác chứ
   không theo thời gian.
 - Câu 14 và Câu 15 trong giáo án.
@@ -903,6 +909,8 @@ báo nào. Vắng cảnh báo không chứng minh instance đã được huỷ �
   đây là `chart`.
 - `CDH-01-04` — StrictMode gọi effect hai lần ở dev, thứ làm lộ ra những đường dựng–huỷ không chịu
   được gọi lặp.
+- `CDH-01-12` — chỗ đặt boundary quyết định bao nhiêu component dựng lại cùng lúc, mỗi lần dựng
+  lại là một instance nữa nếu cleanup thiếu `dispose()`.
 - Câu 17 trong giáo án.
 
 ## CDH-02-06: Đóng hết ticket rồi, `chrome://blob-internals` còn 200 khối và Chrome tốn thêm 300MB
