@@ -943,45 +943,43 @@ app. Nhưng Chrome Task Manager (macOS: thanh menu **Window → Task Manager**) 
 ### Câu hỏi
 
 React đã unmount component, đã gỡ mọi `<img>` khỏi `document`, `urls` đã mất mọi tham chiếu, heap
-snapshot sạch. Vậy 300MB nằm ở đâu, ai giữ, và vì sao con số của tab đứng yên còn con số của
-Chrome thì không?
+snapshot sạch. Vậy 300MB nằm ở đâu, ai giữ, và vì sao con số của tab đứng yên còn con số của Chrome
+thì không?
 
 ### Thực sự đang xảy ra gì
 
 `URL.createObjectURL(blob)` không phải một hàm định dạng chuỗi. Nó thêm một **mục vào blob URL
 store** — bảng ánh xạ từ chuỗi `blob:https://…/<uuid>` sang chính Blob đó, gắn với environment của
 tài liệu đang chạy. Mục ấy giữ Blob bằng tham chiếu **mạnh** và chỉ biến mất khi có người gọi
-`URL.revokeObjectURL` với đúng chuỗi ấy, hoặc khi tài liệu bị huỷ.
-
-Mã trên không đi vào nhánh nào.
+`URL.revokeObjectURL` với đúng chuỗi ấy, hoặc khi tài liệu bị huỷ. Mã trên hụt cả hai nhánh.
 
 **Chuỗi mới là chủ sở hữu, không phải `<img>`.** Gỡ `<img>` khỏi DOM không xoá mục nào; thả mảng
 `urls` cũng không; thả luôn object `Blob` phía JS cũng không. Bảng ánh xạ là một GC root riêng.
 
 **Tài liệu ở đây không bao giờ bị huỷ.** SPA điều hướng bằng History API, tài liệu sống từ lúc
-đăng nhập tới lúc đóng tab, nên nhánh dọn dẹp còn lại không chạy lần nào trong 4 tiếng.
+đăng nhập tới lúc đóng tab, nên nhánh kia không chạy lần nào trong 4 tiếng.
 
 Còn vì sao heap snapshot không thấy gì: nội dung Blob không nằm trong heap JS. Chrome giữ byte của
 blob ở tiến trình **browser** — renderer chỉ cầm một handle qua Mojo — nên phần tăng rơi vào hàng
-Browser của Task Manager, không vào hàng của tab. Object `Blob` phía JS cũng chỉ là cái tay cầm
-vài chục byte, mà bảng ánh xạ giữ handle tới dữ liệu chứ không giữ cái tay cầm ấy, nên wrapper có
-thể bị thu trong khi dữ liệu vẫn sống — đếm `Blob` trong snapshot không phải phép đếm rò rỉ này.
+Browser của Task Manager, không vào hàng của tab. Object `Blob` phía JS cũng chỉ là cái tay cầm,
+mà bảng ánh xạ giữ handle tới dữ liệu chứ không giữ cái tay cầm ấy, nên wrapper có thể bị thu
+trong khi dữ liệu vẫn sống — đếm `Blob` trong snapshot không phải phép đếm rò rỉ này.
 
 ### Cách chứng minh
 
-**1. Đếm ở đúng bảng.** Mở `chrome://blob-internals` trong một tab khác. Trang liệt kê từng blob
-đang sống kèm UUID, kiểu nội dung, kích thước và nơi lưu — bộ nhớ hay đĩa, vì Chrome đẩy phần dư
-xuống đĩa khi vượt hạn ngạch dành cho blob; nhãn cột đổi theo phiên bản, cách đọc không đổi. Ghi
-số mục lúc mới đăng nhập, mở rồi đóng **một** ticket, đọc lại: **+8**; thêm ticket nữa lại **+8**,
-và mở lại đúng ticket vừa xem cũng **+8** vì `createObjectURL` sinh chuỗi mới ở mỗi lời gọi. Tăng
-đúng bằng số ảnh mỗi lần mở và không bao giờ giảm — đó là toàn bộ chẩn đoán, và nó chỉ thẳng ra
-chỗ sửa.
+**1. Đếm ở đúng chỗ.** Mở `chrome://blob-internals` trong một tab khác. Trang không phải bảng:
+mỗi blob là một khối phẳng sáu dòng — UUID, rồi `Refcount`, `Status`, `Content Type`, `Type`,
+`Length`; nhãn đổi theo phiên bản Chrome, cách đọc không đổi. Đếm số khối lúc mới đăng nhập, mở
+rồi đóng **một** ticket, đọc lại: **+8**; thêm ticket nữa lại **+8**, và mở lại đúng ticket vừa
+xem cũng **+8** vì `createObjectURL` sinh chuỗi mới ở mỗi lời gọi. Tăng đúng bằng số ảnh mỗi lần
+mở và không bao giờ giảm — đó là toàn bộ chẩn đoán. Nghiệm thu bản vá cũng ở đây và không cãi
+được: sạch hẳn thì trang in đúng một dòng `No available blob data.`
 
 **2. Phân biệt "chưa thu hồi" với "chưa huỷ tài liệu".** Sau 25 ticket, reload cứng
-(`Cmd+Shift+R`) rồi mở lại `chrome://blob-internals`: **0 mục**, Memory footprint hàng Browser tụt
-về mốc cũ. Reload huỷ tài liệu nên trình duyệt xoá mọi mục thuộc environment đó; điều hướng SPA
-thì không. Chênh lệch giữa hai thao tác chứng minh vòng đời của mục gắn với **tài liệu** chứ không
-gắn với component — nếu điều hướng SPA cũng làm con số về 0 thì thủ phạm nằm chỗ khác.
+(`Cmd+Shift+R`) rồi mở lại `chrome://blob-internals`: sạch, Memory footprint hàng Browser tụt về
+mốc cũ. Reload huỷ tài liệu nên trình duyệt xoá mọi mục thuộc environment đó; điều hướng SPA thì
+không. Chênh lệch giữa hai thao tác chứng minh vòng đời của mục gắn với **tài liệu** chứ không
+gắn với component — điều hướng SPA mà cũng làm con số về 0 thì thủ phạm nằm chỗ khác.
 
 **3. Bốn con số, bốn kết luận khác nhau.**
 
@@ -990,9 +988,11 @@ gắn với component — nếu điều hướng SPA cũng làm con số về 0 
 - Heap snapshot lọc `Blob`: Shallow Size và Retained Size mỗi hàng đều không đáng kể so với
   300MB → kết luận được "snapshot không đo được phần này". Số hàng thì không nói gì, vì wrapper
   bị thu không có nghĩa là dữ liệu được thu.
-- `chrome://blob-internals` 200 mục → số lần gọi `revokeObjectURL` còn thiếu.
-- Memory footprint hàng **Browser** +300MB → quy mô byte. Nếu ngược lại hàng **tab** tăng còn
-  blob-internals đứng yên thì thứ tích luỹ là `ArrayBuffer` hay ảnh đã giải mã, chế độ hỏng khác.
+- `chrome://blob-internals` 200 khối → số lần `revokeObjectURL` còn thiếu.
+- Memory footprint hàng **Browser** +300MB → quy mô byte, nhưng chỉ sau khi ép GC: đo lúc
+  `ArrayBuffer` dựng Blob còn nằm ở renderer thì con số ngược hẳn — hàng tab tăng, hàng Browser
+  đứng yên. Ép GC rồi mà vẫn thế thì thứ tích luỹ đúng là `ArrayBuffer` hay ảnh đã giải mã, chế
+  độ hỏng khác.
 
 ### Cách sửa
 
@@ -1019,40 +1019,39 @@ useEffect(() => {
 
 Nhánh `else` không phải cho đẹp: cleanup chạy trước khi `fetchAttachments` về là chuyện thường —
 bấm qua hai ticket nhanh là đủ — và lúc đó `made` vẫn rỗng nên `forEach` trong cleanup không thu
-hồi gì. Thiếu nhánh ấy thì mỗi lần đổi ticket dở chừng bỏ lại đúng 8 mục.
+hồi gì. Thiếu nhánh ấy thì mỗi lần đổi ticket dở chừng bỏ lại 8 mục.
 
-Sửa thứ hai cắt gốc: ảnh phục vụ được qua URL thường (cookie phiên, hoặc URL ký có hạn) thì không
-cần object URL lần nào.
+Sửa thứ hai cắt gốc: ảnh phục vụ được qua URL thường (cookie phiên, URL ký có hạn) thì không cần
+object URL lần nào.
 
 ### Vì sao cách sửa hiển nhiên lại sai
 
-**Thu hồi trong `onLoad` của `<img>`.** Bản vá được đề xuất nhiều nhất, tài liệu cũng nêu, và với
-một ảnh dùng một lần thì đúng. Ở lưới này nó hỏng hai đường.
+**Thu hồi trong `onLoad` của `<img>`.** Bản vá được đề xuất nhiều nhất, và với một ảnh dùng một
+lần thì đúng. Ở lưới này nó hỏng hai đường.
 
 Một, `loading="lazy"`: ảnh ngoài màn hình không được tải nên `onLoad` không bắn. Người dùng xem
 hai ảnh đầu rồi đóng ticket — sáu mục còn lại không ai thu hồi. Rò rỉ chỉ giảm còn 75%, và phần
-còn lại dồn vào đúng những ticket người dùng ít cuộn nhất, nên khó lặp lại ở máy dev hơn bản gốc.
+còn lại dồn vào những ticket người dùng ít cuộn nhất, nên khó lặp lại ở máy dev hơn bản gốc.
 
 Hai, một chuỗi thường có nhiều nơi dùng: thumbnail, lightbox mở khi bấm vào nó, nút "Tải về" gắn
 cùng chuỗi vào `<a href download>`. `onLoad` của thumbnail bắn trước, thu hồi chuỗi, hai tính năng
-kia gãy — lightbox ra ảnh vỡ, nút tải về không ra file. Quy tắc đúng là **người tiêu thụ cuối cùng
-thu hồi**, mà trong React thì đó là cleanup của chủ sở hữu.
+kia gãy. Quy tắc đúng là **người tiêu thụ cuối cùng thu hồi**, mà trong React thì đó là cleanup
+của chủ sở hữu.
 
-**Gọi `revokeObjectURL` trong `beforeunload`.** Vô dụng theo đúng định nghĩa: `beforeunload` chỉ
-chạy khi tài liệu sắp bị huỷ, mà đúng lúc đó trình duyệt đã xoá sạch mọi mục của environment ấy —
-bản vá chạy đúng ở tình huống duy nhất nó không cần thiết.
+**Gọi `revokeObjectURL` trong `beforeunload`.** Vô dụng theo đúng định nghĩa: nó chỉ chạy khi tài
+liệu sắp bị huỷ, mà đúng lúc đó trình duyệt đã xoá sạch mọi mục của environment ấy.
 
-**Đổi sang `FileReader.readAsDataURL` cho khỏi phải thu hồi.** Data URL đúng là không có gì để thu
-hồi, nhưng base64 làm dữ liệu phình khoảng 4/3 nên 12MB ảnh mỗi ticket thành 16MB chuỗi — và lần
-này nó nằm **trong heap JS**, trong state React và trong thuộc tính `src` của DOM. Đổi một chỗ giữ
-ngoài heap lấy một chỗ giữ to hơn trong heap; khá hơn mỗi ở chỗ snapshot nhìn thấy nó.
+**Đổi sang `FileReader.readAsDataURL` cho khỏi phải thu hồi.** Data URL đúng là không có gì để
+thu hồi, nhưng base64 phình khoảng 4/3 nên 12MB ảnh mỗi ticket thành 16MB chuỗi — và lần này nó
+nằm **trong heap JS**, trong state React và trong thuộc tính `src` của DOM. Đổi một chỗ giữ ngoài
+heap lấy một chỗ giữ to hơn trong heap; khá hơn mỗi ở chỗ snapshot nhìn thấy nó.
 
 ### Đánh đổi
 
 - Thu hồi ở cleanup nghĩa là chuỗi chết ngay khi component unmount, nên mở lại ticket cũ phải tải
-  lại 12MB. Giữ cho lần sau thì cần cache đứng trên vòng đời component — và cache đó lại cần trần
+  lại 12MB. Giữ cho lần sau thì cần cache đứng trên vòng đời component — mà cache đó lại cần trần
   của chính nó, đúng bài toán của `CDH-02-04`.
-- Nhiều nơi dùng chung một chuỗi thì phải có đúng một chủ sở hữu, và mỗi lớp đếm tham chiếu tay
+- Nhiều nơi dùng chung một chuỗi thì phải có đúng một chủ sở hữu, mà mỗi lớp đếm tham chiếu tay
   là một chỗ sai mới; thường đáng hơn là cho mỗi nơi một chuỗi riêng.
 
 ### Câu đào sâu
@@ -1062,9 +1061,10 @@ ngoài heap lấy một chỗ giữ to hơn trong heap; khá hơn mỗi ở ch�
   `File` lấy từ `<input type="file">` — thì byte vẫn sống: thu hồi là một điều kiện, thả tham
   chiếu JS là điều kiện còn lại.
 - "Hai chuỗi cùng trỏ về một Blob thì thu hồi một chuỗi giải phóng được bao nhiêu byte?" Chỗ hay
-  gãy: coi mỗi mục là một phần bộ nhớ riêng. Câu trả lời là **0**: Blob chỉ chết khi mục cuối cùng
-  trỏ tới nó biến mất. Vì vậy "số mục" và "số Blob" là hai con số khác nhau, và một bản vá thu hồi
-  gần đủ vẫn có thể không giảm được byte nào.
+  gãy: coi mỗi mục là một phần bộ nhớ riêng. Câu trả lời là **0** — Blob chỉ chết khi mục cuối
+  cùng trỏ tới nó biến mất, và blob-internals cho đọc thẳng điều đó ở dòng `Refcount`. Vì vậy "số
+  mục" và "số Blob" là hai con số khác nhau, và bản vá thu hồi gần đủ vẫn có thể không giảm được
+  byte nào.
 
 ### Nối với
 
