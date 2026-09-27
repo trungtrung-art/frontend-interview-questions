@@ -13,7 +13,7 @@ khuôn câu và cách dùng ở [README](./README.md).
 App quản lý kho nội bộ, webpack 5, `mode: 'production'`. Một PR thêm đúng một dòng:
 
 ```ts
-import { IconLuu } from 'bo-icon';
+import { Icon0042 } from 'bo-icon';
 ```
 
 Chunk chính trước PR **812.440** byte, sau PR **1.178.165** byte — to thêm **365.725** byte, tức
@@ -345,9 +345,11 @@ plugins: [new webpack.DefinePlugin({
 })],
 ```
 
-Đo được 139.882 byte, `bundleType: 0`, trung vị 19,6–20,2ms. Khai từng khoá còn chặn được một
-tai nạn khác: `JSON.stringify(process.env)` đổ **toàn bộ** biến môi trường của máy CI vào file
-JavaScript công khai, kể cả token.
+Đo được **139.879** byte — chênh 3 byte so với bản `mode: 'production'` trần ở bảng trên, đúng
+bằng phần một khoá `DefinePlugin` thêm vào — không còn dấu của bản development và chuỗi
+`NODE_ENV` đã bị thay hết. Khai từng khoá còn chặn được một tai nạn khác:
+`JSON.stringify(process.env)` đổ **toàn bộ** biến môi trường của máy CI vào file JavaScript công
+khai, kể cả token.
 
 Thêm một phép kiểm chặn trong CI, chạy sau bước build:
 
@@ -503,11 +505,13 @@ tải: liệt kê file trong `dist/`, cộng lại, so với bản trước. 329
 **2. Đếm bản sao, đừng đoán.** Grep một chuỗi chỉ có trong thư viện chung qua toàn bộ chunk:
 
 ```bash
-grep -lc 'chuoi-chi-co-trong-thu-vien-chung' dist/*.js | wc -l
+grep -l 'chuoi-chi-co-trong-mot-module-chung' dist/*.js | wc -l
 ```
 
-Ra 12 nghĩa là 12 bản. Bước này phân định "nhân bản" với "code mới": nếu chỉ 1 file chứa nó thì
-110.615 byte đến từ chỗ khác.
+Số đếm ra phải bằng **số route dùng module ấy**, không phải 12 — chọn một module có 8 route dùng
+thì đo được 8 file chứa nó ở bản mặc định và **1** ở bản đã gom chunk chung. Bước này phân định
+"nhân bản" với "code mới": chỉ 1 file chứa nó ngay từ bản mặc định thì 110.615 byte đến từ chỗ
+khác.
 
 **3. So tổng chunk route giữa hai cấu hình build.** Build lại với một `cacheGroup` gom thư viện
 chung, rồi cộng riêng 12 chunk route: 326.244 so với 219.720. Hiệu 106.524 byte là lượng bị nhân
@@ -604,3 +608,394 @@ phải bản vá — và phải đo lại cả hai cột, byte một phiên và 
 - `CDH-04-01` — cùng đo bằng một bản build thật, ngược chiều nhau: ở đó byte thừa dồn trong một
   chunk, ở đây byte thừa rải ra nhiều chunk.
 - Câu 88 và Câu 93 trong giáo án.
+
+## CDH-04-04: LCP 3,28 giây vì ảnh hero mang `loading="lazy"`, và bỏ `lazy` khỏi cả 41 ảnh đẩy LCP lên 4,28 giây
+
+### Tình huống
+
+Trang thư viện ảnh nội bộ. Trên cùng là một ảnh hero, dưới màn hình là lưới 40 ảnh thu nhỏ. Ảnh
+hero **43.358** byte, server trả ngay từ bộ nhớ — toàn bộ thời gian nằm ở đường truyền. Một PR
+dọn dẹp thêm `loading="lazy"` cho **mọi** thẻ `img`, kể cả hero:
+
+```html
+<link rel="stylesheet" href="/app.css">
+<img id="hero" class="hero" src="/anh/hero.png" width="390" height="520" loading="lazy">
+<!-- 2.600px nội dung -->
+<div class="luoi"><img class="thumb" src="/anh/t0.png" loading="lazy"> … 40 ảnh</div>
+```
+
+Đo trên hồ sơ di động — 50.000 byte/s, RTT 400ms, CPU ×4, viewport 390×844, file CSS chặn render
+về sau 600ms — ba lượt, mỗi lượt một Chrome sạch. LCP lấy bằng `PerformanceObserver`, phần tử LCP
+xác nhận là `#hero` ở mọi lượt:
+
+| | LCP | hero phát request | hero tải mất | số ảnh thu nhỏ được tải |
+|---|---|---|---|---|
+| Có `lazy` ở hero | **3.276 · 3.272 · 3.288** | 1.091 · 1.092 · 1.111 | 2.179 · 2.173 · 2.168 | 2 / 40 |
+| Bỏ `lazy` ở hero | 2.340 · 2.348 · 2.352 | 448 · 460 · 451 | 1.885 · 1.880 · 1.881 | 2 / 40 |
+
+### Câu hỏi
+
+Ảnh chỉ 43KB và server không chậm, vậy 928ms chênh lệch LCP đi đâu? Vì sao request của ảnh hero
+đi muộn 641ms chỉ vì một thuộc tính, trong khi cùng thẻ `img` ấy bỏ `lazy` thì phát lúc 451ms
+bất kể CSS về sớm hay muộn? Và vì sao bỏ `lazy` khỏi cả 41 ảnh lại đẩy LCP lên 4,28 giây — tệ
+hơn cả lúc chưa sửa?
+
+### Thực sự đang xảy ra gì
+
+Trình duyệt có hai đường phát request cho một ảnh, và `loading="lazy"` chuyển ảnh từ đường nhanh
+sang đường chậm.
+
+Đường nhanh là **preload scanner**: một bộ quét chạy trên byte HTML thô, trước cả khi cây DOM
+dựng xong và trước khi CSS về. Nó thấy `src` là phát request ngay. Đo được: bỏ `lazy` thì hero
+phát lúc 448–460ms và con số ấy **không đổi** khi độ trễ của CSS chặn render đổi từ 0 lên
+1.200ms.
+
+Đường chậm là đường của `lazy`: trình duyệt phải biết ảnh nằm cách viewport bao xa mới quyết
+được có tải hay không, mà muốn biết thì phải có bố cục, mà muốn có bố cục thì phải có CSS chặn
+render. Ba mốc độ trễ CSS, mỗi mốc ba lượt:
+
+| CSS chặn render trễ | hero có `lazy` phát lúc | hero không `lazy` phát lúc |
+|---|---|---|
+| 0ms | 873 · 876 · 877 | 436 · 450 · 463 |
+| 600ms | 1.091 · 1.092 · 1.111 | 448 · 451 · 460 |
+| 1.200ms | 1.700 · 1.708 · 1.717 | 445 · 454 · 460 |
+
+Cột trái bám theo chuỗi chặn render, cột phải đứng yên. Tính theo trung vị: từ 600 lên 1.200ms,
+cột trái cộng thêm 616ms cho 600ms trễ thêm — bám gần như một đổi một. Từ 0 lên 600ms chỉ cộng
+216ms, vì ở mốc 0 đường tới hạn không phải CSS mà là dựng DOM và chạy lượt bố cục đầu dưới CPU
+×4: 876ms là sàn, không phải một đại lượng tỉ lệ.
+
+928ms chênh LCP tách được làm hai phần, cộng lại đúng:
+
+- **641ms** phát muộn hơn: 1.092 so với 451.
+- **292ms** tải lâu hơn: 2.173 so với 1.881. Vì hero khởi hành lúc 1.092ms, đúng lúc hai ảnh thu
+  nhỏ cũng khởi hành, nên nó phải chia đường truyền ngay từ đầu; ở bản không `lazy` nó có riêng
+  đường truyền suốt 670ms đầu.
+
+641 + 292 = 933ms, so với 928ms đo được — lệch 5ms, dưới mức phân giải của phép đo.
+
+Còn cái bẫy. Bỏ `lazy` khỏi **cả 41 ảnh**: hero vẫn phát đúng giờ, mà LCP lên **4.280 · 4.284 ·
+4.264ms**.
+
+| | LCP | hero phát | hero tải mất | ảnh thu nhỏ được tải |
+|---|---|---|---|---|
+| Bỏ `lazy` ở mọi ảnh | **4.280 · 4.284 · 4.264** | 462 · 458 · 447 | 3.811 · 3.807 · 3.809 | **40 / 40** |
+
+Hero phát lúc 458ms, chênh 7ms so với bản đúng — tức bản vá đã làm đúng phần nó định làm. Toàn
+bộ 1.932ms tệ đi nằm ở chỗ **tải lâu hơn**: 3.809 so với 1.881, chênh 1.928ms. Quy ra băng thông
+hiệu dụng mà riêng ảnh hero nhận được: 43.358 / 1,881 = **23.050** byte/s, so với 43.358 / 3,809
+= **11.383** byte/s — còn 49,4%. 40 ảnh thu nhỏ kéo thêm 823.600 byte vào cùng một đường
+50.000 byte/s, và hero chỉ còn một phần trong đó; cách chúng chia nhau chỗ là chuyện của
+`CDH-03-01`.
+
+### Cách chứng minh
+
+**1. Xác nhận phần tử LCP trước khi đọc con số LCP.** Đây là bước bị bỏ nhiều nhất và là bước đã
+làm hỏng lượt đo đầu của chính bài này: ở một bố cục khác, phần tử LCP hoá ra là ảnh thu nhỏ đầu
+tiên chứ không phải hero, nên mọi kết luận rút ra đều nói về nhầm ảnh.
+
+```ts
+new PerformanceObserver((ds: PerformanceObserverEntryList) => {
+  for (const e of ds.getEntries() as LargestContentfulPaint[])
+    console.log(Math.round(e.startTime), e.element?.id, e.url, Math.round(e.size));
+}).observe({ type: 'largest-contentful-paint', buffered: true });
+```
+
+`buffered: true` là bắt buộc — LCP bắn sớm, observer đăng ký muộn sẽ không thấy gì và con số ra 0.
+
+**2. Đọc thời điểm **phát** request, đừng đọc thời gian tải.** Hai đại lượng khác nhau và chỉ đại
+lượng thứ nhất phân biệt được `lazy` với không `lazy`. Ở bảng trên, thời gian tải của hai cấu
+hình gần bằng nhau (2.173 so với 1.881) trong khi thời điểm phát chênh 641ms. Nhìn cột "Time"
+trong Network panel thì thấy hai con số gần nhau và kết luận ngược.
+
+**3. Đổi độ trễ của CSS chặn render rồi đo lại.** Đây là phép thử nhân quả: nếu `lazy` thật sự
+chờ bố cục thì thời điểm phát phải **bám theo** CSS, còn bản không `lazy` phải đứng yên. Bảng ba
+mốc ở trên cho đúng hình đó. Không bám theo thì giả thuyết sai và phải đi tìm chỗ khác.
+
+**4. Đếm số ảnh thật sự được tải.** Trong Network panel, lọc `Img`. Ở bản đúng: 2 trên 40 ảnh thu
+nhỏ. Ở bản bỏ `lazy` toàn bộ: 40 trên 40. Con số này là cách duy nhất tách "hero phát muộn" khỏi
+"hero bị tranh băng thông" — hai chế độ hỏng có cùng triệu chứng LCP cao.
+
+**5. Chạy ba lượt, mỗi lượt một hồ sơ trình duyệt sạch.** Ảnh nằm trong cache HTTP là mọi số đo
+vô nghĩa. Ba lượt ở đây chênh nhau dưới 20ms ở cả bốn cấu hình; nếu ba lượt chênh nhau hàng trăm
+ms thì cache hoặc throttling chưa được đặt lại giữa các lượt.
+
+### Cách sửa
+
+Ảnh LCP không bao giờ mang `loading="lazy"`. Bỏ thuộc tính ấy **chỉ ở hero**, giữ nguyên ở 40 ảnh
+dưới màn hình:
+
+```html
+<img id="hero" class="hero" src="/anh/hero.png" width="390" height="520" fetchpriority="high">
+<div class="luoi"><img class="thumb" src="/anh/t0.png" loading="lazy"> …</div>
+```
+
+Đo được LCP 2.340 · 2.348 · 2.352ms, hero phát lúc 448–460ms, vẫn chỉ 2 trên 40 ảnh thu nhỏ được
+tải. So với 3.276ms ban đầu là bớt **928ms**.
+
+Về `fetchpriority="high"`: đo được 2.364 · 2.264 · 2.248ms. Trung vị nhích 84ms so với bản chỉ bỏ
+`lazy`, nhưng hai dải số **chồng lên nhau** (2.248–2.364 so với 2.340–2.352), nên trên trang này
+không tách được phần lợi của nó khỏi nhiễu đo. Giữ lại vì nó đúng về nguyên tắc và không tốn gì,
+nhưng đừng ghi vào báo cáo như một khoản tiết kiệm đã đo được. Nó chỉ tách ra khỏi nhiễu khi có
+nhiều request cùng tranh nhau ngay từ đầu.
+
+Chặn lỗi tái diễn bằng một phép kiểm trên HTML đã dựng, chứ không bằng quy ước trong code review:
+ảnh đầu tiên trong `<body>` không được có `loading="lazy"`.
+
+### Vì sao cách sửa hiển nhiên lại sai
+
+**Bỏ `loading="lazy"` khỏi mọi ảnh.** Trông như bản vá tổng quát của cùng một lỗi, và nó chữa
+đúng phần đã hỏng — hero phát lúc 458ms, chênh 7ms so với bản đúng. Rồi 40 ảnh dưới màn hình,
+823.600 byte, cùng khởi hành với hero và ăn mất một nửa băng thông hiệu dụng của nó. LCP ra
+**4.280ms**: tệ hơn bản đúng 1.932ms, và tệ hơn cả bản chưa sửa 1.004ms. Bản vá này đặc biệt khó
+bắt vì mọi phép kiểm "hero có `lazy` không" đều xanh.
+
+**Nén ảnh hero nhỏ hơn nữa.** Ảnh đã 43KB; giảm còn 20KB tiết kiệm phần tải, không đụng tới 641ms
+phát muộn, mà 641ms mới là hơn hai phần ba chỗ chênh. Đây là lý do phải đọc thời điểm phát trước
+khi tối ưu.
+
+**Thêm `<link rel="preload">` cho ảnh hero mà giữ nguyên `lazy`.** Có cứu được, vì preload đi qua
+preload scanner. Nhưng nó để lại một thẻ `img` mang `lazy` mâu thuẫn với một thẻ `link` nói
+"tải ngay", và người sửa sau sẽ tin thẻ nào cũng được. Nó còn kéo theo đúng cái bẫy của
+`CDH-04-05` nếu `as` khai sai. Bỏ `lazy` rẻ hơn và không thêm chỗ để sai.
+
+**Dời `<link rel="stylesheet">` xuống cuối body cho hết chặn render.** Bố cục tính sớm hơn nên
+request `lazy` đi sớm hơn thật — đo ở mốc CSS trễ 0ms thì hero phát lúc 876ms thay vì 1.092ms.
+Vẫn muộn hơn 425ms so với bỏ `lazy`, vì sàn 876ms là chi phí dựng DOM và lượt bố cục đầu chứ
+không phải chi phí của CSS. Đổi lại trang nháy nội dung chưa có style.
+
+### Đánh đổi
+
+- Bỏ `lazy` ở hero là đánh đổi có lợi một chiều ở trang này, nhưng nó chỉ đúng khi biết chắc ảnh
+  nào là LCP. Trang có hero đổi theo A/B test hoặc theo kích thước màn hình thì "ảnh đầu tiên"
+  không còn là ảnh LCP, và phép kiểm trong CI sẽ giữ đúng một quy ước đã sai.
+- `fetchpriority="high"` là tài nguyên có hạn: đánh dấu nhiều thứ là ưu tiên cao thì không thứ
+  nào được ưu tiên. Ở đây phần lợi chưa tách được khỏi nhiễu, nên đừng lấy nó làm lý do dán thêm
+  thuộc tính này lên các ảnh khác.
+- Giữ `lazy` cho 40 ảnh thu nhỏ đổi LCP lấy trải nghiệm cuộn: người cuộn nhanh sẽ thấy ô trống.
+  Muốn cả hai thì phải đặt chỗ sẵn bằng `width`/`height` và một nền giữ chỗ.
+
+### Câu đào sâu
+
+- "`loading="lazy"` có nghĩa là ảnh ngoài màn hình thì không tải, đúng không?" Chỗ hay gãy: coi nó
+  là công tắc nhị phân. Đo được trên cùng trang ấy: mạng 5MB/s RTT 20ms thì **0 trên 40** ảnh thu
+  nhỏ được tải; mạng 50KB/s RTT 400ms thì **2 trên 40**. Ngưỡng khoảng cách của trình duyệt **nới
+  rộng ra khi mạng chậm**, để bù độ trễ. Hệ quả thực tế: không tái hiện được hành vi `lazy` trên
+  đường truyền của máy dev, và một phép kiểm đếm số ảnh tải về sẽ cho kết quả khác nhau giữa CI
+  và máy thật.
+- "LCP đo được 2,3 giây mà người dùng vẫn kêu chậm thì đọc tiếp chỗ nào?" Chỗ hay gãy: dừng ở
+  con số LCP. Tách LCP thành ba khúc bằng chính các mốc ở trên: phát request lúc nào, tải mất bao
+  lâu, và vẽ lúc nào. Ở bảng đo này khúc "tải" chiếm 1.881 trên 2.348ms; ảnh nhỏ đi sẽ giúp.
+  Ở bản có `lazy` thì khúc "phát muộn" chiếm 641ms và nén ảnh không giúp gì.
+- "Vì sao thêm `lazy` cho ảnh hero lại là thay đổi *duy nhất* mà LCP vẫn tệ đi đúng 928ms, trong
+  khi kích thước file không đổi?" Chỗ hay gãy: nghĩ LCP là hàm của byte. LCP là mốc thời gian của
+  lần vẽ cuối cùng cho phần tử lớn nhất, nên nó cộng cả quãng **trước khi** byte đầu tiên rời
+  server. Thuộc tính này không đổi byte nào, nó đổi thời điểm bắt đầu.
+
+### Nối với
+
+- `CDH-04-05` — cùng chỗ trong chuỗi tải: ở đây một thuộc tính làm request đi muộn, ở đó một thẻ
+  `preload` sai làm cùng một file đi hai lần.
+- `CDH-03-10` — cái bẫy của câu này chính là tình huống của câu kia: 40 ảnh cùng phát một lúc.
+- `CDH-03-01` — cách 41 request chia nhau đường truyền; phần băng thông hiệu dụng của hero giảm
+  một nửa là hệ quả trực tiếp của trần kết nối ở đó.
+- Câu 85 và Câu 89 trong giáo án.
+
+## CDH-04-05: Thêm `preload` cho font, Network hiện hai dòng cùng một file, và font tới muộn hơn cả lúc chưa preload
+
+### Tình huống
+
+Bảng điều phối kho, font riêng **138.848** byte, nạp qua `@font-face` trong file CSS chặn render.
+Một PR thêm preload cho font để nó đi sớm:
+
+```html
+<link rel="preload" href="/kho.ttf" as="font">
+<link rel="stylesheet" href="/app.css">
+```
+
+```css
+@font-face { font-family: Kho; src: url('/kho.ttf') format('truetype'); font-display: swap; }
+```
+
+Network panel hiện **hai dòng** `kho.ttf`, cả hai đều ghi 139.148 byte. Access log của server cũng
+ghi hai lượt. Console có cảnh báo, nguyên văn:
+
+```
+A preload for 'http://kho.noi-bo.vn/kho.ttf' is found, but is not used because the request
+credentials mode does not match. Consider taking a look at crossorigin attribute.
+```
+
+Font ở đây đi qua một middleware đặt `Cache-Control: no-store` cho mọi response.
+
+Đo trên hồ sơ 50.000 byte/s, RTT 400ms, ba lượt mỗi cấu hình, lấy `document.fonts.ready`:
+
+| | Dòng ở Network | Server nhận | `fonts.ready` |
+|---|---|---|---|
+| Có preload thiếu `crossorigin` | **2** | **2** | **6.431 · 6.423 · 6.429** |
+| Preload đúng (`as="font" crossorigin`) | 1 | 1 | 3.642 · 3.666 · 3.669 |
+| Không preload gì cả | 1 | 1 | 4.057 · 4.063 · 4.121 |
+
+### Câu hỏi
+
+Cùng một URL, cùng một file, vì sao trình duyệt tải hai lần? Vì sao 2.763ms tệ đi so với bản
+preload đúng lại gần đúng bằng thời gian tải **một** lần cái font ấy? Và nếu gỡ thẻ `preload` đi
+cho hết cảnh báo thì `fonts.ready` thành bao nhiêu?
+
+### Thực sự đang xảy ra gì
+
+Một request font do `@font-face` phát ra **luôn** đi ở chế độ CORS, kể cả cùng origin. Đo được ở
+header mà server nhận: `Sec-Fetch-Mode: cors`, `Sec-Fetch-Dest: font`, và có `Origin`.
+
+`<link rel="preload" as="font">` **không** kèm `crossorigin` phát ra một request khác hẳn:
+`Sec-Fetch-Mode: no-cors`, không có `Origin`. Trình duyệt giữ kết quả preload trong một danh sách
+riêng và khớp nó với request sau theo nhiều tiêu chí, trong đó có chế độ credentials. Hai chế độ
+không khớp thì bản preload bị bỏ, request font đi lại từ đầu — đúng câu mà Console nói.
+
+Khai sai `as` cũng ra hai dòng, vì cùng một lý do: thứ được ghim không cùng loại với thứ được
+hỏi. Đo được ba biến thể hỏng, cả ba đều ra 2 dòng:
+
+| `<link rel="preload" …>` | Header mà server nhận | Số dòng |
+|---|---|---|
+| `as="font"` (thiếu `crossorigin`) | `mode=no-cors dest=font`, không `Origin` | 2 |
+| `as="fetch" crossorigin` | `mode=cors dest=empty` | 2 |
+| `as="style"` | `mode=no-cors dest=style`, không `Origin` | 2 |
+| `as="font" type="font/ttf" crossorigin` | `mode=cors dest=font`, có `Origin` | **1** |
+
+Chỉ biến thể thiếu `crossorigin` sinh cảnh báo về credentials mode. Cả ba biến thể hỏng đều sinh
+cảnh báo thứ hai, nguyên văn:
+
+```
+The resource http://kho.noi-bo.vn/kho.ttf was preloaded using link preload but not used within
+a few seconds from the window's load event. Please make sure it has an appropriate `as` value
+and it is preloaded intentionally.
+```
+
+Về 2.763ms. Tải 139.148 byte ở 50.000 byte/s mất 2.783ms. Chênh lệch giữa trung vị hai cấu hình
+là 6.429 − 3.666 = **2.763ms** — tức đúng bằng một lần tải nữa, lệch 20ms, tức 0,7%. Bản preload
+về xong rồi bị vứt, và font phải tải lại từ đầu.
+
+**Chỗ này phụ thuộc `Cache-Control`, và đây là phần dễ kết luận sai nhất.** Đo lại cùng kịch bản
+với font trả `Cache-Control: public, max-age=31536000`:
+
+| `Cache-Control` của font | Dòng ở Network | Server nhận | `transferSize` hai dòng | `fonts.ready` |
+|---|---|---|---|---|
+| `no-store` | 2 | **2** | 139.148 + **139.148** | 6.423–6.431 |
+| `max-age=31536000` | 2 | **1** | 139.148 + **0** | 3.639–3.642 |
+
+Cache được thì dòng thứ hai lấy từ disk cache, `transferSize` bằng **0**, và server chỉ thấy một
+lượt. Hai dòng ở Network vẫn còn, cảnh báo vẫn còn, mà thiệt hại thật chỉ còn 9ms so với bản
+preload đúng (3.641 so với 3.632) — dưới mức đáng đặt tên cho một cơ chế. Nói cách khác: **"hai
+dòng ở Network" không phải "tải hai lần"**. Cột quyết định là Size, hoặc `transferSize`.
+
+### Cách chứng minh
+
+**1. Đọc cột Size, đừng đếm số dòng.** Hai dòng mà dòng thứ hai ghi "(disk cache)" hoặc
+`transferSize` 0 thì không có byte nào bị tải lại và toàn bộ thiệt hại chỉ là một bản preload bị
+phí. Hai dòng mà cả hai đều ghi 139.148 byte mới là tải hai lần.
+
+```ts
+const ds = performance.getEntriesByType('resource') as PerformanceResourceTiming[];
+for (const e of ds.filter((x) => x.name.endsWith('/kho.ttf')))
+  console.log(e.initiatorType, e.transferSize, e.decodedBodySize);
+```
+
+Ra `link 139148 138848` rồi `css 0 138848` là dòng thứ hai lấy từ cache.
+
+**2. Đối chiếu với access log của server.** Đây là phép kiểm hai chiều cho bước 1: cache được thì
+server thấy 1 lượt, không cache được thì thấy 2. Đo được đúng như vậy ở cả ba lượt của mỗi cấu
+hình.
+
+**3. So header của hai request.** Chỗ lệch nằm ở `Sec-Fetch-Mode` và sự có mặt của `Origin`, chứ
+không nằm ở URL. Request preload `no-cors`, request font `cors`. Nhìn hai dòng trong Network thấy
+cùng một URL thì không phân biệt được gì; mở tab Headers của từng dòng mới thấy.
+
+**4. Đọc nguyên văn cảnh báo ở Console, đừng đọc lướt.** Hai câu cảnh báo nói hai chuyện khác
+nhau: câu về "credentials mode" chỉ đúng chỗ thiếu `crossorigin`; câu về "not used within a few
+seconds" chung cho mọi kiểu không khớp, kể cả trường hợp preload một file thật sự không ai dùng.
+Lẫn hai câu này là đi sửa nhầm thuộc tính.
+
+**5. Đo `document.fonts.ready` với mạng bị chặn, ba lượt.** Không chặn mạng thì mọi cấu hình ra
+12–27ms và không phân biệt được gì — chỗ chênh nằm trong thời gian truyền, mà trên localhost thì
+thời gian truyền gần bằng 0. Đây là lý do lỗi này sống sót qua mọi lần kiểm trên máy dev.
+
+### Cách sửa
+
+Preload font thì phải đủ cả ba: `as="font"`, `type` đúng định dạng, và `crossorigin`. Thiếu
+`crossorigin` là hỏng kể cả khi font cùng origin:
+
+```html
+<link rel="preload" href="/kho.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="stylesheet" href="/app.css">
+```
+
+Đo được: 1 dòng ở Network, server nhận 1 lượt, `fonts.ready` 3.642 · 3.666 · 3.669ms — bớt
+2.763ms so với bản hỏng, và bớt 397ms so với không preload gì.
+
+Sửa luôn `Cache-Control` của font. `no-store` cho một file bất biến có tên cố định là sai độc
+lập với chuyện preload, và nó chính là thứ biến "một bản preload bị phí" thành "tải hai lần".
+Đặt `public, max-age=31536000, immutable` và gắn hash vào tên file.
+
+Muốn chặn tái diễn thì kiểm trên HTML đã dựng, không kiểm bằng quy ước: mọi
+`<link rel="preload" as="font">` phải có `crossorigin`. Đây là quy tắc viết được thành một dòng
+grep và không có ngoại lệ.
+
+### Vì sao cách sửa hiển nhiên lại sai
+
+**Gỡ thẻ `preload` đi cho hết cảnh báo.** Console sạch, Network còn một dòng, mọi dấu hiệu của sự
+cố biến mất. Đo được `fonts.ready` **4.057 · 4.063 · 4.121ms**, so với 3.642 · 3.666 · 3.669ms
+của bản preload đúng — muộn hơn **397ms** tính theo trung vị. Cảnh báo đang chỉ vào một thuộc
+tính thiếu, không chỉ vào thẻ `preload`; gỡ thẻ là chữa triệu chứng bằng cách vứt luôn thứ đang
+cần sửa.
+
+**Thêm `crossorigin` cho mọi thẻ `preload` trong trang.** Đúng cho font, sai cho phần còn lại:
+một `<link rel="preload" as="script" crossorigin>` trỏ tới script cùng origin sẽ phát request
+CORS trong khi thẻ `<script>` thường phát no-cors — cùng cơ chế không khớp, chỉ đảo chiều, và
+lần này chính bản vá tạo ra hai dòng. Quy tắc đúng hẹp hơn: `crossorigin` là bắt buộc cho font,
+còn với các loại khác nó phải khớp với cách tài nguyên được dùng.
+
+**Chỉ sửa `Cache-Control` thành `max-age` dài rồi coi như xong.** Nó xoá được phần tốn byte:
+dòng thứ hai còn 0 byte, server chỉ nhận một lượt, `fonts.ready` về 3.641ms. Nhưng bản preload
+vẫn bị vứt ở mọi lượt tải đầu tiên của mỗi người dùng — lượt duy nhất mà preload sinh ra để phục
+vụ — và hai dòng cùng cảnh báo vẫn còn nguyên để làm rối người đọc sau. Nó che sự cố chứ không
+sửa.
+
+**Đổi sang `font-display: block` cho "font hiện đúng ngay từ đầu".** Không liên quan tới hai
+dòng ở Network, và đổi một trang hiện chữ bằng font dự phòng thành một trang hiện **ô trống**
+suốt quãng chờ — ở bản hỏng là hơn 6 giây.
+
+### Đánh đổi
+
+- Preload font đẩy font lên tranh chỗ với những thứ khác trong chuỗi tải. Trang này chỉ có một
+  font nên không thấy; trang có bốn font mà preload cả bốn thì 4 × 138KB chen vào trước CSS và
+  ảnh, và mỗi file chiếm một trong sáu kết nối của `CDH-03-01`.
+- `crossorigin` bắt font phải có `Access-Control-Allow-Origin`, kể cả cùng origin. CDN thiếu
+  header ấy thì font **hỏng hẳn** chứ không phải chậm — đắt hơn hẳn lỗi đang sửa, nên phải kiểm
+  header trước khi thêm thuộc tính.
+- `font-display: swap` giữ cho chữ hiện ngay bằng font dự phòng, nên 6,4 giây ở trên **không**
+  chặn nội dung; cái giá là một lần nhảy chữ khi font về. Số đo ở đây là `document.fonts.ready`,
+  không phải LCP — đừng đem nó đi báo cáo như một khoản LCP.
+
+### Câu đào sâu
+
+- "Network hiện hai dòng cùng một URL thì luôn là tải hai lần chứ?" Chỗ hay gãy: đếm dòng thay vì
+  đọc byte. Đo được: cùng một lỗi, font `no-store` cho 139.148 + 139.148 byte và server nhận 2
+  lượt; font `max-age` một năm cho 139.148 + 0 byte và server nhận 1 lượt. Hai dòng là dấu hiệu
+  preload không được dùng; nó chưa nói gì về byte.
+- "Font cùng origin thì cần `crossorigin` làm gì?" Chỗ hay gãy: nghĩ CORS chỉ liên quan tới khác
+  origin. Request font do `@font-face` phát ra luôn ở chế độ CORS — đo được `Sec-Fetch-Mode: cors`
+  và có `Origin` ngay trên cùng một origin. Thẻ preload phải khớp chế độ ấy, nên `crossorigin` ở
+  đây là để **khớp**, không phải để xin quyền.
+- "Vì sao lỗi này không bao giờ lộ ra trên máy dev?" Chỗ hay gãy: tin rằng đã kiểm. Đo được trên
+  localhost không chặn mạng: mọi cấu hình cho `fonts.ready` 12–27ms, và ba lượt của cùng một cấu
+  hình chênh nhau tới 10ms — dải nhiễu nuốt trọn chỗ chênh. Hai dòng ở Network thì vẫn hiện, nên
+  dấu hiệu duy nhất bắt được trên máy dev là **đếm dòng và đọc Console**, không phải đo thời gian.
+
+### Nối với
+
+- `CDH-04-04` — cùng chuỗi tải và ngược chiều nhau: ở đó một thuộc tính làm request đi muộn, ở
+  đây một thẻ `preload` sai làm request đi hai lần mà không sớm hơn.
+- `CDH-03-01` — mỗi file preload chiếm một trong sáu kết nối; preload nhiều font một lúc là tự
+  dựng lại cảnh nghẽn ở đó.
+- `CDH-03-06` — cùng chủ đề khoá cache quyết định request có đi tới server hay không; ở đó service
+  worker trả, ở đây disk cache trả.
+- Câu 57 và Câu 85 trong giáo án.
