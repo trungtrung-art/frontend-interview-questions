@@ -12,9 +12,10 @@ nhân quả đúng.
 |---|---|---|
 | [01-react-render.md](./01-react-render.md) | React render và cập nhật | 12 |
 | [02-bo-nho.md](./02-bo-nho.md) | Bộ nhớ | 9 |
+| [03-mang-bat-dong-bo.md](./03-mang-bat-dong-bo.md) | Mạng và bất đồng bộ | 5 |
 
-Năm mảng còn lại — mạng và bất đồng bộ, tải trang và bundle, pipeline dựng hình,
-realtime và nhiều tab, build và deploy — sẽ thêm theo từng đợt.
+Bốn mảng còn lại — tải trang và bundle, pipeline dựng hình, realtime và nhiều tab,
+build và deploy — sẽ thêm theo từng đợt.
 
 ## Mở Chrome Task Manager
 

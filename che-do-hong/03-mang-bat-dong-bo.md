@@ -61,8 +61,8 @@ Sáu vòng long-poll giữ đủ sáu chỗ, mỗi chỗ suốt 30 giây. Reques
 nằm trong hàng đợi của socket pool: **chưa một byte nào rời khỏi máy**. Server chỉ nhận được nó
 khi vòng long-poll đầu tiên chạm mốc 30 giây và trả 204. Người dùng bấm ở giây thứ 0,6 của chu kỳ
 nên quãng chờ còn lại là 30.000 − 600 = **29.400ms**, và quãng ấy nằm trọn trong hai mục đầu của
-tab Timing: Queueing 0,6 cộng Stalled 29.397 ra 29.397,6ms. Chênh 2,4ms so với phép trừ, và chênh
-này đổi dấu giữa các lần đo — sai số đồng hồ giữa hai đầu, không đủ để quy cho cơ chế nào. Năm mục
+tab Timing: Queueing 0,6 cộng Stalled 29.397 ra 29.397,6ms. Chênh khoảng 2ms so với phép trừ —
+dưới ngưỡng phân giải của hai đồng hồ đang so với nhau, không đủ để quy cho cơ chế nào. Năm mục
 còn lại chỉ chạy **sau** khi đã có chỗ: 0,2 + 1,1 + 0,1 + 34 + 12 = 47,4ms. Cộng hết ra
 29.445,0ms, tức 29,45 s ở cột Time.
 
@@ -574,7 +574,7 @@ Kho báo bug trước và báo dai nhất nên cả đội gọi đây là "lỗ
 
 Người dùng bấm một lần, client báo thất bại, mà server ghi hai phiếu. Ai đã gửi request thứ hai,
 vì sao phiếu vẫn được tạo dù client đã ngắt kết nối, và vì sao 100 phiếu trùng ấy lại chia ra 40
-ở kho với 60 ở văn phòng — tức chỗ mạng nhanh hơn bảy lần đóng góp nhiều hơn?
+ở kho với 60 ở văn phòng — tức chỗ đường truyền nhanh hơn hẳn lại đóng góp nhiều hơn?
 
 ### Thực sự đang xảy ra gì
 
