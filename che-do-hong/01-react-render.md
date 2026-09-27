@@ -388,6 +388,8 @@ chung gọi `setError` thì mỗi ký tự gõ sẽ nháy một lần "Lỗi m�
 - `CDH-01-04` — StrictMode chạy effect hai lần chính là bài kiểm cho cleanup ở đây.
 - `CDH-01-01` — cùng chủ đề deps: ở đó object mới làm React tưởng đã đổi, ở đây deps đổi thật và
   vấn đề nằm ở phần dọn dẹp.
+- `CDH-03-02` — chỗ hỏng tiếp theo sau khi vá xong ở đây: `abort()` sinh `AbortError`, và nhánh
+  `catch` chung đọc nó thành lỗi thật rồi báo cho người dùng.
 - Câu 11 và Câu 12 trong giáo án.
 
 ## CDH-01-04: Bộ đếm lượt xem tăng 2 mỗi lần mở bài, nhưng chỉ ở máy dev
@@ -524,6 +526,8 @@ nguyên khi đổi route) thì effect chạy lại, `done.current` đã là `tru
   vào trang, trước cả khi người dùng rời đi.
 - `CDH-02-06` — cũng lượt chạy đôi ấy, nhưng thứ bị nhân đôi là mục trong blob URL store; cleanup
   không thu hồi thì mỗi lần mount ở dev bỏ lại gấp đôi.
+- `CDH-03-04` — cùng khoá khử trùng dùng ở đây, nhìn từ phía mạng: ở đó nó là bản vá chính cho
+  bản ghi trùng, kèm cái bẫy sinh khoá mới cho mỗi lần thử làm khoá thành vô nghĩa.
 - Câu 35 và Câu 40 trong giáo án.
 
 ## CDH-01-05: Không ai chạm vào trang, tab vẫn ăn 70% CPU và Profiler đếm 412 commit trong 3 giây
@@ -1107,6 +1111,8 @@ sai thay vì tách hai phần đó ra.
   chứ không phải bằng payload sai, và phải so Shallow Size với Retained Size mới thấy.
 - `CDH-02-01` — cùng object `Context` của V8: ở đó closure không giữ giá trị cũ mà giữ nguyên một
   cây DOM đã gỡ.
+- `CDH-03-11` — cùng hình dạng "gửi đi trạng thái lúc mở tài liệu", hai nguyên nhân khác hẳn: ở
+  đây closure bắt mất giá trị cũ, ở đó payload đủ trường nhưng không mang phiên bản nào.
 - Câu 40 và Câu 6 trong giáo án.
 
 ## CDH-01-09: Gõ một ký tự vào ô lọc, Ranked chart đếm 312 component trong một commit

@@ -130,7 +130,8 @@ Sáu chỗ bị giữ còn một, năm chỗ còn lại trả về cho mọi req
 không phụ thuộc hạ tầng.
 
 Bật HTTP/2 ở tầng edge thì giới hạn biến mất hẳn — đo được 10 long-poll đồng thời trên một kết
-nối, Stalled 0,2ms. Nếu chưa bật được ngay thì đặt trần số long-poll đồng thời ở **2**, để lại 4
+nối, Stalled 0,2ms. Nhưng trần vừa gỡ cũng đang che cho server: bỏ nó thì trang phát bao nhiêu
+request là ra tới nơi bấy nhiêu — điều kiện sinh ra `CDH-03-10`. Nếu chưa bật được ngay thì đặt trần số long-poll đồng thời ở **2**, để lại 4
 chỗ, và cho các widget ít quan trọng dùng chung dữ liệu của vòng chung.
 
 ### Vì sao cách sửa hiển nhiên lại sai
@@ -184,6 +185,8 @@ nhiều. Chi phí dữ liệu cũng tăng.
   sót là một ứng viên chiếm chỗ trong sáu kết nối.
 - `CDH-03-06` — cùng dấu hiệu "có dòng ở Network, không có dòng ở log server"; phân định bằng
   `Stalled`, service worker trả thì nó gần 0.
+- `CDH-03-10` — bản vá của câu này là điều kiện của câu kia: gỡ trần 6 thì 40 request ra tới
+  server cùng lúc và gateway trả 429.
 - Câu 80 và Câu 100 trong giáo án.
 
 ## CDH-03-02: Rời trang giữa chừng, Sentry ghi 1.240 `AbortError` mỗi ngày và người dùng thấy toast "Tải thất bại" khi bấm Back
@@ -1345,6 +1348,8 @@ triển khai chứ không phải sau.
   gì mà client tưởng đã gửi.
 - `CDH-03-09` — cũng là đọc Network panel rồi kết luận sai; ở đó dòng đang bay thật, ở đây dòng
   chưa bao giờ bay.
+- Không có liên kết sang giáo án: giáo án chưa có câu nào về `sendBeacon`, `pagehide` hay
+  `visibilitychange`. Ghi ra để biết chỗ trống này là cố ý, và để ai mở rộng giáo án biết chỗ thiếu.
 
 ## CDH-03-08: Bật công tắc thấy đổi ngay, 503ms sau nó nhảy về cũ, và chỉ khi hai lần bấm cách nhau dưới 602ms
 

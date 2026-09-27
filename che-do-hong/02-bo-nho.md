@@ -560,6 +560,8 @@ từ việc callback bắt `rows`.
   với kết thúc ở nút native.
 - `CDH-01-04` — StrictMode gọi effect hai lần ở dev; ở đây nó nhân đôi số timer mồ côi ngay lúc
   vào trang.
+- `CDH-03-01` — 240 request mỗi phút ấy phải chen qua cùng một ngân sách 6 kết nối mỗi origin,
+  nên timer mồ côi làm chậm cả những request người dùng đang chờ.
 - Câu 17 và Câu 90 trong giáo án.
 
 ## CDH-02-04: Bộ nhớ tăng đúng 3,4MB mỗi lần mở một lô hàng, và không có node detached nào
