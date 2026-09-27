@@ -27,8 +27,20 @@ const MIN_CHARS = 2500;
  *
  * Việc của dòng cảnh báo là nêu câu vượt khoảng ra để người đọc tự phán: hỏi nó
  * có chỗ nào độn chữ không, đừng hỏi cắt sao cho vừa số.
+ *
+ * Nới từ 9.500 lên 10.500 sau đợt 4. Lý do không phải "câu cứ dài dần thì cứ nới":
+ * một lượt review đo mật độ nội dung (ký tự chia cho số bước chứng minh + số bẫy +
+ * số câu đào sâu) qua cả bốn mảng và thấy mảng 4 dài nhất theo ký tự nhưng TIẾT
+ * KIỆM NHẤT theo mật độ, còn mục "Tình huống" của nó ngắn đi 10% trong khi mang
+ * thêm 40% con số. Phần dài ra là bảng số đo, không phải văn xuôi.
+ *
+ * Mật độ ấy đã được cân nhắc để thay hẳn phép đếm ký tự ở đây, và bị loại: nó phụ
+ * thuộc vào việc dò đúng quy ước trình bày của từng mảng, nên một mảng đánh số
+ * bước theo kiểu khác sẽ bị kêu vì định dạng chứ không vì độn chữ. Đếm ký tự thì
+ * thô nhưng bền. Mật độ in ra ở `--stats` làm thông tin cho người phán, không làm
+ * cổng chặn.
  */
-const MAX_CHARS = 9500;
+const MAX_CHARS = 10500;
 
 /**
  * Tách một file thành danh sách câu, bỏ qua heading nằm trong khối code.
@@ -228,11 +240,35 @@ if (process.argv.includes('--links')) {
 }
 
 if (process.argv.includes('--stats')) {
-  console.log('\nSố ký tự mỗi câu:');
+  /**
+   * Mật độ: ký tự chia cho số đơn vị nội dung (bước chứng minh + bẫy + câu đào sâu).
+   * Con số thô, phụ thuộc cách mỗi mảng đánh số bước — đọc theo thứ hạng trong cùng
+   * một mảng thì có nghĩa, so tuyệt đối giữa hai mảng thì không. Câu nào vừa nhiều
+   * ký tự vừa cao mật độ là chỗ đáng đọc lại tìm chữ độn.
+   */
+  const mucCua = (body, ten) => {
+    const a = body.indexOf('### ' + ten);
+    if (a < 0) return '';
+    const b = body.indexOf('\n### ', a + 1);
+    return body.slice(a, b < 0 ? body.length : b);
+  };
+  const matDo = q => {
+    const b = q.body.join('\n');
+    const buoc = (mucCua(b, 'Cách chứng minh').match(/^\*\*\d+\./gm) ?? []).length;
+    const bay = (mucCua(b, 'Vì sao cách sửa hiển nhiên lại sai')
+      .match(/^\s*(?:\*\*)?\d+\.|^\s*[-*]\s+\S/gm) ?? []).length;
+    const dao = (mucCua(b, 'Câu đào sâu').match(/^\s*[-*]\s+\S/gm) ?? []).length;
+    const dv = buoc + bay + dao;
+    return dv ? Math.round(b.length / dv) : null;
+  };
+
+  console.log('\nSố ký tự mỗi câu (và mật độ: chữ mỗi đơn vị nội dung):');
   let min = Infinity, max = -Infinity;
   for (const [id, q] of all) {
     const chars = q.body.join('\n').length;
-    console.log(`  ${id}: ${chars.toLocaleString()}`);
+    const md = matDo(q);
+    console.log(`  ${id}: ${String(chars.toLocaleString()).padStart(6)}`
+      + (md ? `   ${String(md).padStart(5)} chữ/đơn vị` : '   (không dò được đơn vị)'));
     min = Math.min(min, chars);
     max = Math.max(max, chars);
   }

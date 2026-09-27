@@ -16,8 +16,9 @@ mô hình nhân quả đúng. Tài liệu tiếng Anh đã có (`lydiahallie/jav
 
 ## Mục tiêu
 
-Đưa số câu chế độ hỏng từ 14 lên **58–72** (tổng của bảng đợt bên dưới), ở độ sâu 6.000–9.500 ký tự mỗi câu (đo bằng `node tools/check-che-do-hong.mjs
---stats`; mảng 1 đạt 6.036–8.026, mảng 2 đạt 8.477–9.453), tổ chức theo
+Đưa số câu chế độ hỏng từ 14 lên **58–72** (tổng của bảng đợt bên dưới), ở độ sâu 6.000–10.500 ký tự mỗi câu (đo bằng `node tools/check-che-do-hong.mjs
+--stats`; mảng 1 đạt 6.036–8.026, mảng 2 đạt 8.477–9.453, mảng 3 đạt 8.330–10.034,
+mảng 4 đạt 9.845–10.445), tổ chức theo
 mảng kỹ thuật. Điểm khác biệt không nằm ở số lượng câu mà ở **cách tổ chức**: sắp theo chế độ
 hỏng trong production, không sắp theo chủ đề.
 
@@ -34,6 +35,18 @@ còn làm lộ ra một mâu thuẫn logic vốn nằm im.
 
 Vậy nên: **đừng đặt trần chặt hơn khoảng trên trong brief của từng đợt.** Nếu một câu vượt
 khoảng, hỏi nó có chỗ nào độn chữ không — đừng hỏi làm sao cắt cho vừa số.
+
+Khoảng đã nới hai lần (8.500 → 9.500 → 10.500), nên cần nói rõ khi nào nới là chính đáng. Mỗi
+lần nới đều phải trả lời được câu "dài hơn hay dài dòng hơn" bằng số, không bằng cảm giác. Thước
+dùng được: **ký tự chia cho số đơn vị nội dung** (số bước chứng minh + số cái bẫy + số câu đào
+sâu). Đo qua bốn mảng thì mảng 4 dài nhất theo ký tự nhưng **tiết kiệm nhất** theo thước này, và
+mục "Tình huống" của nó còn ngắn đi 10% trong khi mang thêm 40% con số — phần dài ra là bảng số
+đo, không phải văn xuôi.
+
+Thước ấy **không** được dùng làm cổng chặn trong `check-che-do-hong.mjs`, vì nó phụ thuộc việc dò
+đúng quy ước đánh số bước của từng mảng: một mảng trình bày khác sẽ bị kêu vì định dạng chứ không
+vì độn chữ. Nó in ra ở `--stats` làm thông tin cho người phán. Đếm ký tự vẫn là cái kích, vì nó
+thô nhưng bền.
 
 ### Thế nào là xong (cho một câu)
 
