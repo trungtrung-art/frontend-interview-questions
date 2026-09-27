@@ -6,7 +6,7 @@ khuôn câu và cách dùng ở [README](./README.md).
 
 ---
 
-## CDH-04-01: Thêm một dòng import icon, chunk chính to thêm 357KB, và `sideEffects: false` làm mọi icon phình ra bằng cả cột
+## CDH-04-01: Thêm một dòng import icon, chunk chính to thêm 358KB, và `sideEffects: false` làm mọi icon phình ra bằng cả cột
 
 ### Tình huống
 
@@ -16,8 +16,8 @@ App quản lý kho nội bộ, webpack 5, `mode: 'production'`. Một PR thêm �
 import { Icon0042 } from 'bo-icon';
 ```
 
-Chunk chính trước PR **812.440** byte, sau PR **1.178.165** byte — to thêm **365.725** byte, tức
-357,2 KiB. Bundle analyzer chỉ gần trọn phần chênh ấy vào `bo-icon`.
+Chunk chính trước PR **812.440** byte, sau PR **1.179.049** byte — to thêm **366.609** byte, tức
+358,0 KiB. Bundle analyzer chỉ gần trọn phần chênh ấy vào `bo-icon`.
 
 `bo-icon` là bộ icon nội bộ, 1.200 icon, xuất bản dạng ESM, `package.json` **không** có trường
 `sideEffects`. Hình dạng của nó:
@@ -40,7 +40,8 @@ document.head.appendChild(the);
 ```
 
 Dựng lại trong một dự án tối thiểu chỉ có đúng dòng import ấy: **366.662** byte, gzip 108.498.
-Đếm trong file bundle ra **1.200** định danh `Icon####`.
+Cùng dự án ấy bỏ hẳn dòng import: **53** byte. Đếm trong file bundle ra **1.200** định danh
+`Icon####`.
 
 ### Câu hỏi
 
@@ -51,25 +52,27 @@ trên production hiện ra vuông 740×740 thay vì 16×16? Và vì sao khai
 
 ### Thực sự đang xảy ra gì
 
-Barrel không phải thủ phạm. Đo được: cùng một barrel 600 dòng `export ... from`, nếu mỗi module
-icon khai bằng object literal thuần thì bundle ra **356 byte** và chỉ còn 1 icon, không cần khai
-`sideEffects` gì cả — barrel ấy tree-shake sạch.
+Barrel không phải thủ phạm. Đo được: giữ nguyên barrel 1.201 dòng `export ... from`, chỉ đổi mỗi
+module icon sang khai bằng object literal thuần, thì bundle từ 366.662 tụt xuống **406 byte** mà
+không cần khai `sideEffects` gì cả — barrel ấy tree-shake sạch.
 
 Thủ phạm là **hình dạng của biểu thức được gán**. Mỗi icon là kết quả một lời gọi hàm ở phạm vi
 module: `taoIcon('Icon0042', '…')`. Bundler không chứng minh được một lời gọi hàm là thuần khiết
 — `taoIcon` có thể ghi vào registry, có thể đụng `document` — nên nó phải giữ lời gọi, và giữ lời
 gọi thì giữ luôn chuỗi path data đi kèm. Bộ icon thật nào cũng có hình dạng này.
 
-Bốn biến thể của cùng một thư viện 600 icon, cùng một webpack, cùng import một icon:
+Bốn biến thể dựng trên **đúng thư viện 1.200 icon ở trên** — cùng barrel 1.201 dòng, cùng
+`dang-ky.js`, cùng webpack, cùng một dòng import — chỉ đổi thân biểu thức được gán:
 
-| Thân của `export const IconXXXX =` | `sideEffects` | Byte | Số icon trong bundle |
+| Thân của `export const IconXXXX =` | `sideEffects` | Byte | Số icon còn trong bundle |
 |---|---|---|---|
-| `taoIcon('IconXXXX', '…')` | (không khai) | **183.088** | 600 |
-| `/*#__PURE__*/ taoIcon('IconXXXX', '…')` | (không khai) | 393 | 1 |
-| `{ ten: 'IconXXXX', d: '…' }` | (không khai) | 356 | 1 |
-| `taoIcon('IconXXXX', '…')` | `false` | 354 | 1 |
+| `taoIcon('IconXXXX', '…')` | (không khai) | **366.662** | 1.200 |
+| `/*#__PURE__*/ taoIcon('IconXXXX', '…')` | (không khai) | 967 | 1 |
+| `{ ten: 'IconXXXX', d: '…' }` | (không khai) | 406 | 0 |
+| `taoIcon('IconXXXX', '…')` | `false` | 590 | 1 |
 
-Ba cách cùng chữa được, và chúng nói cho ta biết trường `sideEffects` làm gì: nó **không** dạy
+Dòng object literal ra 0 vì biểu thức thuần khiết tới mức bundler gấp được cả icon **đang dùng**
+đi. Ba cách cùng chữa được, và chúng nói cho ta biết trường `sideEffects` làm gì: nó **không** dạy
 bundler đọc mã. Nó chỉ là lời hứa của tác giả thư viện, cho phép webpack bỏ cả module đi mà
 không cần đọc.
 
@@ -80,14 +83,24 @@ Con số 366.662 truy ra thế này. Dựng lại thư viện ở bốn cỡ, gi
 | Byte | 31.162 | 92.162 | 183.662 | 366.662 |
 
 Hiệu chia cho hiệu số icon ra **305 byte mỗi icon** ở cả ba khoảng, và phần dư cũng không đổi:
-100 × 305 + 662 = 31.162; 1.200 × 305 + 662 = 366.662. Một icon thật sự dùng tốn 305, còn
-1.199 icon thừa tốn 365.695 byte. Đó là 357,1 KiB, khớp với 365.725 byte chênh đo ở app thật.
+100 × 305 + 662 = 31.162; 1.200 × 305 + 662 = 366.662.
+
+Từ đó ra đúng con số app to thêm. Dự án tối thiểu không có dòng import nặng 53 byte, nên dòng
+import ấy tốn 366.662 − 53 = **366.609** byte, và nó chia làm ba phần cộng đúng:
+
+| Phần | Byte |
+|---|---|
+| 1.199 icon không ai dùng | 1.199 × 305 = **365.695** |
+| icon thật sự dùng | 305 |
+| `taoIcon` + `dang-ky.js` + phần nối | 662 − 53 = 609 |
+| **cộng** | **366.609** |
+
+1.199 icon thừa chiếm 99,75% chỗ app to thêm.
 
 Còn chuyện `sideEffects: false` làm icon phình to. `dang-ky.js` có tác dụng phụ **thật**: nó chèn
 `<style>` quy định `.bo-icon{width:1em;height:1em}`. Khai `false` là khai rằng cả gói không có
 tác dụng phụ nào — webpack tin, bỏ luôn module ấy. Chuỗi `vertical-align:-0.125em` biến mất khỏi
-bundle, và trong Chrome `document.querySelector('style[data-bo-icon]')` trả `null`, ba lượt đo
-như nhau.
+bundle, và trong Chrome `document.querySelector('style[data-bo-icon]')` trả `null`.
 
 Một `<svg viewBox="0 0 24 24">` không có width/height và không có CSS thì kéo giãn đúng bằng
 chiều rộng khối chứa, rồi tỉ lệ 1:1 của viewBox làm nó vuông. Đo được: hộp 200/400/800px cho
@@ -179,7 +192,7 @@ sẽ mất lâu hơn để tìm ra.
   phép kiểm nào nhắc. Đây là nợ bảo trì, đổi lấy việc không phải đụng vào bước build.
 - Import theo đường dẫn con khoá app vào bố cục thư mục nội bộ của thư viện; tác giả đổi
   `icon/X.js` thành `icons/X.js` ở bản minor là app gãy.
-- Ở gzip, 1.199 icon thừa tốn 108.498 − 583 = 107.915 byte chứ không phải 365.725. Tỉ số nén
+- Ở gzip, chỗ thừa chỉ còn 108.498 − 583 = 107.915 byte chứ không phải 366.609. Tỉ số nén
   khác nhau giữa hai bản nên phải nói rõ đang cân đại lượng nào; con số người dùng thật sự tải về
   là con số gzip.
 
@@ -207,20 +220,19 @@ sẽ mất lâu hơn để tìm ra.
   chunk, ở đó byte thừa nằm rải ra nhiều chunk.
 - Câu 87 và Câu 80 trong giáo án.
 
-## CDH-04-02: Bản production render bảng 2.000 dòng trong 37ms, đúng bằng bản dev, và bundle chứa cả hai bản React
+## CDH-04-02: Bản production render bảng 2.000 dòng trong 38ms, chậm hơn cả bản dev, và bundle chứa cả hai bản React
 
 ### Tình huống
 
 App điều phối kho, React 18.3.1, webpack 5, `mode: 'production'`. Bảng 2.000 dòng, mỗi dòng ba ô
-— 8.000 component một lượt mount. Đo `flushSync(() => root.render(<Bang n={2000} />))`, trung vị
-của 9 lượt:
+— 8.000 component một lượt mount. Đại lượng đo là `flushSync(() => root.render(<Bang n={2000} />))`:
 
 | Bản | Byte chunk chính | Trung vị mount |
 |---|---|---|
-| Dev server (`mode: 'development'`) | 1.143.636 | 34,4ms |
-| Production đang chạy | **441.397** | **36,9ms** |
+| Dev server (`mode: 'development'`) | 1.143.636 | 35,9ms |
+| Production đang chạy | **441.397** | **38,1ms** |
 
-Bản production **không nhanh hơn** bản dev. File `main.js` đã minify, không xuống dòng, tên biến
+Bản production **không nhanh hơn** bản dev — nó còn chậm hơn 2,2ms. File `main.js` đã minify, không xuống dòng, tên biến
 một chữ cái — nhìn thì đúng là bản production. React DevTools mở lên báo đang chạy bản
 **development**.
 
@@ -255,8 +267,8 @@ else module.exports = require('./cjs/react.development.js');
 `process.env.NODE_ENV` thành `"production"`. Dòng `nodeEnv: false` tắt vế thứ hai mà giữ nguyên
 vế thứ nhất. Minify vẫn chạy, nên bundle **trông** đúng.
 
-Vế `DefinePlugin` của PR kia thay khoá `process.env`, không phải `process.env.NODE_ENV`. Kết quả
-nằm nguyên trong file bundle, grep ra được:
+Vế `DefinePlugin` của PR kia thay khoá `process.env`, không phải `process.env.NODE_ENV`. Biểu
+thức nằm nguyên trong file bundle, dạng này:
 
 ```
 "production"!=={API_URL:"https://api.noi-bo.vn",PATH:"/usr/bin"}.NODE_ENV
@@ -274,16 +286,21 @@ trong `main.js`: chuỗi `Minified React error` (chỉ có ở bản production)
 Còn vì sao bản dev đầy đủ (1.143.636 byte) lại **lớn hơn nhiều** bản hỏng này: nó không được
 minify. Hai con số ấy đo hai thứ khác nhau, đừng xếp chúng lên cùng một trục.
 
-Chi phí lúc chạy đến từ phần bookkeeping chỉ có trong bản development. Ba lượt đo, mỗi lượt lấy
-trung vị của 9 lần mount 8.000 component:
+Chi phí lúc chạy đến từ phần bookkeeping chỉ có trong bản development. Mỗi ô là trung vị của 9
+lần mount 8.000 component, ba bản đo xen kẽ nhau trong cùng một phiên:
 
-| | lượt 1 | lượt 2 | lượt 3 |
-|---|---|---|---|
-| bundleType 0 (production) | 19,6ms | 20,1ms | 20,2ms |
-| bundleType 1 (bản hỏng) | 36,7ms | 37,3ms | 36,9ms |
+| | 1 | 2 | 3 | 4 | 5 | trung vị |
+|---|---|---|---|---|---|---|
+| bundleType 0 — build đúng | 21,6 | 19,7 | 20,2 | 20,9 | 20,8 | **20,8ms** |
+| bundleType 1 — bản hỏng | 38,1 | 38,1 | 39,4 | 37,2 | 37,9 | **38,1ms** |
+| bundleType 1 — `mode:'development'` | 35,7 | 35,0 | 38,1 | 35,9 | 36,0 | **35,9ms** |
 
-Trung vị 37,0 so với 20,0 — chậm **1,85 lần**, tức mỗi component 4,6µs thay vì 2,5µs. Lấy hai
-đầu của dải đo được thì tỉ số nằm trong khoảng 1,80–1,90; đừng làm tròn thành "gấp đôi".
+Hai dòng `bundleType 1` nằm cạnh nhau, cách nhau 2,2ms, trong khi dòng `bundleType 0` cách cả hai
+hơn 15ms. Đó là câu trả lời cho "vì sao production không nhanh hơn dev": chúng đang chạy **cùng
+một bản** React.
+
+Trung vị 38,1 so với 20,8 — chậm **1,83 lần**, tức mỗi component 4,8µs thay vì 2,6µs. Lấy hai đầu
+của chính bảng trên thì tỉ số nằm giữa 1,72 và 2,00; đừng làm tròn thành "gấp đôi".
 
 ### Cách chứng minh
 
@@ -306,8 +323,7 @@ development. Đây đúng là chỗ React DevTools đọc. Không cài DevTools 
 <script src="/main.js"></script>
 ```
 
-Đo được `{"bundleType":1,"version":"18.3.1"}` ở bản hỏng và `bundleType: 0` ở bản đúng, ba lượt
-như nhau.
+Đo được `{"bundleType":1,"version":"18.3.1"}` ở bản hỏng và `bundleType: 0` ở bản đúng.
 
 **2. Grep chuỗi `NODE_ENV` trong bundle đã build.** Còn nó trong một file production là phép thay
 đã không xảy ra:
@@ -318,21 +334,22 @@ grep -o '.\{40\}NODE_ENV.\{40\}' dist/main.js | head
 
 **Quy tắc này chỉ đúng một chiều.** Không tìm thấy `NODE_ENV` **không** chứng minh nó đã thành
 `"production"`: `mode: 'development'` cũng thay sạch chuỗi ấy, thành `"development"`. Đo được cả
-`prod-dung` lẫn `dev-mode` đều ra 0 kết quả. Grep chỉ bắt được đúng trường hợp phép thay bị tắt.
-Bước 1 mới là phép kiểm hai chiều.
+bản build đúng lẫn bản `mode: 'development'` đều ra 0 kết quả. Grep chỉ bắt được đúng trường hợp
+phép thay bị tắt. Bước 1 mới là phép kiểm hai chiều.
 
 **3. Đếm dấu riêng của từng bản trong bundle.** `Minified React error` chỉ có ở bản production,
 `Each child in a list should have a unique` chỉ có ở bản development. Có cả hai nghĩa là bundler
 không quyết được nhánh và đã mang cả hai vào.
 
-**4. Đo bằng `flushSync`, đừng đo bằng `requestAnimationFrame`.** Dụng cụ đầu tiên của phép đo
-này bọc `root.render` rồi chờ hai nhịp rAF: nó cho **33,3ms cho cả hai bản**, ba lượt như nhau, vì
-hai nhịp rAF ở 60Hz đã là 33ms và nó nuốt trọn chỗ chênh. Kết luận "hai bản nhanh như nhau" khi
-ấy là kết luận về dụng cụ, không phải về React. `flushSync` ép render chạy đồng bộ nên
+**4. Đo bằng `flushSync`, đừng đo bằng `requestAnimationFrame`.** Bọc `root.render` rồi chờ hai
+nhịp rAF cho **33,3ms ở cả hai bản**, vì hai nhịp rAF ở 60Hz đã là 33ms và nuốt trọn chỗ chênh
+15ms cần tìm. Kết luận "hai bản nhanh như nhau" rút ra từ dụng cụ ấy là kết luận về dụng cụ,
+không phải về React. `flushSync` ép render chạy đồng bộ nên
 `performance.now()` kẹp đúng phần việc cần đo.
 
-**5. So hai bản build trên cùng một máy, cùng một lượt.** Chậm 1,85 lần chỉ có nghĩa khi cả hai
-số đo cùng phần cứng và cùng phiên bản React. So máy dev với máy production là so hai CPU.
+**5. So ba bản build xen kẽ nhau trong cùng một phiên.** Chậm 1,83 lần chỉ có nghĩa khi cả ba số
+đo cùng phần cứng, cùng phiên bản React và cùng mức tải máy. Đo bản đúng hôm nay rồi so với bản
+hỏng đo hôm qua là so hai mức tải; đo trên máy dev rồi so với máy production là so hai CPU.
 
 ### Cách sửa
 
@@ -345,9 +362,9 @@ plugins: [new webpack.DefinePlugin({
 })],
 ```
 
-Đo được **139.879** byte — chênh 3 byte so với bản `mode: 'production'` trần ở bảng trên, đúng
-bằng phần một khoá `DefinePlugin` thêm vào — không còn dấu của bản development và chuỗi
-`NODE_ENV` đã bị thay hết. Khai từng khoá còn chặn được một tai nạn khác:
+Đo được **139.879** byte, không còn dấu của bản development, chuỗi `NODE_ENV` đã bị thay hết.
+Chênh 3 byte so với 139.882 của một config `mode: 'production'` trần — dưới mức đáng đặt tên cho
+một cơ chế. Khai từng khoá còn chặn được một tai nạn khác:
 `JSON.stringify(process.env)` đổ **toàn bộ** biến môi trường của máy CI vào file JavaScript công
 khai, kể cả token.
 
@@ -365,19 +382,20 @@ CLI vắng mặt thì lệnh build hỏng ngay và người ta sửa.
 ### Vì sao cách sửa hiển nhiên lại sai
 
 **Thêm `NODE_ENV=production` vào lệnh chạy server.** Đây là phản xạ đầu tiên và nó không đổi một
-byte nào. Chạy lại đúng bundle hỏng, một lần với server không đặt biến, một lần với
-`NODE_ENV=production node server.js`: cả hai ra `bundleType 1` và trung vị **36,4ms**, giống nhau
-tới chữ số thập phân. Biến môi trường lúc chạy sống trong tiến trình Node; chuỗi cần thay đã đông
-cứng trong file `.js` mà trình duyệt tải về, và trình duyệt chưa bao giờ nhìn thấy `process` của
-server.
+byte nào — theo đúng nghĩa đen: file `main.js` server gửi đi giống hệt nhau trong cả hai trường
+hợp. Chạy lại đúng bundle ấy, ba cặp lượt, một nửa với server không đặt biến, một nửa với
+`NODE_ENV=production node server.js`: cả sáu ra `bundleType 1`, trung vị 36,4–37,2ms so với
+37,7–37,9ms — cùng nằm trong dải 37,2–39,4ms của chính bản hỏng ở bảng trên. Biến môi trường lúc
+chạy sống trong tiến trình Node; chuỗi cần thay đã đông cứng trong file `.js` mà trình duyệt tải
+về, và trình duyệt chưa bao giờ nhìn thấy `process` của server.
 
 **Đặt `NODE_ENV=production` trong `.env` rồi build lại.** Gần đúng, nhưng chỉ đúng khi công cụ
 thật sự đọc file đó ở bước build. Ở cấu hình trên, `optimization.nodeEnv: false` vẫn tắt phép
 thay, nên biến có được nạp cũng không có ai dùng nó. Bản vá này hay "chạy được" trên máy người
 sửa — nơi shell của họ tình cờ đã có `NODE_ENV` — rồi hỏng lại trên CI.
 
-**Nâng cấu hình server, bật nén, thêm CDN.** Kích thước tải về giảm thật, mà 17ms mỗi lượt mount
-vẫn còn nguyên: nó là thời gian CPU của trình duyệt chạy mã bookkeeping, không phải thời gian
+**Nâng cấu hình server, bật nén, thêm CDN.** Kích thước tải về giảm thật, mà 17,3ms mỗi lượt
+mount vẫn còn nguyên: nó là thời gian CPU của trình duyệt chạy mã bookkeeping, không phải thời gian
 truyền byte. Gzip không gỡ được nhánh development ra khỏi file.
 
 ### Đánh đổi
@@ -397,8 +415,8 @@ truyền byte. Gzip không gỡ được nhánh development ra khỏi file.
   minify, không vào một trường `mode`. Tắt minify để dễ đọc stack trace ở staging là lặng lẽ đổi
   sang bản dev của React.
 - "Thêm `DefinePlugin({ 'process.env': … })` vào một config `mode: 'production'` bình thường thì
-  có hỏng không?" Chỗ hay gãy: đoán là có, vì khoá rộng hơn. Đo được: **không** — 139.896 byte,
-  `bundleType 0`, trung vị 19,4–21,3ms, y như bản đúng. Phép thay riêng cho
+  có hỏng không?" Chỗ hay gãy: đoán là có, vì khoá rộng hơn. Đo được: **không** — 139.896 byte
+  và `bundleType 0`, và thời gian mount không tách được khỏi bản đúng. Phép thay riêng cho
   `process.env.NODE_ENV` mà `mode: 'production'` cài vẫn thắng vì nó khớp biểu thức dài hơn. Sự
   cố ở đây cần **cả hai** vế: khoá rộng, và `nodeEnv: false`.
 - "Bundle to gấp ba thì phần chậm đến từ việc tải 301KB hay từ việc chạy nó?" Chỗ hay gãy: gộp
@@ -482,11 +500,15 @@ nhân bản.
 Cái giá nằm ở số lượt đi về. Đo trên HTTP/1.1, server trễ 40ms mỗi request, mỗi lượt một Chrome
 mới vào thẳng route 0:
 
-| Cấu hình | File phải tải | Byte | Đỉnh đồng thời đếm ở server | ms (3 lượt) |
+| Cấu hình | File phải tải | Byte | Đỉnh đồng thời đếm ở server | ms |
 |---|---|---|---|---|
 | mặc định | 1 | 24.901 | 1 | 48,0 · 48,7 · 49,7 |
 | `minSize: 0` | **21** | 26.738 | **6** | 194,6 · 183,6 · 179,9 |
 | gom chunk chung | 2 | 31.125 | 2 | 49,4 · 45,2 · 49,7 |
+
+Hai cột giữa **không** kể `main.js` — nó đã nằm trong bộ nhớ trước khi route khởi động, nên
+24.901 ở đây cộng 3.063 của `main.js` mới ra 27.964 của bảng byte phía trên. Cột ms đo từ lúc gọi
+`import()` tới lúc module route chạy xong, ba lượt liệt kê đủ.
 
 Đỉnh 6 là trần kết nối của `CDH-03-01`, đo ở phía server chứ không suy từ Network panel. 21 file
 chia cho 6 chỗ ra ⌈21/6⌉ = **4 lượt đi về**, và 183,6 / 4 = 45,9ms mỗi lượt — khớp với 48,7ms đo
@@ -539,7 +561,7 @@ optimization: {
     cacheGroups: {
       chung: {
         test: /node_modules[\\/]thu-vien-chung/,
-        name: 'chung', chunks: 'all', minSize: 0, minChunks: 2, enforce: true,
+        name: 'chung', chunks: 'all', minSize: 0, minChunks: 2,
       },
     },
   },
@@ -549,6 +571,10 @@ optimization: {
 Đo được: 14 file, tổng 236.092 byte, route đầu tiên 2 file / 31.125 byte / 45,2–49,7ms — bằng
 đúng cấu hình mặc định về thời gian, mà bớt 93.215 byte cho cả hành trình.
 
+`minSize: 0` là dòng làm việc, không phải `test` hay `name`. Bỏ nó đi mà giữ nguyên phần còn lại:
+13 file, **329.307** byte, không có chunk `chung` nào — vì `minSize` rơi về mặc định 20.000, và
+13.003 vẫn dưới ngưỡng ấy.
+
 Nếu có nhiều thư viện chung, gom chúng vào **một vài** nhóm đặt tên chứ đừng để webpack tự chia
 theo tập route. Ngưỡng nên đặt là `maxAsyncRequests`: giữ số file mỗi route ở mức đi hết trong
 một lượt kết nối, tức không quá 6 trên HTTP/1.1.
@@ -556,10 +582,11 @@ một lượt kết nối, tức không quá 6 trên HTTP/1.1.
 ### Vì sao cách sửa hiển nhiên lại sai
 
 **Hạ `minSize` xuống 0 cho toàn cục.** Đây là bản vá trông đúng nhất: nó chữa hẳn chuyện nhân
-bản, và mọi chỉ số byte đều xanh — tổng 242.660, thấp hơn cả cấu hình mặc định lẫn bản gom chung.
-Không có cảnh báo nào. Cái nó đánh đổi không nằm trong bất kỳ số đo byte nào: route đầu tiên đi
-từ 1 file lên 21 file, đụng đúng trần 6 kết nối của `CDH-03-01`, và chậm 3,77 lần. Với 39 file
-dưới 2.000 byte, phần lớn thời gian của người dùng là chờ lượt kết nối chứ không phải chờ byte.
+bản, và chỉ số byte xanh — tổng 242.660, thấp hơn cấu hình mặc định 86.647 byte, không có cảnh
+báo nào. Cái nó đánh đổi không nằm trong bất kỳ số đo byte nào: route đầu tiên đi từ 1 file lên
+21 file, đụng đúng trần 6 kết nối của `CDH-03-01`, và chậm 3,77 lần. Với 39 file dưới 2.000 byte,
+phần lớn thời gian của người dùng là chờ lượt kết nối chứ không phải chờ byte. Nó cũng không phải
+cấu hình byte thấp nhất — bản gom chunk chung còn thấp hơn nó 6.568 byte.
 
 **Bật HTTP/2 rồi giữ nguyên 52 chunk.** Gỡ được trần 6 thật, và đây là chỗ phải cẩn thận: nó đổi
 chế độ hỏng chứ không xoá. 21 request phát cùng một lúc là đúng điều kiện sinh ra `CDH-03-10`.
@@ -614,8 +641,9 @@ phải bản vá — và phải đo lại cả hai cột, byte một phiên và 
 ### Tình huống
 
 Trang thư viện ảnh nội bộ. Trên cùng là một ảnh hero, dưới màn hình là lưới 40 ảnh thu nhỏ. Ảnh
-hero **43.358** byte, server trả ngay từ bộ nhớ — toàn bộ thời gian nằm ở đường truyền. Một PR
-dọn dẹp thêm `loading="lazy"` cho **mọi** thẻ `img`, kể cả hero:
+hero **43.358** byte; mỗi ảnh thu nhỏ **20.590** byte, cả lưới **823.600** byte. Server trả ngay
+từ bộ nhớ — toàn bộ thời gian nằm ở đường truyền. Một PR dọn dẹp thêm `loading="lazy"` cho **mọi**
+thẻ `img`, kể cả hero:
 
 ```html
 <link rel="stylesheet" href="/app.css">
@@ -684,15 +712,15 @@ Còn cái bẫy. Bỏ `lazy` khỏi **cả 41 ảnh**: hero vẫn phát đúng g
 Hero phát lúc 458ms, chênh 7ms so với bản đúng — tức bản vá đã làm đúng phần nó định làm. Toàn
 bộ 1.932ms tệ đi nằm ở chỗ **tải lâu hơn**: 3.809 so với 1.881, chênh 1.928ms. Quy ra băng thông
 hiệu dụng mà riêng ảnh hero nhận được: 43.358 / 1,881 = **23.050** byte/s, so với 43.358 / 3,809
-= **11.383** byte/s — còn 49,4%. 40 ảnh thu nhỏ kéo thêm 823.600 byte vào cùng một đường
-50.000 byte/s, và hero chỉ còn một phần trong đó; cách chúng chia nhau chỗ là chuyện của
+= **11.383** byte/s — còn 49,4%. 40 ảnh thu nhỏ kéo thêm 40 × 20.590 = 823.600 byte vào cùng một
+đường 50.000 byte/s, và hero chỉ còn một phần trong đó; cách chúng chia nhau chỗ là chuyện của
 `CDH-03-01`.
 
 ### Cách chứng minh
 
-**1. Xác nhận phần tử LCP trước khi đọc con số LCP.** Đây là bước bị bỏ nhiều nhất và là bước đã
-làm hỏng lượt đo đầu của chính bài này: ở một bố cục khác, phần tử LCP hoá ra là ảnh thu nhỏ đầu
-tiên chứ không phải hero, nên mọi kết luận rút ra đều nói về nhầm ảnh.
+**1. Xác nhận phần tử LCP trước khi đọc con số LCP.** Bố cục khác đi thì phần tử LCP có thể là
+ảnh thu nhỏ đầu tiên chứ không phải hero — hero rộng hơn viewport bị cắt còn phần nhìn thấy, lưới
+xếp bốn cột thì ô đầu lọt lên trên màn hình — và mọi kết luận rút ra khi ấy đều nói về nhầm ảnh.
 
 ```ts
 new PerformanceObserver((ds: PerformanceObserverEntryList) => {
@@ -746,7 +774,7 @@ Chặn lỗi tái diễn bằng một phép kiểm trên HTML đã dựng, chứ
 
 **Bỏ `loading="lazy"` khỏi mọi ảnh.** Trông như bản vá tổng quát của cùng một lỗi, và nó chữa
 đúng phần đã hỏng — hero phát lúc 458ms, chênh 7ms so với bản đúng. Rồi 40 ảnh dưới màn hình,
-823.600 byte, cùng khởi hành với hero và ăn mất một nửa băng thông hiệu dụng của nó. LCP ra
+823.600 byte, cùng khởi hành với hero và ăn mất hơn một nửa băng thông hiệu dụng của nó. LCP ra
 **4.280ms**: tệ hơn bản đúng 1.932ms, và tệ hơn cả bản chưa sửa 1.004ms. Bản vá này đặc biệt khó
 bắt vì mọi phép kiểm "hero có `lazy` không" đều xanh.
 
@@ -799,7 +827,7 @@ không phải chi phí của CSS. Đổi lại trang nháy nội dung chưa có 
 - `CDH-03-10` — cái bẫy của câu này chính là tình huống của câu kia: 40 ảnh cùng phát một lúc.
 - `CDH-03-01` — cách 41 request chia nhau đường truyền; phần băng thông hiệu dụng của hero giảm
   một nửa là hệ quả trực tiếp của trần kết nối ở đó.
-- Câu 85 và Câu 89 trong giáo án.
+- Câu 85, Câu 86, Câu 89 và Câu 93 trong giáo án.
 
 ## CDH-04-05: Thêm `preload` cho font, Network hiện hai dòng cùng một file, và font tới muộn hơn cả lúc chưa preload
 
@@ -877,10 +905,11 @@ về xong rồi bị vứt, và font phải tải lại từ đầu.
 **Chỗ này phụ thuộc `Cache-Control`, và đây là phần dễ kết luận sai nhất.** Đo lại cùng kịch bản
 với font trả `Cache-Control: public, max-age=31536000`:
 
-| `Cache-Control` của font | Dòng ở Network | Server nhận | `transferSize` hai dòng | `fonts.ready` |
-|---|---|---|---|---|
-| `no-store` | 2 | **2** | 139.148 + **139.148** | 6.423–6.431 |
-| `max-age=31536000` | 2 | **1** | 139.148 + **0** | 3.639–3.642 |
+| `Cache-Control` của font | Preload | Dòng ở Network | Server nhận | `transferSize` | `fonts.ready` |
+|---|---|---|---|---|---|
+| `no-store` | thiếu `crossorigin` | 2 | **2** | 139.148 + **139.148** | 6.423–6.431 |
+| `max-age=31536000` | thiếu `crossorigin` | 2 | **1** | 139.148 + **0** | 3.639–3.642 |
+| `max-age=31536000` | đúng | 1 | 1 | 139.148 | 3.632–3.633 |
 
 Cache được thì dòng thứ hai lấy từ disk cache, `transferSize` bằng **0**, và server chỉ thấy một
 lượt. Hai dòng ở Network vẫn còn, cảnh báo vẫn còn, mà thiệt hại thật chỉ còn 9ms so với bản
@@ -902,8 +931,7 @@ for (const e of ds.filter((x) => x.name.endsWith('/kho.ttf')))
 Ra `link 139148 138848` rồi `css 0 138848` là dòng thứ hai lấy từ cache.
 
 **2. Đối chiếu với access log của server.** Đây là phép kiểm hai chiều cho bước 1: cache được thì
-server thấy 1 lượt, không cache được thì thấy 2. Đo được đúng như vậy ở cả ba lượt của mỗi cấu
-hình.
+server thấy 1 lượt, không cache được thì thấy 2.
 
 **3. So header của hai request.** Chỗ lệch nằm ở `Sec-Fetch-Mode` và sự có mặt của `Origin`, chứ
 không nằm ở URL. Request preload `no-cors`, request font `cors`. Nhìn hai dòng trong Network thấy
@@ -920,8 +948,7 @@ thời gian truyền gần bằng 0. Đây là lý do lỗi này sống sót qua
 
 ### Cách sửa
 
-Preload font thì phải đủ cả ba: `as="font"`, `type` đúng định dạng, và `crossorigin`. Thiếu
-`crossorigin` là hỏng kể cả khi font cùng origin:
+`crossorigin` là thứ bắt buộc, kể cả khi font cùng origin:
 
 ```html
 <link rel="preload" href="/kho.ttf" as="font" type="font/ttf" crossorigin>
@@ -930,6 +957,17 @@ Preload font thì phải đủ cả ba: `as="font"`, `type` đúng định dạn
 
 Đo được: 1 dòng ở Network, server nhận 1 lượt, `fonts.ready` 3.642 · 3.666 · 3.669ms — bớt
 2.763ms so với bản hỏng, và bớt 397ms so với không preload gì.
+
+Trong ba thuộc tính ấy, chỉ `crossorigin` quyết định phép khớp. Bỏ từng cái một rồi đếm lại:
+
+| Bỏ thuộc tính nào | Dòng ở Network | Server nhận |
+|---|---|---|
+| không bỏ gì | 1 | 1 |
+| bỏ `type` | 1 | 1 |
+| bỏ `crossorigin` | **2** | **2** |
+
+`type` vẫn nên có, nhưng việc của nó là cho trình duyệt bỏ qua preload khi không hỗ trợ định
+dạng, không phải để khớp — thiếu nó vẫn một dòng.
 
 Sửa luôn `Cache-Control` của font. `no-store` cho một file bất biến có tên cố định là sai độc
 lập với chuyện preload, và nó chính là thứ biến "một bản preload bị phí" thành "tải hai lần".
