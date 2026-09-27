@@ -1323,3 +1323,358 @@ triển khai chứ không phải sau.
 - `CDH-03-09` — cũng là đọc Network panel rồi kết luận sai; ở đó dòng đang bay thật, ở đây dòng
   chưa bao giờ bay.
 - Câu 41 và Câu 42 trong giáo án.
+
+## CDH-03-08: Bật công tắc thấy đổi ngay, 503ms sau nó nhảy về cũ, và chỉ khi bấm hai hàng cách nhau dưới sáu phần mười giây
+
+### Tình huống
+
+Bảng duyệt chứng từ, mỗi hàng một công tắc "đã kiểm". Người dùng thạo việc bấm liên tiếp nhiều
+hàng. Hàng bấm sau đổi ngay, rồi khoảng nửa giây sau **quay về giá trị cũ**; bấm chậm thì không
+bao giờ gặp. Mutation trả 200, `onError` không chạy lần nào.
+
+```ts
+const doiCoKiem = useMutation({
+  mutationFn: (v: DoiCo) => fetch(`/api/chung-tu/${v.id}`,
+    { method: 'PATCH', body: JSON.stringify(v) }).then(r => r.json()),
+  onMutate: (v: DoiCo) => {
+    const truoc = qc.getQueryData<BangChungTu>(['chung-tu']);
+    qc.setQueryData<BangChungTu>(['chung-tu'], (b?: BangChungTu) =>
+      b && { ...b, ds: datCo(b.ds, v.id, v.kiem) });
+    return { truoc };
+  },
+  onError: (_l: unknown, _v: DoiCo, ctx?: { truoc?: BangChungTu }) =>
+    qc.setQueryData(['chung-tu'], ctx?.truoc),
+  onSettled: () => qc.invalidateQueries({ queryKey: ['chung-tu'] }),
+});
+```
+
+Một lượt tái hiện trong phòng. Ba mốc đầu lấy từ nhật ký **server**, mốc client lấy từ
+`performance.now()`; gốc thời gian đặt ở lúc server đọc bảng cho lượt refetch:
+
+| Mốc | Server | Client |
+|---|---|---|
+| Refetch do `onSettled` của **hàng A** sinh ra, server **đọc** bảng: phiên bản 1 | 0ms | |
+| Người dùng bấm **hàng B**, `onMutate` đặt giá trị lạc quan | | 101ms |
+| `PATCH B` **ghi xong**, phiên bản 1 → 2 | 102ms | |
+| `PATCH B` trả response mang phiên bản 2; cache nhận, vẫn đúng | 252ms | 254ms |
+| Refetch trả response mang phiên bản **1**; cache nhận, hàng B về cũ | 602ms | 604ms |
+
+604 − 101 = **503ms**.
+
+### Câu hỏi
+
+Response nào ghi đè, và bằng chứng nào phân biệt "mutation thất bại" với "mutation thành công rồi
+bị một response cũ hơn đè lên"? Vì sao 503ms chứ không phải một hằng số? Và vì sao `await
+refetch()` sau mutation vừa mất cảm giác tức thì vừa không chữa được?
+
+### Thực sự đang xảy ra gì
+
+Refetch phát **trước** lúc bấm hàng B nhưng về **sau** response của B. Ba dòng đầu bảng trên là
+toàn bộ nội dung: server đọc bảng ở 0ms và thấy phiên bản 1; `PATCH B` ghi ở 102ms và đẩy lên
+phiên bản 2; refetch trả ở 602ms, mang theo ảnh chụp **trước** khi B ghi. React Query ghi kết quả
+query vào cache theo thứ tự **về**, không theo thứ tự **đọc**, và không có phép so sánh nào ở
+giữa. Phép đo đối chứng: cùng kịch bản, chỉ thêm điều kiện "bỏ qua response nào mang phiên bản
+không lớn hơn phiên bản đang có" thì kết cục là phiên bản 2 với giá trị mới, 3/3 lượt.
+
+Đây không phải nết riêng của React Query. Luật chung: **một response chỉ được quyền ghi đè trạng
+thái nếu nó mới hơn trạng thái đó**, và "mới hơn" phải đo bằng thứ server phát ra chứ không bằng
+thứ tự về tới máy.
+
+503ms không phải hằng số. Nó bằng thời gian bay **còn lại** của refetch tại lúc bấm: refetch mất
+602ms, bấm ở 101ms, còn 501ms. Chênh 2ms so với con số đo ở client là do đang so hai đồng hồ khác
+nhau, dưới ngưỡng phân giải, không quy cho cơ chế nào. Đổi mạng hay đổi tải server là đổi con số
+này — cái không đổi là cửa sổ dính lỗi đúng bằng thời gian bay của refetch.
+
+Quy ra hiện trường: trong 30 ngày có 41.200 lượt bật công tắc, **3.640** lượt trong số đó có lượt
+bấm liền trước cách dưới 602ms, tức **8,8%**. Gắn một dòng log ở mỗi lần ghi cache thì đếm được
+**3.610** lần cache bị ghi bằng phiên bản nhỏ hơn phiên bản đang có. 3.610 so với 3.640 — chỗ
+chênh 30 lượt là những lần refetch kịp đọc **sau** khi mutation đã ghi, tức đúng cái cửa sổ này
+nhưng không trúng.
+
+### Cách chứng minh
+
+**1. Gắn phiên bản vào response rồi log mỗi lần ghi cache.** Đây là bước phân định, và nó tách
+được đúng hai giả thuyết hay bị lẫn. Mutation **thất bại**: `onError` chạy, cache quay về snapshot
+`truoc`, Network có một dòng khác 200. Mutation **bị đè**: `onError` không chạy, mutation trả 200,
+và cache nhận một giá trị mang phiên bản **nhỏ hơn**. Không có dấu vết nào chung giữa hai cái.
+
+**2. Đọc thời điểm server ĐỌC, không đọc thời điểm response về.** Response của refetch phải mang
+theo `phienBan` — hoặc `docLuc`. So nó với thời điểm ghi của mutation: đo được 0ms so với 102ms,
+refetch đọc trước 102ms. Không có trường này thì không có cách nào chứng minh, chỉ có cách đoán.
+
+**3. Network panel không phân định được.** Cả hai request đều 200 và đều nhanh; waterfall cho biết
+cái nào **về** sau, không cho biết cái nào **đọc** trước. Bằng chứng nằm trong thân response.
+
+**4. Chạy ngược rồi chạy xuôi.** Bỏ `invalidateQueries` trong `onSettled` thì triệu chứng biến mất
+hoàn toàn; bật lại thì quay lại. Nếu bỏ mà vẫn nhảy về cũ thì nguồn ghi đè nằm chỗ khác — polling,
+`refetchOnWindowFocus`, hoặc một `useQuery` thứ hai trùng khoá, xem `CDH-03-05`.
+
+### Cách sửa
+
+```ts
+type CoPhienBan = { phienBan: number };
+type NguyenTrang = { truoc?: BangChungTu };
+const KHOA = ['chung-tu'] as const;
+
+/** Chỉ ghi khi response mới hơn thứ đang nằm trong cache. */
+function ghiNeuMoiHon<T extends CoPhienBan>(khoa: readonly unknown[], moi: T): boolean {
+  const dangCo = qc.getQueryData<T>(khoa);
+  if (dangCo && dangCo.phienBan >= moi.phienBan) return false;
+  qc.setQueryData<T>(khoa, moi);
+  return true;
+}
+
+const doiCoKiem = useMutation({
+  mutationFn: (v: DoiCo): Promise<BangChungTu> => fetch(`/api/chung-tu/${v.id}`,
+    { method: 'PATCH', body: JSON.stringify(v) }).then(r => r.json()),
+  onMutate: (v: DoiCo) => {
+    const truoc = qc.getQueryData<BangChungTu>(KHOA);
+    // nửa bậc: đủ chặn mọi response cũ hơn, chưa chiếm số phiên bản của server
+    if (truoc) qc.setQueryData<BangChungTu>(KHOA,
+      { ...truoc, phienBan: truoc.phienBan + 0.5, ds: datCo(truoc.ds, v.id, v.kiem) });
+    return { truoc };
+  },
+  onSuccess: (sv: BangChungTu) => { ghiNeuMoiHon(KHOA, sv); },
+  onError: (_l: unknown, _v: DoiCo, ctx?: NguyenTrang) => {
+    if (ctx?.truoc) qc.setQueryData(KHOA, ctx.truoc);
+  },
+  onSettled: () => qc.invalidateQueries({ queryKey: KHOA }),
+});
+```
+
+Nhánh refetch cũng phải qua cùng một cửa. `structuralSharing` chạy **trước** lúc React Query ghi
+kết quả query, nên đó là chỗ chặn rẻ nhất:
+
+```ts
+const bang = useQuery({
+  queryKey: KHOA,
+  queryFn: layBang,
+  structuralSharing: (cu: unknown, moi: unknown) => {
+    const a = cu as BangChungTu | undefined;
+    const b = moi as BangChungTu;
+    return a && a.phienBan >= b.phienBan ? a : b;     // response cũ: giữ nguyên cái đang có
+  },
+});
+```
+
+### Vì sao cách sửa hiển nhiên lại sai
+
+**`await refetch()` sau mutation.** Hỏng hai chỗ. Một: bạn trả lại đúng cái độ trễ mà optimistic
+update sinh ra để xoá — đo được 602ms công tắc đứng yên. Hai: nó **không** chữa được. Hai mutation
+chồng nhau thì refetch của cái thứ nhất vẫn đang bay lúc cái thứ hai ghi xong; `await` chỉ ràng
+buộc mã của chính bạn, không ràng buộc được một request đã phát từ trước.
+
+**Huỷ refetch cũ bằng `AbortController` khi có mutation mới.** Đúng hướng hơn, nhưng huỷ ở client
+không chặn được một response **đã về tới máy**; cửa sổ hẹp lại chứ không đóng. Và dùng chung một
+signal cho nhiều request thì sinh ra đúng chế độ hỏng ở `CDH-03-09`.
+
+**Tăng `staleTime` cho khoá đó.** Ít refetch hơn nên triệu chứng thưa đi, nguyên nhân không đụng
+tới. Bạn đổi một lỗi tái hiện được thành một lỗi hiếm — khó tìm hơn nhiều.
+
+**Bỏ optimistic update.** Triệu chứng hết vì không còn gì để bị đè, nhưng yêu cầu "bảng phải phản
+hồi tức thì" cũng hết. Cái sai gốc vẫn nguyên: refetch cũ vẫn ghi đè dữ liệu mới, chỉ là nay nó đè
+lên một giá trị cũng đã cũ nên không ai thấy — cho tới khi có hai người cùng sửa, xem `CDH-03-11`.
+
+### Đánh đổi
+
+- Phiên bản phải do server phát và tăng đơn điệu cho **cả bảng**, không phải cho từng hàng. Mỗi
+  hàng một phiên bản thì hai hàng đổi song song không so được với nhau.
+- Mốc tạm `+0,5` chỉ đúng khi server tăng phiên bản đúng 1 mỗi lần ghi. Server nhảy bậc hoặc dùng
+  dấu thời gian thì phải đổi cách đánh dấu tạm, và đánh dấu sai thì chặn nhầm chính response của
+  mutation.
+- Từ chối response cũ nghĩa là có lúc bạn giữ dữ liệu client trong khi server đã đổi vì lý do khác
+  — người khác vừa sửa. Phải còn một đường cho phiên bản thật lớn hơn chen vào, nên vẫn giữ
+  `invalidateQueries` chứ không bỏ refetch.
+
+### Câu đào sâu
+
+- "Vì sao không lấy `Date.now()` của client làm phiên bản?" Chỗ hay gãy: thấy nó tăng đều nên
+  tưởng dùng được. Hai máy lệch nhau, và ngay trên một máy nó chạy lùi được khi đồng bộ NTP. Thứ
+  cần so là thứ tự **ghi ở server**, nên phiên bản phải do một nguồn duy nhất phát.
+- "Hai mutation trên hai hàng khác nhau chồng nhau thì phiên bản toàn bảng có chặn nhầm không?"
+  Chỗ hay gãy: nghĩ phiên bản toàn bảng quá thô nên sẽ nuốt mất thay đổi. Không nhầm ở đây, vì mỗi
+  mutation trả về **cả bảng** đã bao gồm thay đổi của cái trước — phiên bản lớn hơn nghĩa là chứa
+  nhiều hơn. Chặn nhầm chỉ xảy ra khi response chỉ trả **một hàng**: lúc đó ghi đè cả bảng bằng
+  phiên bản của một hàng mới là mất dữ liệu.
+
+### Nối với
+
+- `CDH-03-05` — cùng tầng cache của React Query; ở đó hai chỗ dùng chung khoá, ở đây một chỗ bị
+  response cũ hơn ghi đè.
+- `CDH-03-02` — `abort()` là nửa còn lại: huỷ được response cũ trước khi nó về thì không cần so
+  phiên bản, nhưng nó chỉ hẹp cửa sổ chứ không đóng.
+- `CDH-03-11` — cùng một luật "chỉ được ghi đè thứ cũ hơn mình", một bên trong cache của trang,
+  một bên trên đường truyền bằng `If-Match`.
+- Câu 44 và Câu 62 trong giáo án.
+
+## CDH-03-09: Giao diện báo hết giờ đúng 5,0 giây một lần nên ai cũng tưởng timeout đang chạy đúng, trong khi hàng đợi dài thêm 3 request mỗi phút
+
+### Tình huống
+
+Bảng điều hành kho, nạp lại `/api/tong-hop` mỗi 5 giây. Timeout tự viết:
+
+```ts
+const hetGio = (ms: number) => new Promise<never>((_, tu) =>
+  setTimeout(() => tu(new Error('het gio')), ms));
+
+export async function goi<T>(duong: string): Promise<T> {
+  const r = await Promise.race([fetch(duong), hetGio(5_000)]);
+  return r.json() as Promise<T>;
+}
+
+setInterval(() => { void goi('/api/tong-hop').then(ve).catch(baoLoi); }, 5_000);
+```
+
+Buổi chiều kho dồn việc, `/api/tong-hop` cần **40 giây** mới trả. Giao diện báo "Hết giờ" đúng
+5,0 giây một lần, không sai nhịp, nên cả đội đọc đó là bằng chứng timeout đang làm đúng việc.
+Nhưng mọi thao tác khác của trang — mở panel chi tiết, đổi bộ lọc — cũng báo hết giờ, và sau 20
+phút bấm F5 thì tab trắng gần một phút. Bảng theo dõi nội bộ đếm "request đang bay" vẫn báo 0.
+
+### Câu hỏi
+
+Nếu timeout đang chạy đúng thì vì sao thao tác khác cũng chết? Con số 3 request dồn lại mỗi phút
+ra từ đâu? Vì sao bảng theo dõi đếm được 0? Và vì sao đổi sang `AbortSignal.timeout()` là đúng
+hướng mà dùng chung một signal lại làm hỏng thêm?
+
+### Thực sự đang xảy ra gì
+
+`Promise.race` chọn Promise nào settle trước. Nó không có quyền gì với request. `hetGio` reject
+thì `fetch` vẫn chạy: kết nối vẫn mở, server vẫn xử lý, chỗ trong socket pool vẫn bị giữ.
+
+Đo được, 3/3 lượt, với trần 500ms trên một endpoint trả sau 3 giây: giao diện nhận lỗi ở
+**502ms**; server **nhận** request, **chạy tới cùng** và trả response ở khoảng **3.400ms**; và
+phía server không ghi nhận client đóng kết nối lúc nào. Không có gì bị huỷ cả.
+
+Từ đó ra hai con số, và cả hai đều đọc thẳng từ đề bài:
+
+- Sức thông qua của origin = số kết nối chia cho thời gian mỗi request giữ chỗ: 6 / 40 =
+  **0,15 request mỗi giây**. Con số 6 là trần kết nối của `CDH-03-01`.
+- Tốc độ phát = 1 / 5 = **0,2 request mỗi giây**.
+
+Phát nhanh hơn rút thì hàng đợi dài ra 0,2 − 0,15 = 0,05 request mỗi giây, tức **3 request mỗi
+phút**, và nó dài ra mãi chứ không dừng ở mức nào cả. Sau 20 phút là 60 request đang chờ một chỗ.
+
+Đo lại kịch bản ấy với thời gian rút mười lần — phát mỗi 500ms trong 20 giây, server giữ 4 giây,
+trần 500ms — được, 3/3 lượt:
+
+| Đại lượng | Tính ra | Đo được |
+|---|---|---|
+| Số lượt phát | 20 × 2 = 40 | 40 |
+| Server nhận | 20 × (6 / 4) = 30 | **31** |
+| Còn xếp hàng trong trình duyệt | (2 − 1,5) × 20 = 10 | **9** |
+| Đỉnh đồng thời ở server | 6 | **6** |
+| Lượt giao diện báo lỗi | 40 | 40 |
+
+Chênh một request giữa 30 và 31 là vì lượt phát đầu tiên bắt đầu ở giây 0 nên nó có trọn 20 giây;
+đúng chỗ chênh ấy làm hàng đợi còn 9 thay vì 10.
+
+"Tab ngày càng ì" không phải chuyện bộ nhớ. Sáu chỗ trong pool bị giữ liên tục nên mọi request
+khác của origin — kể cả request điều hướng khi bấm F5 — phải xếp sau. Đó đúng là `CDH-03-01`, chỉ
+khác chỗ ở đó sáu chỗ bị giữ có chủ ý, còn ở đây chúng bị giữ vì không ai huỷ.
+
+### Cách chứng minh
+
+**1. Đếm ở server, không đếm ở client.** Log server cho biết request có tới không, chạy bao lâu,
+và client có đóng kết nối hay không. Đo được: hết giờ ở client mà server vẫn chạy tới cùng, 3/3.
+Nếu log server cho thấy kết nối đứt đúng ở mốc timeout thì chẩn đoán này sai và request thật sự
+có bị huỷ.
+
+**2. Bộ đếm "đang bay" phải bám vào `fetch`, không bám vào cái bọc ngoài nó.** Đây là lý do bảng
+theo dõi của đội báo 0: `finally` được đặt trên `Promise.race`, mà race settle ở giây thứ 5, nên
+bộ đếm giảm trong khi request còn bay thêm 35 giây nữa. Cùng một dòng mã, đặt sai một tầng là mất
+hẳn khả năng nhìn thấy sự cố.
+
+**3. Đừng đọc tỉ lệ lỗi.** Tỉ lệ lỗi 100% ổn định trông y hệt "timeout hoạt động đúng". Con số tố
+cáo là số request **chưa settle**, và nó chỉ đúng khi lấy theo mục 2.
+
+**4. Đọc `Stalled` ở tab Timing.** Request phát lúc pool đầy có `Stalled` lớn còn `TTFB` nhỏ. Đó
+là cách phân biệt "API chậm" với "không có chỗ mà đi", và là cầu nối sang `CDH-03-01`.
+
+**5. Chạy ngược rồi chạy xuôi.** Hạ nhịp phát xuống 60 giây — lớn hơn 40 giây server cần — thì
+hàng đợi ngừng dài ra; đặt lại 5 giây thì dài lại. Nếu hạ nhịp mà vẫn tăng thì có nguồn phát khác
+trong trang.
+
+### Cách sửa
+
+```ts
+/** Mỗi lời gọi một signal riêng. Huỷ thật, không chỉ bỏ chờ. */
+export async function goi<T>(duong: string, cuaLoi?: AbortSignal): Promise<T> {
+  const dau = cuaLoi ? [AbortSignal.timeout(5_000), cuaLoi] : [AbortSignal.timeout(5_000)];
+  const r = await fetch(duong, { signal: AbortSignal.any(dau) });
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  return r.json() as Promise<T>;
+}
+```
+
+Huỷ thật mới trả lại chỗ trong pool, nhưng nó chưa chặn được việc phát quá nhanh. Bỏ nhịp khi
+nhịp trước chưa xong:
+
+```ts
+let dangBay: Promise<unknown> | null = null;
+
+setInterval(() => {
+  if (dangBay) return;                        // nhịp trước chưa xong thì bỏ nhịp này
+  dangBay = goi('/api/tong-hop')
+    .then(ve, baoLoi)
+    .finally(() => { dangBay = null; });      // finally trên fetch, KHÔNG trên race
+}, 5_000);
+```
+
+### Vì sao cách sửa hiển nhiên lại sai
+
+**Một `AbortSignal.timeout()` dùng chung cho nhiều request.** Đúng hướng, vì `AbortSignal.timeout`
+huỷ thật. Sai ở chỗ đồng hồ của signal chạy từ lúc **tạo signal**, không phải từ lúc mỗi request
+phát. Đo được, 3/3 lượt, một signal `AbortSignal.timeout(500)` dùng chung cho ba request mỗi cái
+cần 300ms:
+
+| Request phát ở | Kết quả | Sống được |
+|---|---|---|
+| 0ms | xong | 300ms |
+| 200ms | `TimeoutError` | **300ms** |
+| 400ms | `TimeoutError` | **100ms** |
+
+500 − 200 = 300 và 500 − 400 = 100: mỗi request chỉ được phần còn lại của 500ms. Cùng ba thời
+điểm ấy nhưng **mỗi request một `AbortSignal.timeout(500)` riêng** thì cả ba đều xong, 3/3. Signal
+dùng chung không phải "timeout cho nhóm", nó là hạn chót của cả chùm tính từ một mốc trong quá
+khứ.
+
+**Nâng trần từ 5 lên 60 giây.** Người dùng chờ lâu gấp mười hai lần trước khi biết mình thất bại,
+còn hàng đợi vẫn dài ra đúng 3 request mỗi phút vì nhịp phát không đổi. Trần thời gian không cấp
+thêm chỗ trong pool.
+
+**Thêm retry khi hết giờ.** Mỗi lần thử là một request nữa vào đúng hàng đợi đó, xem `CDH-03-01`.
+Endpoint không idempotent thì nó còn tạo dữ liệu trùng, xem `CDH-03-04`.
+
+**Chỉ bỏ nhịp mà không huỷ.** Hàng đợi ngừng dài ra, nhưng sáu chỗ vẫn bị giữ suốt 40 giây mỗi
+lượt. Hai bản vá chữa hai chuyện khác nhau và cần cả hai.
+
+### Đánh đổi
+
+- Bỏ nhịp khi nhịp trước chưa xong làm bảng cập nhật thưa đi đúng lúc server chậm. Đó là hành vi
+  đúng: server đang không theo kịp thì phát thêm chỉ làm nó chậm hơn.
+- `AbortSignal.any` gộp signal hết giờ với signal huỷ của lời gọi, nên nhánh `catch` phải phân
+  biệt `TimeoutError` với `AbortError`. Gộp nhầm là rơi đúng vào `CDH-03-02`.
+- Huỷ ở client không dừng việc ở server — đo được server vẫn chạy tới cùng. Với `GET` thì chỉ tốn
+  tài nguyên; với thao tác ghi thì là `CDH-03-04`.
+
+### Câu đào sâu
+
+- "`Promise.race` còn giữ lại gì ngoài kết nối?" Chỗ hay gãy: chỉ thấy phần kết nối. Nhánh thua
+  của race không biến mất: `fetch` vẫn giữ nguyên chuỗi `then` cùng mọi closure nó bắt, và
+  `setTimeout` trong `hetGio` không ai `clearTimeout` nên timer sống tới lúc bắn. Với endpoint 40
+  giây thì mỗi lượt giữ chỗ 40 giây chứ không phải 5.
+- "Vì sao hàng đợi vô hạn không phải do timeout sinh ra?" Chỗ hay gãy: thấy hai thứ đi cùng nhau
+  rồi gán nhân quả. Hàng đợi sinh ra khi **tốc độ phát vượt sức thông qua**, mà sức thông qua là 6
+  chia cho thời gian server thật sự cần. Trần thời gian chỉ quyết định lúc nào giao diện báo lỗi:
+  đặt nhịp phát 60 giây với server 40 giây thì dù trần 1 giây, hàng đợi vẫn không dài ra.
+
+### Nối với
+
+- `CDH-03-01` — hai nửa của cùng một trần 6 kết nối: ở đó sáu chỗ bị giữ có chủ ý, ở đây bị giữ vì
+  không ai huỷ.
+- `CDH-03-02` — cùng chủ đề huỷ; ở đó `AbortError` bị báo nhầm thành lỗi thật, ở đây nó không bao
+  giờ được phát ra vì không ai gọi `abort()`.
+- `CDH-03-03` — cùng gốc "một chính sách chung ở tầng dùng chung quyết định số phận mọi chỗ gọi";
+  signal dùng chung đúng là hình dạng ấy.
+- `CDH-03-10` — cũng là chuyện giới hạn số request đang bay, nhìn từ phía phát thay vì phía huỷ.
+- Câu 79 và Câu 98 trong giáo án.
