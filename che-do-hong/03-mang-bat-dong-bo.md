@@ -181,6 +181,8 @@ nhiều. Chi phí dữ liệu cũng tăng.
   đây retry làm dài thêm hàng đợi kết nối.
 - `CDH-02-03` — timer mồ côi cũng đẩy request lên mạng liên tục; cộng vào đây thì mỗi timer sống
   sót là một ứng viên chiếm chỗ trong sáu kết nối.
+- `CDH-03-06` — cùng dấu hiệu "có dòng ở Network, không có dòng ở log server"; phân định bằng
+  `Stalled`, service worker trả thì nó gần 0.
 - Câu 80 và Câu 100 trong giáo án.
 
 ## CDH-03-02: Rời trang giữa chừng, Sentry ghi 1.240 `AbortError` mỗi ngày và người dùng thấy toast "Tải thất bại" khi bấm Back
@@ -361,6 +363,10 @@ sáu kết nối giữ lâu thì hỏng thành ra thế nào.
   kết quả thành công của bảy request khác.
 - `CDH-01-03` — race condition khi response cũ về sau response mới; `abort()` là nửa còn lại của
   bản vá đó.
+- `CDH-03-09` — mặt đối xứng: ở đây huỷ đúng mà báo lỗi sai, ở đó không ai gọi `abort()` nên
+  `AbortError` không bao giờ được phát ra và request chất đống.
+- `CDH-03-07` — cũng là request không đi tới đích, nhưng ở đó nó chưa bao giờ rời khỏi máy và
+  không sinh lỗi nào để bắt.
 - Câu 11 và Câu 12 trong giáo án.
 
 ## CDH-03-03: Một thẻ lỗi làm trống cả tám ô, dù bảy endpoint kia đã trả 200 từ 140ms trước đó
@@ -524,6 +530,10 @@ lỗi trong promise — nó chỉ bắt lỗi ném ra trong lúc render. Một p
 - `CDH-03-02` — cùng một nhánh `catch` gom nhiều thứ khác loại vào một chỗ xử lý.
 - `CDH-03-01` — ở đó tám request còn phải xếp hàng chờ kết nối; cộng hai chế độ hỏng thì dashboard
   vừa chậm vừa trắng.
+- `CDH-03-10` — cùng chuyện `Promise.all` vứt kết quả đã về, nhưng ở đó nguyên nhân sinh ra lỗi
+  đầu tiên là chính việc phát quá nhiều request cùng lúc.
+- `CDH-03-09` — cùng gốc "một chính sách chung áp cho mọi chỗ gọi"; ở đó là một `AbortSignal` dùng
+  chung, ở đây là một nhánh `catch` dùng chung.
 - Câu 10 và Câu 91 trong giáo án.
 
 ## CDH-03-04: Bấm Lưu một lần, bảng có hai phiếu cách nhau đúng 2,0 giây, và 60 trong 100 phiếu trùng mỗi ngày đến từ mạng nhanh
@@ -719,9 +729,10 @@ lọt qua.
 
 - `CDH-03-02` — cùng một sự thật: huỷ ở client chỉ đóng phía client. Ở đó nó tạo ra lỗi giả,
   ở đây nó tạo ra dữ liệu trùng.
-- `CDH-03-01` — retry tự động cũng làm đầy hàng đợi sáu kết nối; hai chế độ hỏng này thường đi
-  cùng nhau.
+- `CDH-03-01` — retry tự động cũng làm đầy hàng đợi sáu kết nối.
 - `CDH-03-03` — cùng gốc: một chính sách chung áp cho nhiều request khác bản chất.
+- `CDH-03-11` — hai mặt của "hai lần ghi": ở đây một người bấm hai lần ra hai bản ghi, ở đó hai
+  phiên song song làm một bản ghi mất nội dung.
 - Câu 114 và Câu 78 trong giáo án.
 
 ## CDH-03-05: Hai `useQuery` khác tham số, panel bên phải hiện hồ sơ đầy đủ của người khác và Network chỉ có một request
@@ -911,6 +922,8 @@ nhanh bằng mắt trông như đã an toàn.
   gọi".
 - `CDH-03-02` — hai chỗ cùng khoá thì cũng dùng chung một `AbortController` nếu controller gắn
   theo khoá; huỷ ở chỗ này làm hỏng chỗ kia.
+- `CDH-03-08` — cùng tầng cache ấy nhưng hỏng ở chiều thời gian thay vì chiều định danh: khoá
+  đúng, dữ liệu đúng, chỉ sai ở chỗ response nào được quyền ghi sau cùng.
 - Câu 61 và Câu 62 trong giáo án.
 
 ## CDH-03-06: Deploy lúc 09:00, 34,1% lượt dựng bảng chạy bundle mới trên dữ liệu cũ, và Ctrl+Shift+R chữa đúng một lần
@@ -1678,3 +1691,358 @@ lượt. Hai bản vá chữa hai chuyện khác nhau và cần cả hai.
   signal dùng chung đúng là hình dạng ấy.
 - `CDH-03-10` — cũng là chuyện giới hạn số request đang bay, nhìn từ phía phát thay vì phía huỷ.
 - Câu 79 và Câu 98 trong giáo án.
+
+## CDH-03-10: 40 ảnh thu nhỏ phát cùng một mili giây, 33 cái nhận 429, và lưới trống cả 40 ô chứ không phải 33
+
+### Tình huống
+
+Thư viện ảnh nội bộ. Mở một thư mục thì dựng 40 ô thu nhỏ:
+
+```ts
+const url = await Promise.all(ds.map((a: AnhThuNho) => layThuNho(a.id)));
+```
+
+`layThuNho` gọi `https://anh.noi-bo.vn/thu-nho/{id}.jpg`. Dịch vụ resize giới hạn **8 request
+đang xử lý cho mỗi khoá API**, vượt thì trả `429` tức thì, không kèm `Retry-After`. Mỗi ảnh về
+mất trung bình **180ms**.
+
+Lưới trống hoàn toàn — không phải 7 ô có ảnh và 33 ô trống, mà **cả 40 ô** trống. Network panel:
+
+- Cột `Protocol` ghi `h2` ở mọi dòng.
+- 40 dòng phát trong cùng 4ms.
+- 7 dòng `200`, 33 dòng `429`, tất cả xong trong 185ms.
+
+### Câu hỏi
+
+Trình duyệt đã có trần 6 kết nối mỗi origin, vì sao server vẫn thấy 40 request cùng lúc? Bảy ảnh
+đã tải xong rồi thì vì sao lưới trống cả 40 ô? Và nếu đặt trần đồng thời thì con số **6** ra từ
+đâu, không phải 4 hay 8?
+
+### Thực sự đang xảy ra gì
+
+Hai chế độ hỏng chồng lên nhau, và mỗi cái cần một bản vá riêng.
+
+**Một — trần 6 kết nối chỉ tồn tại trên HTTP/1.1.** Đo được, 3/3 lượt: cùng 40 `fetch` phát cùng
+lúc, trên `http/1.1` server thấy tối đa **6** request đồng thời và không có 429 nào; trên `h2`
+server nhận cả 40 gần như cùng một thời điểm. HTTP/2 ghép nhiều stream trên một kết nối nên "6
+kết nối" không còn là trần của gì cả. Cột `Protocol` vẫn là chỗ đọc đầu tiên như `CDH-03-01`,
+nhưng kết luận ngược hẳn: ở đó `h2` là bản vá, ở đây `h2` là điều kiện để sự cố xảy ra.
+
+**Hai — `Promise.all` reject ngay ở lỗi đầu tiên.** Đo được: `Promise.all` ném ở **4–9ms** với
+`HTTP 429`, trong khi bảy response `200` mãi 185ms mới về. Bảy tấm ảnh ấy có thật, tải xong đầy
+đủ, và bị vứt — đúng `CDH-03-03`. Reject cũng không huỷ gì: đo được cả 40 request vẫn tới server
+sau khi `Promise.all` đã ném.
+
+Về con số 33. Trần gateway là 8 nên phép tính cho 40 − 8 = 32 lượt bị chặn; đo được **33** ở cả
+3/3 lượt, tức chỉ 7 suất được nhận. Chỗ lệch một suất lặp lại đều nên nó không phải nhiễu, nhưng
+tôi không truy ra nguồn của nó, và không kết luận nào dưới đây phụ thuộc vào con số ấy.
+
+**Vì sao trần đồng thời là 6.** Ba ràng buộc, và 6 là số duy nhất thoả cả ba:
+
+- Phải **dưới 8** — trần của gateway — và còn chừa biên cho request khác của trang đi cùng lúc:
+  API, font, ảnh đại diện. Đặt sát 8 là để 429 quay lại ngay khi có thêm bất kỳ request nào khác.
+- Phải **không nhỏ hơn 6**: trên HTTP/1.1 trình duyệt đã chặn ở 6, nên đặt pool ở 4 là tự làm
+  chậm mình ở mọi môi trường rơi về h1 mà không đổi lại được gì.
+- Phải cho thời gian chấp nhận được: ⌈40 / 6⌉ = 7 lượt × 180ms = **1.260ms**.
+
+Ba lựa chọn, cùng 40 ảnh, cùng 180ms mỗi ảnh, mỗi dòng đo 3 lượt:
+
+| Cách phát | Tính ra | Đo được | Đỉnh đồng thời ở server | Số 429 |
+|---|---|---|---|---|
+| Phát hết cùng lúc, `h2` | ~180ms nếu server chịu nổi | 183–185ms | 40 | **33** |
+| Pool 6, `h2` | 7 × 180 = 1.260ms | 1.289–1.297ms | 6 | **0** |
+| Tuần tự, `h2` | 40 × 180 = 7.200ms | 7.328–7.368ms | 1 | 0 |
+| Phát hết cùng lúc, `http/1.1` | 7 × 180 = 1.260ms | 1.283–1.291ms | **6** | 0 |
+
+Tuần tự chậm hơn pool 6 đúng **5,7 lần** (7.349 / 1.293). Pool 6 chậm hơn "phát hết cùng lúc" bảy
+lần — nhưng "phát hết cùng lúc" không chạy được, nên phép so sánh có nghĩa là 1,3 giây với 7,3
+giây.
+
+### Cách chứng minh
+
+**1. Đọc cột `Protocol` trước.** `http/1.1` thì server không thể thấy quá 6 cùng lúc, nên 429 phải
+đến từ một luật khác — theo phút, theo IP dùng chung, theo khoá — và cả chẩn đoán này sai. `h2`
+thì bao nhiêu request cũng ra cùng lúc.
+
+**2. Đếm đồng thời ở server, đừng đếm tổng số request.** Tổng vẫn là 40 ở cả bốn cách phát; thứ
+phân biệt chúng là **đỉnh đồng thời**, và cột ấy trong bảng trên ra bốn giá trị khác hẳn nhau.
+
+**3. Tách hai chế độ hỏng bằng một lần đổi.** Đổi `Promise.all` sang `Promise.allSettled` rồi chạy
+lại: lưới hiện 7 ảnh và 33 ô lỗi. Đó là xác nhận có **hai** nguyên nhân độc lập — một cái làm mất
+33 ảnh, một cái làm mất nốt 7 ảnh còn lại. Nếu sau khi đổi mà lưới vẫn trống cả 40 thì nguyên
+nhân thứ hai nằm chỗ khác.
+
+**4. Đọc thân của 429.** Có `Retry-After` thì chờ đúng số ấy; không có thì phải tự đặt backoff và
+phải hỏi nhà cung cấp trần thật là bao nhiêu, đừng suy từ số 429 đếm được.
+
+### Cách sửa
+
+```ts
+/** Pool trượt: luôn có đúng `tran` lời gọi đang bay, xong cái nào thì lấy cái kế tiếp. */
+export async function chayCoTran<T, R>(
+  ds: readonly T[], tran: number, lam: (x: T, i: number) => Promise<R>,
+): Promise<PromiseSettledResult<R>[]> {
+  const ra = new Array<PromiseSettledResult<R>>(ds.length);
+  let ke = 0;
+  const motLuong = async (): Promise<void> => {
+    while (ke < ds.length) {
+      const i = ke++;
+      try { ra[i] = { status: 'fulfilled', value: await lam(ds[i], i) }; }
+      catch (loi) { ra[i] = { status: 'rejected', reason: loi }; }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(tran, ds.length) }, motLuong));
+  return ra;
+}
+
+// 6: dưới trần 8 của gateway, và không dưới trần 6 mà HTTP/1.1 vốn đã áp
+const ket = await chayCoTran<AnhThuNho, string>(
+  ds, CAU_HINH.tranAnhDongThoi, a => layThuNho(a.id));
+```
+
+Mỗi ô tự chịu số phận của mình, không ô nào kéo ô khác xuống:
+
+```ts
+type OAnh =
+  | { trangThai: 'xong'; url: string }
+  | { trangThai: 'loi'; lyDo: string };
+
+const oAnh: OAnh[] = ket.map((k: PromiseSettledResult<string>): OAnh =>
+  k.status === 'fulfilled'
+    ? { trangThai: 'xong', url: k.value }
+    : { trangThai: 'loi', lyDo: String(k.reason) });
+```
+
+### Vì sao cách sửa hiển nhiên lại sai
+
+**Đổi sang `allSettled` rồi dừng ở đó.** Lưới hết trống trơn, nhưng đo được vẫn 33 ô lỗi. Bạn đổi
+"trống 40 ô" lấy "trống 33 ô", và mất luôn dấu hiệu rõ nhất của sự cố. `allSettled` là chỗ **hiển
+thị**, giới hạn đồng thời mới là chỗ **sửa**; cần cả hai.
+
+**Phát tuần tự cho an toàn.** Đo được 7.328–7.368ms so với 1.289–1.297ms — chậm **5,7 lần**, và
+vẫn chưa chắc an toàn: nếu trần của gateway tính theo số request **mỗi phút** chứ không theo số
+đang xử lý thì tuần tự cũng vượt. Tuần tự chính là trần đồng thời bằng 1, tức cùng một họ bản vá
+đặt ở giá trị tệ nhất của nó.
+
+**Retry ngay khi gặp 429.** Không có `Retry-After` thì retry tức thì lại đẩy request vào đúng lúc
+gateway đang quá tải, và 40 hoá 80. Phải có backoff, và phải **giảm** trần đồng thời khi gặp 429
+chứ không giữ nguyên.
+
+**Dựa vào trần 6 kết nối của trình duyệt.** Đo được nó chỉ tồn tại trên HTTP/1.1. Bật HTTP/2 ở
+tầng edge — việc mọi CDN đã làm từ lâu — là xoá cái trần ngầm mà mã của bạn đang dựa vào mà không
+biết mình dựa vào. Đây là chế độ hỏng xuất hiện **sau** một thay đổi hạ tầng mà frontend không
+được báo, và nó sẽ được báo cáo là "tự nhiên hỏng".
+
+### Đánh đổi
+
+- Trần 6 gắn cứng trong mã sẽ sai ngay khi gateway đổi trần. Con số phải đến từ cấu hình và phải
+  có một dòng ghi rõ nó lấy từ đâu — thiếu dòng đó thì người sau sẽ chỉnh nó bằng cảm giác.
+- Pool trượt làm thứ tự **hoàn tất** không còn là thứ tự trong danh sách, nên ảnh hiện lộn xộn.
+  Muốn hiện đúng thứ tự thì phải giữ chỗ sẵn, và như vậy mất một phần cảm giác nhanh.
+- Giới hạn đồng thời ở client không thay được giới hạn ở server. Hai tab cùng mở là gấp đôi, và
+  không client nào biết client khác đang phát bao nhiêu.
+
+### Câu đào sâu
+
+- "Không biết trần của gateway thì tính trần đồng thời đúng bằng cách nào?" Chỗ hay gãy: chọn một
+  số theo cảm giác rồi để đó mãi. Đo: tăng dần trần, đọc đồng thời tỉ lệ 429 và tổng thời gian.
+  Tổng thời gian giảm gần theo 1/K cho tới lúc chạm trần server, rồi 429 xuất hiện — điểm gãy đó
+  là trần thật. Phải đo ở giờ cao điểm, vì nhiều gateway tính trần theo tài nguyên còn trống.
+- "40 request trên `h2` có thật sự song song không hay chỉ trông như vậy?" Chỗ hay gãy: nghĩ h2 gỡ
+  mọi giới hạn. Server công bố `SETTINGS_MAX_CONCURRENT_STREAMS`, vượt số đó thì stream xếp hàng ở
+  tầng giao thức và trông y hệt "đang bay" trong Network. Ở đây đo được server nhận cả 40 gần như
+  cùng lúc nên trần stream lớn hơn 40; gặp server đặt trần 20 thì cả bảng số trên phải đo lại.
+
+### Nối với
+
+- `CDH-03-01` — cùng đọc cột `Protocol` trước tiên, kết luận ngược nhau: ở đó `h2` gỡ nghẽn, ở đây
+  `h2` là điều kiện để nghẽn xảy ra.
+- `CDH-03-03` — cùng chuyện `Promise.all` vứt kết quả đã về; ở đó một endpoint lỗi làm trống tám ô,
+  ở đây 33 cái lỗi làm trống cả 40.
+- `CDH-03-09` — mặt kia của cùng một trần: ở đó request đang bay không được huỷ nên dồn lại, ở đây
+  chúng được phát ra quá nhanh ngay từ đầu.
+- Câu 89 và Câu 103 trong giáo án.
+
+## CDH-03-11: Hai tab cùng một phiếu, tab lưu sau xoá sạch ba thay đổi của tab kia, và cả hai lần lưu đều trả 200
+
+### Tình huống
+
+Phiếu nhập kho, biểu mẫu **18 trường**. Trang tải bằng `GET /api/phieu/{id}` và lưu bằng `PUT`
+với cả object:
+
+```ts
+const luu = async (id: string, banGoc: Phieu, daSua: Partial<Phieu>) => {
+  await fetch(`/api/phieu/${id}`, {
+    method: 'PUT',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ ...banGoc, ...daSua }),        // gửi đủ 18 trường
+  });
+};
+```
+
+13:50 hai tab cùng tải một phiếu. 14:02 tab A sửa 3 trường rồi lưu, nhận 200. 14:05 tab B sửa 2
+trường **khác** rồi lưu, cũng nhận 200. Mở lại phiếu: 2 trường của B đúng, **3 trường của A quay
+về giá trị lúc 13:50**. Không cảnh báo, không log lỗi, và người của tab A chỉ biết khi đối chiếu
+chứng từ giấy ba ngày sau.
+
+Bật `If-Match` ở chế độ **chỉ ghi log, không từ chối** trong 7 ngày:
+
+- 8.140 lượt `PUT`;
+- **63** lượt có `ETag` client gửi lên khác `ETag` hiện tại của bản ghi, tức **0,77%**;
+- trong 63 lượt ấy: **29** lượt hai bên sửa các trường hoàn toàn khác nhau, **34** lượt có ít nhất
+  một trường trùng.
+
+### Câu hỏi
+
+Cả hai `PUT` đều 200 thì server lấy đâu ra thông tin để biết cái sau đang ghi đè cái trước? Vì sao
+"chỉ gửi trường đã đổi" cứu được 29 lượt mà không cứu được 34 lượt kia, và vì sao 34/63 lại cao
+hơn hẳn con số một mô hình ngẫu nhiên cho ra? Và làm cách nào đo được tỉ lệ va chạm **trước** khi
+bật cơ chế chặn?
+
+### Thực sự đang xảy ra gì
+
+Tab B gửi đủ 18 trường, trong đó 16 trường mang giá trị **lúc 13:50**. Với server, một `PUT` nghĩa
+là "trạng thái cuối phải bằng đúng thế này"; nó không có cách nào phân biệt "tôi không đổi trường
+này" với "tôi cố ý đặt trường này về giá trị đó". Ba trường A vừa sửa nằm trong 16 trường ấy nên
+chúng bị ghi đè bằng giá trị cũ. Server làm đúng hợp đồng của `PUT` — thứ thiếu là **client chưa
+nói nó đang dựa trên bản nào**.
+
+Đo được trên hai tab thật trong một Chrome, mỗi dòng 3/3 lượt:
+
+| Cách lưu | A nhận | B nhận | Sửa của A | Sửa của B |
+|---|---|---|---|---|
+| `PUT` cả object, hai bên sửa trường **khác nhau** | 200 | 200 | **mất** | còn |
+| `PUT` cả object, hai bên sửa **cùng** một trường | 200 | 200 | **mất** | còn |
+| `PATCH` chỉ trường đã đổi, trường **khác nhau** | 200 | 200 | còn | còn |
+| `PATCH` chỉ trường đã đổi, **cùng** một trường | 200 | 200 | **mất** | còn |
+| `PUT` kèm `If-Match`, trường **khác nhau** | 200 | **412** | còn | bị chặn |
+| `PUT` kèm `If-Match`, **cùng** một trường | 200 | **412** | còn | bị chặn |
+
+Ba dòng đầu giải thích 29 so với 34: `PATCH` cứu đúng những lượt không giao nhau. Hai dòng cuối là
+chỗ `If-Match` khác hẳn — nó không cần biết trường nào đổi, nó chỉ hỏi "bản anh dựa vào còn là bản
+mới nhất không", nên nó chặn được cả hai loại. Và giá phải trả nằm ngay ở dòng thứ năm: nó chặn
+**cả** trường hợp lẽ ra gộp được.
+
+Về con số 54,0%. Mô hình "A chọn ngẫu nhiên đều 3 trong 18 trường, B chọn 2 trong 18" cho xác suất
+hai bên không giao nhau là C(15,2) / C(18,2) = 105 / 153 = 68,6%, tức 31,4% va chạm. Đo được
+34 / 63 = **54,0%** — cao hơn mô hình gần gấp rưỡi. Đừng đọc chỗ chênh ấy thành sai số: hai người
+mở cùng một phiếu thường mở vì cùng một lý do nên họ sửa cùng chỗ. Mô hình ngẫu nhiên đều là **cận
+dưới** của tỉ lệ va chạm thật, không phải ước lượng của nó.
+
+### Cách chứng minh
+
+**1. Bật `If-Match` ở chế độ chỉ ghi log.** Server so `ETag`, ghi nhận chỗ lệch, nhưng vẫn cho
+ghi. Đây là cách duy nhất đo được tỉ lệ va chạm trước khi đổi hành vi, và 63/8.140 là số đo chứ
+không phải suy từ số khiếu nại — khiếu nại chỉ đếm được những lần có người phát hiện ra.
+
+**2. So hai lần ghi liên tiếp theo từng trường.** Với mỗi cặp `PUT` cách nhau dưới N phút trên
+cùng bản ghi, lấy tập trường đã đổi của mỗi bên rồi giao lại. Giao rỗng thì `PATCH` cứu được, giao
+khác rỗng thì không. Đó là cách ra 29 và 34, và là bước phân định giữa hai bản vá.
+
+**3. Đọc `ETag` thật của môi trường mình.** `If-Match` dùng **so sánh mạnh**, nên một `ETag` yếu —
+dạng `W/"..."` — không bao giờ khớp và mọi `PUT` sẽ trả 412. Nhiều tầng proxy tự làm yếu `ETag`
+khi bật nén. Kiểm bằng `curl -I` qua đúng đường mà trình duyệt đi, trước khi tin bất kỳ con số nào
+ở trên.
+
+**4. Tái hiện bằng hai tab thật, không bằng hai lời gọi.** Hai `fetch` trong cùng một tab dùng
+chung bộ nhớ và chung cache, nên chúng tái hiện một chế độ hỏng khác — `CDH-03-08`. Phải là hai
+tab tải hai lần riêng biệt thì `banGoc` mới thật sự là hai ảnh chụp khác nhau.
+
+### Cách sửa
+
+```ts
+type Phieu = { maKho: string; nguoiGiao: string; ghiChu: string; soLuong: number };
+type KetQuaLuu =
+  | { loai: 'xong'; etagMoi: string }
+  | { loai: 'va-cham'; banCuaHo: Phieu; etagMoi: string };
+
+async function luuCoDieuKien(id: string, ban: Phieu, etag: string): Promise<KetQuaLuu> {
+  const r = await fetch(`/api/phieu/${id}`, {
+    method: 'PUT',
+    headers: { 'content-type': 'application/json', 'if-match': etag },
+    body: JSON.stringify(ban),
+  });
+  if (r.status === 412) {
+    const lai = await fetch(`/api/phieu/${id}`);
+    return { loai: 'va-cham', banCuaHo: await lai.json() as Phieu,
+             etagMoi: lai.headers.get('etag') ?? '' };
+  }
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  return { loai: 'xong', etagMoi: r.headers.get('etag') ?? '' };
+}
+```
+
+412 là chỗ **bắt đầu** xử lý chứ không phải chỗ kết thúc. Gộp được thì gộp, không gộp được thì
+hỏi — nhưng không bao giờ vứt thứ người dùng vừa gõ:
+
+```ts
+/** Trường chỉ một bên đổi thì lấy bên đó; trường cả hai cùng đổi thì để người dùng chọn. */
+function gop(goc: Phieu, cuaToi: Phieu, cuaHo: Phieu): { ra: Phieu; canHoi: (keyof Phieu)[] } {
+  const ra: Phieu = { ...cuaHo };
+  const canHoi: (keyof Phieu)[] = [];
+  for (const k of Object.keys(goc) as (keyof Phieu)[]) {
+    const toiDoi = cuaToi[k] !== goc[k];
+    const hoDoi = cuaHo[k] !== goc[k];
+    if (toiDoi && hoDoi) canHoi.push(k);
+    else if (toiDoi) Object.assign(ra, { [k]: cuaToi[k] });
+  }
+  return { ra, canHoi };
+}
+
+const kq = await luuCoDieuKien(id, banHienTai, etagDaTai);
+if (kq.loai === 'va-cham') hienHopGop(gop(banGoc, banHienTai, kq.banCuaHo), kq.etagMoi);
+```
+
+### Vì sao cách sửa hiển nhiên lại sai
+
+**Chỉ gửi trường đã đổi.** Đo được nó cứu 29 trong 63 lượt và bỏ lọt 34 — đúng những lượt hai bên
+đụng cùng một trường, mà đó lại là **đa số** ở hiện trường. Nó còn che mất vấn đề: 54% còn lại vẫn
+im lặng y như cũ, nên nhìn vào số khiếu nại bạn sẽ tưởng đã sửa xong. `PATCH` là bản vá đúng cho
+việc giảm kích thước request, không phải cho việc phát hiện va chạm.
+
+**Khoá bản ghi khi có người mở.** Đổi một lỗi mất dữ liệu lấy một lỗi kẹt: tab đóng đột ngột, máy
+sập, người đi họp — khoá vẫn còn đó. Rồi phải thêm hạn khoá, thêm cách cướp khoá, rồi phải xử đúng
+trường hợp hai người cùng cướp. `If-Match` không để lại trạng thái nào phải dọn.
+
+**Dùng dấu thời gian sửa cuối thay `ETag`.** Cột `updated_at` thường có độ phân giải giây, nên hai
+lần ghi trong cùng một giây không phân biệt được; và đồng hồ giữa các node ứng dụng không bảo đảm
+đơn điệu. Phiên bản phải là số tăng do một nguồn duy nhất phát, hoặc là băm của nội dung.
+
+**Bắt 412 rồi tự tải lại và ghi đè.** Chỗ hay hỏng nhất khi triển khai `If-Match`: nhận 412, `GET`
+lại để lấy `ETag` mới, rồi `PUT` lại kèm `ETag` ấy. Như vậy là biến cơ chế phát hiện va chạm thành
+một vòng retry tự động ghi đè — đúng chế độ hỏng ban đầu, chỉ tốn thêm một vòng round-trip.
+
+### Đánh đổi
+
+- `If-Match` chặn cả những lượt lẽ ra gộp được — dòng thứ năm của bảng trả 412 dù hai bên sửa
+  trường khác nhau. Giá đó chỉ chấp nhận được khi có bước gộp; thiếu bước gộp thì bạn vừa đổi 63
+  lượt mất dữ liệu lấy 63 lượt người dùng phải gõ lại.
+- Server phải sinh `ETag` ổn định và giữ nguyên nó qua mọi tầng nén, proxy và CDN. Thêm một mắt
+  xích là thêm một chỗ `ETag` có thể bị làm yếu hoặc bị bỏ đi.
+- Bước gộp cần đủ ba bản: bản gốc lúc tải, bản của mình, bản của server. Client phải giữ `banGoc`
+  suốt phiên sửa, và phải đúng là bản đã tải chứ không phải bản đã qua một lần refetch nào đó —
+  giữ nhầm thì rơi vào `CDH-03-08`.
+
+### Câu đào sâu
+
+- "`If-Match: *` có dùng được không?" Chỗ hay gãy: thấy dấu sao thì đọc thành "khớp bản nào cũng
+  được, cứ kiểm cho chắc". `*` chỉ kiểm bản ghi **có tồn tại** hay không — nó chặn được việc vô
+  tình tạo mới, không chặn được ghi đè. Thứ cần ở đây là `ETag` cụ thể của bản đã tải.
+- "Server không có `ETag` thì bày một trường `phienBan` trong thân có tương đương không?" Chỗ hay
+  gãy: nghĩ hai cái như nhau vì cùng là một con số. Tương đương về cơ chế, khác về chỗ đặt:
+  `phienBan` trong thân đi qua tầng ứng dụng nên proxy và cache HTTP không thấy nó, còn `If-Match`
+  là chuẩn nên hạ tầng hiểu và có thể can thiệp — vừa là điểm mạnh vừa là chỗ hỏng, xem bước 3
+  phần chứng minh.
+- "Hai tab của **cùng một người** thì khác gì hai người?" Chỗ hay gãy: nghĩ cùng người thì đồng bộ
+  được ở client rồi khỏi cần gì thêm. Trên đường truyền không khác gì cả: hai phiên, hai ảnh chụp,
+  hai lần ghi. Đồng bộ giữa các tab là bản vá ở tầng khác và nó không thay được kiểm soát tương
+  tranh trên đường truyền, vì nó không bảo vệ được khi hai phiên nằm ở hai máy.
+
+### Nối với
+
+- `CDH-03-04` — mặt còn lại của "hai lần ghi": ở đó một người bấm hai lần và tạo hai bản ghi, ở
+  đây hai phiên song song làm một bản ghi mất nội dung. Câu 114 giáo án là trường hợp thứ nhất.
+- `CDH-03-08` — cùng luật "chỉ được ghi đè thứ cũ hơn mình"; ở đó so phiên bản trong cache của
+  trang, ở đây so `ETag` trên đường truyền.
+- `CDH-03-06` — cũng là phiên bản đi kèm dữ liệu, nhưng ở đó nó nằm trong tên cache.
+- Câu 115 và Câu 58 trong giáo án.
