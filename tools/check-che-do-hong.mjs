@@ -4,7 +4,7 @@
  *   node tools/check-che-do-hong.mjs
  * Đặt CDH_DIR để kiểm một thư mục khác (dùng khi test chính script này).
  */
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -136,6 +136,40 @@ for (const [id, q] of all) {
 }
 
 /**
+ * Liên kết "Câu N" sang giáo án.
+ *
+ * Kiểm được bằng máy chỉ có chuyện số ấy có tồn tại không. Chuyện nó có đúng chủ
+ * đề không thì không — và đó mới là lỗi đã xảy ra thật: CDH-03-07 nói về
+ * `sendBeacon` mà trỏ sang Câu 41 (useRef vs useState) và Câu 42 (useTransition).
+ * Cả hai số đều tồn tại nên mọi phép kiểm sự tồn tại đều cho qua.
+ *
+ * Nên ngoài phép kiểm tồn tại, `--links` in kèm tiêu đề THẬT của câu được trỏ
+ * tới. Người review liếc một lượt là thấy ngay chỗ lệch chủ đề, không phải mở
+ * file giáo án tra từng số.
+ */
+const GIAO_AN = join(ROOT, 'ly-thuyet');
+const tieuDeGiaoAn = new Map();
+if (existsSync(GIAO_AN)) {
+  for (const f of readdirSync(GIAO_AN).filter(f => /\.md$/i.test(f))) {
+    const txt = readFileSync(join(GIAO_AN, f), 'utf8');
+    for (const m of txt.matchAll(/^#{2,3}\s+Câu\s+(\d+)\s*:\s*(.+)$/gm))
+      if (!tieuDeGiaoAn.has(m[1])) tieuDeGiaoAn.set(m[1], m[2].trim());
+  }
+}
+
+const lienKetCau = [];
+for (const [id, q] of all) {
+  const noiVoiLines = q.sections.get('Nối với');
+  if (!noiVoiLines) continue;
+  for (const m of noiVoiLines.join('\n').matchAll(/Câu\s+(\d+)/g)) {
+    if (tieuDeGiaoAn.size && !tieuDeGiaoAn.has(m[1]))
+      errors.push(`${q.file} ${id}: "Nối với" trỏ tới Câu ${m[1]} không có trong giáo án`);
+    else if (!lienKetCau.some(l => l.id === id && l.so === m[1]))   // một câu nhắc tên hai lần vẫn là một liên kết
+      lienKetCau.push({ id, so: m[1], tieuDe: tieuDeGiaoAn.get(m[1]) ?? '(không đọc được giáo án)' });
+  }
+}
+
+/**
  * Gấp dòng hỏng: một dòng văn xuôi ngắn bất thường mà dòng ngay sau vẫn là phần
  * tiếp của cùng đoạn. Dấu hiệu của việc chèn chữ vào giữa đoạn rồi quên gấp lại
  * cả đoạn — đã xảy ra ba lần trong một vòng sửa của mảng 2, và phép kiểm "dòng
@@ -187,6 +221,12 @@ console.log('Tất cả đạt yêu cầu.');
 // --stats: báo cáo số ký tự mỗi câu, đo đúng như phép kiểm MIN_CHARS ở trên
 // (q.body, không tính dòng heading "## CDH-NN-NN:"), cộng min/max toàn bộ.
 // Không đổi hành vi khi thiếu cờ này.
+if (process.argv.includes('--links')) {
+  console.log(`\n${lienKetCau.length} liên kết sang giáo án — đọc tiêu đề xem có đúng chủ đề không:`);
+  for (const { id, so, tieuDe } of lienKetCau)
+    console.log(`  ${id} → Câu ${so}: ${tieuDe.length > 72 ? tieuDe.slice(0, 72) + '…' : tieuDe}`);
+}
+
 if (process.argv.includes('--stats')) {
   console.log('\nSố ký tự mỗi câu:');
   let min = Infinity, max = -Infinity;
