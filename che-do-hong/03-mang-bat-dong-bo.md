@@ -912,3 +912,414 @@ nhanh bằng mắt trông như đã an toàn.
 - `CDH-03-02` — hai chỗ cùng khoá thì cũng dùng chung một `AbortController` nếu controller gắn
   theo khoá; huỷ ở chỗ này làm hỏng chỗ kia.
 - Câu 61 và Câu 62 trong giáo án.
+
+## CDH-03-06: Deploy lúc 09:00, 34,1% lượt dựng bảng chạy bundle mới trên dữ liệu cũ, và Ctrl+Shift+R chữa đúng một lần
+
+### Tình huống
+
+App nội bộ *Bảng giá* — SPA, nhân viên quầy mở một tab đầu ca và giữ tới hết ca. Service worker
+có từ hai năm trước, dựng lên để trang còn xem được khi mạng cửa hàng rớt:
+
+```ts
+// sw.ts — bản đang chạy production
+self.addEventListener('fetch', (ev: FetchEvent) => {
+  const u = new URL(ev.request.url);
+  if (!u.pathname.startsWith('/api/')) return;
+  ev.respondWith((async () => {
+    const bo = await caches.open('api');          // tên cache không mang phiên bản
+    const daCo = await bo.match(ev.request);
+    if (daCo) return daCo;                        // cache-first
+    const r = await fetch(ev.request);
+    await bo.put(ev.request, r.clone());
+    return r;
+  })());
+});
+```
+
+09:00 deploy bản `2.14`, đổi cách tính giá. `/api/bang-gia` trả `Cache-Control: no-store` và trong
+thân có `meta.phienBan`. Mỗi lần dựng bảng, trang gửi một sự kiện kèm **hai** phiên bản: `bundle`
+từ hằng số nén sẵn trong bundle, `gia` từ `meta.phienBan` của chính response đó. Từ 09:00 tới
+17:00:
+
+| `bundle` | `gia` | Số lượt |
+|---|---|---|
+| 2.14 | 2.14 | 4.270 |
+| 2.14 | **2.13** | **2.210** |
+| 2.13 | bất kỳ | **0** |
+
+Tổng 6.480 lượt; 2.210 / 6.480 = **34,1%**. Application → Service Workers có hai dòng: một
+`activated`, một `waiting to activate`.
+
+### Câu hỏi
+
+Bundle mới mà dữ liệu cũ — chỗ nào đang giữ dữ liệu, và vì sao dòng thứ ba của bảng bằng 0 đã loại
+được cả một họ giả thuyết trước khi bạn mở thêm tab nào? Vì sao `Ctrl+Shift+R` cho số đúng rồi lần
+tải sau lại về số cũ? Và vì sao chuyển `skipWaiting()` vào `install` làm hỏng nặng thêm chứ không
+chữa được?
+
+### Thực sự đang xảy ra gì
+
+Hai cơ chế rời nhau, phải có cả hai mới ra được 34,1%.
+
+**Một — Cache Storage không có hạn dùng.** `caches.match` không đọc `Cache-Control`. Đo được:
+server đổi giá trị và trả `Cache-Control: no-store`, cache-first vẫn trả bản cũ, 3/3 lượt. Entry
+vào cache lần đầu người dùng mở trang rồi nằm đó tới khi có ai gọi `caches.delete` — mà tên cache
+là `'api'`, không mang phiên bản, và không handler `activate` nào xoá gì. "Nhiều giờ" là cách nói
+nhẹ: 8 giờ chỉ là độ dài một ca, không phải hạn của cache.
+
+**Hai — bản service worker mới nằm chờ.** Đo được: sau khi `sw.js` đổi nội dung,
+`registration.waiting.state` là `'installed'` còn `registration.active` vẫn là bản cũ, và **tải
+lại trang thường không đưa bản chờ vào việc** (3/3). Bản chờ chỉ vào việc khi không còn client nào
+do bản cũ kiểm soát.
+
+Cả chuỗi trạng thái đo được, mỗi dòng giống nhau ở 3/3 lượt:
+
+| Hành động | `registration.waiting` sau đó | Trang có controller | `/api/bang-gia` trả |
+|---|---|---|---|
+| `register()` lần đầu | — | **không** | từ server |
+| Tải lại thường | — | có | từ server, rồi vào cache |
+| Deploy bản mới, `update()` ×3 | `installed` | có — bản **cũ** | **cũ** |
+| Tải lại thường | `installed` | có — bản **cũ** | **cũ** |
+| `Ctrl+Shift+R` | mất — bản mới vào việc | **không** | **mới** |
+| Tải lại thường lần nữa | — | có — bản **mới** | **cũ trở lại** |
+| Đóng hết tab rồi mở lại | — | có — bản mới | **cũ** |
+
+`Ctrl+Shift+R` làm hai việc một lúc. Việc thứ nhất là thứ người ta nghĩ tới: request điều hướng
+**bỏ qua service worker**, nên trang tải về không có controller và mọi `fetch` của nó đi thẳng ra
+mạng. Việc thứ hai là hệ quả: bản cũ mất nốt client cuối cùng nên bản chờ vào việc. Hai dòng cuối
+bảng là chỗ đau — bản mới đã vào việc mà dữ liệu vẫn cũ, vì nó dùng lại đúng cache tên `'api'`.
+
+Giả thuyết hay bị nghi oan nhất — HTTP cache giữ lại chính file `sw.js` — đo được là không phải:
+`/sw.js` trả `Cache-Control: public, max-age=86400`, gọi `registration.update()` ba lần thì server
+vẫn nhận **4 lượt** `/sw.js` (3/3).
+
+### Cách chứng minh
+
+**1. Đọc hai phiên bản trong cùng một sự kiện.** Bước phân định, và phải chạy trước mọi bước
+khác. `bundle` cũ thì đi tìm ở tầng phát hành file tĩnh; `bundle` mới mà `gia` cũ thì chỉ còn hai
+chỗ giữ được dữ liệu — Cache Storage, hoặc một tầng cache trong bộ nhớ app. Dòng `bundle 2.13`
+bằng 0 loại cả họ giả thuyết "file tĩnh bị cache": CDN hay tên file băm sai thì bundle cũng cũ.
+
+**2. Mở đúng cái entry.** Application → Cache Storage → `api` → dòng `/api/bang-gia`, đọc
+`meta.phienBan` trong thân response. Đó là byte đang gây triệu chứng, không phải suy luận về nó.
+Thấy `2.14` ở đó thì chẩn đoán này sai và chỗ giữ dữ liệu nằm trong bộ nhớ app.
+
+**3. Đếm ở server, đừng đếm ở Network.** Đo được: trang gọi `/api/bang-gia` bốn lần, server nhận
+**hai**. Dòng có ở Network mà không có trong log server nghĩa là nó chưa rời khỏi máy — dấu hiệu
+này còn một nguyên nhân khác hẳn (`CDH-03-01`), phân định bằng `Stalled` ở tab Timing: service
+worker trả thì gần 0, chờ chỗ trong socket pool thì cỡ chục nghìn mili giây.
+
+**4. Đọc `registration.waiting`.** `getRegistration()` rồi in `waiting?.state` cùng
+`active?.scriptURL`. Có `waiting` nghĩa là bản mới đã tải và install xong — vấn đề nằm ở vòng đời
+chứ không ở phát hành. Và đừng dùng `Ctrl+Shift+R` làm phép kiểm: nó đổi đúng cái trạng thái đang
+đo, bấm một lần là hết tái hiện được trên máy mình.
+
+### Cách sửa
+
+Ba bước, và thứ tự này quan trọng.
+
+```ts
+// 1. sw.ts — response API đi mạng trước, cache chỉ là phao khi mạng chết
+const TEN_CACHE = 'api-2.14';                     // tên mang phiên bản
+
+self.addEventListener('fetch', (ev: FetchEvent) => {
+  const u = new URL(ev.request.url);
+  if (!u.pathname.startsWith('/api/') || ev.request.method !== 'GET') return;
+  ev.respondWith((async () => {
+    const bo = await caches.open(TEN_CACHE);
+    try {
+      const r = await fetch(ev.request);
+      if (r.ok) await bo.put(ev.request, r.clone());
+      return r;
+    } catch (loiMang) {
+      const phao = await bo.match(ev.request);
+      if (phao) return phao;
+      throw loiMang;
+    }
+  })());
+});
+
+// 2. activate — xoá mọi cache không thuộc bản này
+self.addEventListener('activate', (ev: ExtendableEvent) => {
+  ev.waitUntil((async () => {
+    for (const ten of await caches.keys())
+      if (ten !== TEN_CACHE) await caches.delete(ten);
+  })());
+});
+```
+
+Bước 3 là vòng đời: để người dùng chọn thời điểm, và đổi bundle với service worker **cùng lúc**.
+
+```ts
+// 3a. trang.ts
+const dangKy = await navigator.serviceWorker.register('/sw.js');
+const moiDoiBan = (sw: ServiceWorker) => hienThanh('Có bản mới', () => {
+  navigator.serviceWorker.addEventListener('controllerchange',
+    () => location.reload(), { once: true });
+  sw.postMessage({ loai: 'DOI_BAN_NGAY' });
+});
+
+if (dangKy.waiting) moiDoiBan(dangKy.waiting);
+dangKy.addEventListener('updatefound', () => {
+  const moi = dangKy.installing;
+  moi?.addEventListener('statechange', () => {
+    if (moi.state === 'installed' && navigator.serviceWorker.controller) moiDoiBan(moi);
+  });
+});
+
+// 3b. sw.ts — chỉ nhảy hàng khi trang xin
+declare const self: ServiceWorkerGlobalScope;     // dòng bắt buộc ở đầu mọi sw.ts
+
+self.addEventListener('message', (ev: ExtendableMessageEvent) => {
+  if (ev.data?.loai === 'DOI_BAN_NGAY') void self.skipWaiting();
+});
+```
+
+### Vì sao cách sửa hiển nhiên lại sai
+
+**Chuyển `skipWaiting()` vào `install`.** Câu trả lời đầu tiên của gần như mọi người, và nó đổi
+một lỗi dữ liệu thành một lỗi khó tái hiện hơn nhiều. Đo được, 3/3 lượt: sau khi bản mới install
+xong, tab **đang mở** nhận `controllerchange` khoảng 3ms sau đó và request tiếp theo của nó do bản
+**mới** phục vụ, trong khi bundle trong tab vẫn là bản cũ. Phép đo phân định là một endpoint chưa
+từng vào cache: không có `skipWaiting` thì service worker ghi `cache-miss` từ bản **cũ**, có
+`skipWaiting` thì ghi từ bản **mới** — cùng một tab, không lần tải lại nào ở giữa. Từ giây đó nửa
+giao diện chạy mã cũ đi qua tầng mạng mới.
+
+**Bảo người dùng `Ctrl+Shift+R`.** Đo được nó đúng một lần rồi hết, và nó xoá luôn bằng chứng.
+
+**Gỡ service worker cho gọn.** Đo được: `unregister()` trả `true`, dữ liệu về đúng ngay, nhưng
+`caches.keys()` vẫn ra `['api']` kể cả sau khi tải lại (3/3). Cache nằm lại trên đĩa; ngày nào có
+người đăng ký lại một service worker dùng đúng tên đó thì dữ liệu cũ sống lại y nguyên.
+
+**Đặt `Cache-Control: no-store` cho endpoint.** Kịch bản trên đã có sẵn header đó; `caches.match`
+không đọc nó.
+
+### Đánh đổi
+
+- Mạng trước làm phao chỉ bung khi `fetch` **ném**, không bung khi mạng chỉ chậm. Muốn cả hai thì
+  phải thêm một trần thời gian, và trần đặt sai thì rơi đúng vào `CDH-03-09`.
+- Tên cache mang phiên bản làm mỗi lần deploy là ném đi toàn bộ cache đang ấm; lượt tải đầu sau
+  deploy chậm hơn hẳn. Đó là giá của việc biết chắc cache thuộc bản nào.
+- Mời người dùng bấm thì có người không bao giờ bấm. Phải có mức chặn cứng: server trả phiên bản
+  tối thiểu, client thấy mình thấp hơn thì tự tải lại thay vì hỏi.
+
+### Câu đào sâu
+
+- "`clients.claim()` khác `skipWaiting()` ở đâu?" Chỗ hay gãy: coi hai cái là một, hoặc nghĩ
+  `skipWaiting` chỉ ảnh hưởng tab mở sau. Đo được: ngay sau `register()`, chính trang vừa gọi nó
+  **không** có controller (`navigator.serviceWorker.controller === null`, 3/3). `clients.claim()`
+  giành mấy trang đang không có controller ấy; còn `skipWaiting()` đưa bản chờ lên làm bản active,
+  và việc đó chuyển luôn những trang **đang** do bản cũ kiểm soát.
+- "Vì sao sau `Ctrl+Shift+R` trang lại không có controller?" Chỗ hay gãy: nghĩ tải lại cứng chỉ bỏ
+  qua HTTP cache. Nó bỏ qua cả service worker, nên bản cũ mất client cuối cùng và bản chờ vào việc
+  luôn — vừa "thấy số đúng" vừa "không tái hiện lại được".
+
+### Nối với
+
+- `CDH-03-01` — cùng dấu hiệu "có dòng trong Network mà không có dòng trong log server", hai
+  nguyên nhân khác hẳn; phân định bằng `Stalled`.
+- `CDH-03-08` — cũng là màn hình hiện số cũ hơn sự thật, nhưng ở đó cái cũ đến từ một response
+  đang bay chứ không từ đĩa.
+- `CDH-03-11` — cả hai đều cần phiên bản đi kèm dữ liệu; ở đó nó đi trên `If-Match`, ở đây đi
+  trong tên cache.
+- Câu 57 và Câu 116 trong giáo án.
+
+## CDH-03-07: Log API ghi 1.284.000 lượt, kho phân tích nhận 831.000, và `sendBeacon` trả `false` ở đúng byte thứ 65.537
+
+### Tình huống
+
+Thư viện phân tích tự viết. Sự kiện gom vào bộ đệm trong bộ nhớ, xả theo nhịp 30 giây và xả lần
+cuối khi trang bị ẩn:
+
+```ts
+type SuKien = { ten: string; luc: number; thuocTinh: Record<string, string | number> };
+
+const boDem: SuKien[] = [];
+export const ghi = (su: SuKien) => void boDem.push(su);
+
+function xa() {
+  if (!boDem.length) return;
+  const goi = JSON.stringify({ phien: idPhien, ds: boDem.splice(0) });
+  navigator.sendBeacon('/thu-thap', goi);          // giá trị trả về không ai đọc
+}
+
+setInterval(xa, 30_000);
+addEventListener('pagehide', xa);
+```
+
+Mỗi lượt gọi API sinh đúng một sự kiện `goi_api`, và một sự kiện trung bình **480 byte** JSON.
+Trong ngày 12/9, access log của API ghi **1.284.000** lượt gọi từ 12.400 phiên, còn kho phân tích
+chỉ có **831.000** sự kiện `goi_api`. Thiếu 1.284.000 − 831.000 = 453.000, tức **35,3%**.
+
+Mở DevTools, thao tác cho bộ đệm đầy rồi chờ hết nhịp 30 giây: Network **có** dòng
+`POST /thu-thap`, nhưng cột `Status` và cột `Size` của dòng đó trống. Đội backend nói không nhận
+được gì.
+
+### Câu hỏi
+
+Dòng `POST /thu-thap` có trong Network mà server không có — request đó đang ở đâu? Vì sao mất
+35,3% chứ không mất đều tay, và con số 480 byte quyết định ngưỡng nào? Và vì sao chia gói nhỏ ra
+rồi bắn hết cùng lúc lại không cứu được?
+
+### Thực sự đang xảy ra gì
+
+`navigator.sendBeacon` có trần kích thước, và nó báo bằng **giá trị trả về** chứ không bằng ngoại
+lệ. Đo được, 3/3 lượt:
+
+| Cỡ thân | `sendBeacon` trả | Server nhận | Dòng trong Network |
+|---|---|---|---|
+| 1.024 byte | `true` | có | có, hoàn tất |
+| 61.440 byte | `true` | có | có, hoàn tất |
+| 65.536 byte | `true` | có | có, hoàn tất |
+| **65.537 byte** | **`false`** | **không** | **có, không bao giờ hoàn tất** |
+| 102.400 byte | `false` | không | có, không bao giờ hoàn tất |
+
+Trần là **65.536 byte**, tức 64KiB, và mốc lật đúng ở byte kế tiếp. Dòng thứ tư là câu trả lời cho
+triệu chứng: Chrome vẫn ghi nhận lần gọi bị từ chối. Đo bằng CDP — đúng giao thức mà DevTools
+dùng — gói quá trần có `Network.requestWillBeSent`, **không** có `loadingFinished`, cũng **không**
+có `loadingFailed`. Network panel ghi lúc **phát**, không phải lúc **hoàn tất**, nên dòng nằm đó
+vĩnh viễn ở trạng thái chưa xong và hai cột `Status`, `Size` trống.
+
+Ngưỡng quy ra sự kiện: 65.536 / 480 = 136,5, nên gói từ **137 sự kiện** trở lên là mất trắng, gói
+nhỏ hơn đi bình thường. Vì thế mất không đều: phiên thao tác thưa thì mỗi nhịp 30 giây chỉ gom
+được vài chục sự kiện và gửi trót lọt; phiên thao tác dày — kéo bảng, đổi bộ lọc liên tục — vượt
+137 và mất trọn nhịp đó. Thứ mất đi là dữ liệu của những phiên đáng phân tích nhất.
+
+Và 64KB không phải trần của mỗi lần gọi mà là **hạn mức dùng chung của mọi beacon đang bay**. Đo
+được: bốn lần gọi 20.480 byte liên tiếp tới một endpoint **trả ngay** thì cả bốn đều `true` và cả
+bốn đều tới server — hạn mức hồi lại khi request xong. Cũng bốn lần gọi ấy tới một endpoint
+**treo** thì ra `[true, true, true, false]` và server nhận đúng ba: 3 × 20.480 = 61.440 còn dưới
+65.536, lần thứ tư đẩy tổng lên 81.920 nên bị từ chối.
+
+`fetch` với `keepalive: true` dùng chung đúng cái trần ấy nhưng báo lỗi khác hẳn: đo được 65.536
+byte đi được, 65.537 byte **ném `TypeError`** — bắt được bằng `try/catch`, không im lặng như một
+`false` không ai đọc.
+
+### Cách chứng minh
+
+**1. Đọc giá trị trả về.** `console.log(navigator.sendBeacon(u, goi), new TextEncoder().encode(goi).length)`
+— một dòng, và nó kết thúc cuộc tranh luận: `false` thì không byte nào rời khỏi máy.
+
+**2. Phân biệt bằng cột `Status`, đừng phân biệt bằng "có dòng hay không".** Dòng chưa bao giờ
+hoàn tất thì `Status` và `Size` trống; dòng thất bại thật thì có `(failed)` kèm lý do; dòng thành
+công có mã và cỡ. Ba trạng thái, ba ý nghĩa, và chỉ trạng thái thứ nhất khớp với chẩn đoán này.
+
+**3. Mẫu số phải đến từ nguồn khác.** Không đếm được cái đã mất bằng chính hệ thống làm mất nó.
+Access log của API là nguồn độc lập: mỗi lượt gọi sinh đúng một sự kiện, nên hiệu 453.000 là số
+đo chứ không phải ước lượng. Nếu đếm bằng một bộ đếm phía client rồi gửi lên, bộ đếm ấy đi trong
+đúng cái gói bị mất.
+
+**4. Đo byte, đừng đo `length`.** `JSON.stringify(...).length` đếm đơn vị mã UTF-16, còn trần đếm
+byte UTF-8. Đo được trên một gói sự kiện tiếng Việt có dấu, tỉ lệ byte trên `length` là **1,27**:
+`length` báo 52.000 — nghe như còn xa trần — trong khi thân thật đã 66.000 byte và vượt. Dùng
+`new TextEncoder().encode(s).length`.
+
+**5. Tái hiện có kiểm soát.** Bắn hai gói 65.536 và 65.537 byte tới endpoint thật rồi đọc log
+server. Nếu cả hai đều tới nơi thì trần ở môi trường đó khác và mọi con số trên phải đo lại.
+
+### Cách sửa
+
+```ts
+const TRAN_BYTE = 60_000;                 // dưới 65.536 đo được, chừa chỗ cho URL và header
+const doByte = (s: string) => new TextEncoder().encode(s).length;
+
+/** Cắt bộ đệm thành các gói dưới trần, tính bằng BYTE chứ không bằng số sự kiện. */
+function catGoi(ds: readonly SuKien[]): string[] {
+  const coVo = doByte(JSON.stringify({ phien: idPhien, ds: [] }));
+  const goi: string[] = [];
+  let lo: SuKien[] = [];
+  let co = coVo;
+  for (const su of ds) {
+    const coSu = doByte(JSON.stringify(su)) + 1;                   // +1 cho dấu phẩy
+    if (lo.length && co + coSu > TRAN_BYTE) {
+      goi.push(JSON.stringify({ phien: idPhien, ds: lo }));
+      lo = []; co = coVo;
+    }
+    lo.push(su); co += coSu;
+  }
+  if (lo.length) goi.push(JSON.stringify({ phien: idPhien, ds: lo }));
+  return goi;
+}
+
+/** Gửi ĐÚNG MỘT gói rồi thôi — 64KB là hạn mức dùng chung của mọi beacon đang bay. */
+function xaKhiAn(): void {
+  const goi = catGoi(boDem.splice(0));
+  if (!goi.length) return;
+  const [dau, ...conLai] = goi;
+  const guiDuoc = navigator.sendBeacon('/thu-thap', dau);
+  deDanh(guiDuoc ? conLai : goi);          // phần chưa gửi để lại cho lượt tải sau
+}
+
+addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') xaKhiAn();
+});
+```
+
+Phần để dành gửi lại ở lượt tải sau, nơi có thời gian đọc kết quả và gắn được header:
+
+```ts
+const conNo = layDeDanh();
+if (conNo.length) {
+  const r = await fetch('/thu-thap', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+    body: JSON.stringify({ laGuiLai: true, goi: conNo }),
+  });
+  if (r.ok) xoaDeDanh();
+}
+```
+
+### Vì sao cách sửa hiển nhiên lại sai
+
+**Chia gói nhỏ ra rồi bắn hết ở `pagehide`.** Hướng đúng, cách làm sai. Một nhịp 137 sự kiện chia
+thành ba gói 46 sự kiện là 3 × 22.080 = 66.240 byte, vượt hạn mức dùng chung 65.536, nên gói thứ
+ba trả `false`. Ở `pagehide` lại không gói nào kịp hoàn tất để trả hạn mức về. Đo được đúng hình
+dạng ấy: bốn lần 20.480 byte tới endpoint treo ra `[true, true, true, false]`.
+
+**Đổi sang `fetch` với `keepalive: true` rồi coi như xong.** Cùng trần 64KB, cùng hạn mức dùng
+chung. Cái được là nó **ném** thay vì trả `false`, nên lỗi hết im lặng. Cái mất: `pagehide` không
+chờ Promise nào, nên nhánh `catch` của bạn có thể không bao giờ chạy. `keepalive` đáng dùng ở
+lượt tải **sau**, chỗ còn thời gian đọc kết quả.
+
+**Gắn token vào header cho đúng chuẩn.** `sendBeacon` không có chỗ nhận header tuỳ ý. Đo được:
+gửi bằng `sendBeacon` thì server thấy `authorization` là `null` ở cả ba dạng thân — chuỗi, `Blob`,
+`FormData`; gửi cùng nội dung bằng `fetch` thì thấy `Bearer …`. Lối thoát người ta hay chọn là
+nhét token vào query string, và nó đẩy token vào access log, vào `Referer` và vào mọi tầng proxy.
+Tầng xác thực bắt buộc header thì `sendBeacon` **không dùng được**, và phải biết điều đó trước khi
+triển khai chứ không phải sau.
+
+**Tin `Content-Type` mặc định.** Đo được: `sendBeacon` với thân là chuỗi gửi
+`text/plain;charset=UTF-8`, không phải `application/json`. Server nào kiểm `Content-Type` sẽ trả
+415 và không ai biết. Muốn đúng kiểu thì bọc thân vào `new Blob([goi], { type: 'application/json' })`
+— đo được server nhận đúng kiểu đó.
+
+### Đánh đổi
+
+- Trần 60.000 thay vì 65.536 là bỏ phí 8% dung lượng, đổi lấy khoảng an toàn cho URL, header và
+  chênh lệch cách đếm. Đặt sát trần là đặt cược vào một con số mình không kiểm soát.
+- Để dành sang lượt tải sau làm sự kiện tới kho chậm hơn, và người dùng không quay lại thì mất
+  luôn. Đổi lại phần mất đi không còn im lặng — có `localStorage` để đếm.
+- Gửi một gói mỗi lần ẩn trang làm phiên dài cần nhiều lần ẩn mới xả hết. Muốn xả nhanh hơn thì
+  phải hạ nhịp 30 giây xuống, tức trả bằng số request.
+
+### Câu đào sâu
+
+- "`visibilitychange` khác `pagehide` ở đâu, và vì sao nên nghe cái trước?" Chỗ hay gãy: nghĩ
+  `pagehide` là thời điểm sớm nhất còn chạy được mã. `visibilitychange` sang `hidden` bắn mỗi lần
+  trang bị che — chuyển tab, khoá máy, chuyển app — nên nó cho nhiều cơ hội xả hơn hẳn. `pagehide`
+  chỉ bắn khi tài liệu thật sự bị gỡ, và trên di động khi hệ điều hành giết tiến trình thì nó
+  không bắn lần nào.
+- "Gói dưới trần nhưng server trả 500 thì sao?" Chỗ hay gãy: đọc `true` thành "gửi thành công".
+  `true` chỉ nghĩa là **đã xếp được vào hàng chờ gửi**; `sendBeacon` không đợi response và không
+  có cách nào đọc mã trạng thái. Mọi lỗi từ 400 trở lên đều im lặng — đó là lý do nhánh gửi lại ở
+  lượt tải sau phải dùng `fetch`.
+
+### Nối với
+
+- `CDH-03-02` — cùng chủ đề request bị cắt ngang, nhưng ở đó nó đã lên đường rồi bị huỷ, còn ở đây
+  nó chưa bao giờ rời khỏi máy.
+- `CDH-03-04` — mặt đối xứng: ở đó server đã nhận và vẫn ghi dù client đứt, ở đây server chưa nhận
+  gì mà client tưởng đã gửi.
+- `CDH-03-09` — cũng là đọc Network panel rồi kết luận sai; ở đó dòng đang bay thật, ở đây dòng
+  chưa bao giờ bay.
+- Câu 41 và Câu 42 trong giáo án.
