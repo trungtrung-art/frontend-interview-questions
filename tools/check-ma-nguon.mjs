@@ -147,8 +147,20 @@ if (khoiTS.length) {
   khoiTS.forEach((k, i) => {
     const tenFile = `khoi/k${String(i).padStart(3, '0')}.${k.ngonNgu}`;
     banDo.set(`k${String(i).padStart(3, '0')}.${k.ngonNgu}`, k);
-    // `export {}` ép từng khối thành module riêng: không có nó, các khối không
-    // có import/export dùng chung scope toàn cục và đụng tên nhau.
+    /**
+     * `export {}` ép từng khối thành module riêng: không có nó, các khối không có
+     * import/export dùng chung scope toàn cục và đụng tên nhau.
+     *
+     * CHỖ MÙ, CÓ CHỦ Ý: vì mọi khối đều thành module, phép kiểm này không bao giờ
+     * thấy được lớp lỗi "trích đoạn chạy tốt ở file module nhưng hỏng khi dán vào
+     * file script". Lớp ấy có thật — CDH-03-06 đã dính: một `declare const self`
+     * ở phạm vi script ra TS2451 + TS2339, ở phạm vi module thì sạch, và vị trí
+     * dòng khai không liên quan gì.
+     *
+     * Không bịt, vì bỏ `export {}` là đổi một chỗ mù hẹp lấy báo động sai ở gần
+     * như mọi câu. Muốn phủ thì phải kiểm mỗi khối hai lần rồi phân loại chênh
+     * lệch — đắt hơn nhiều so với thứ nó bắt được.
+     */
     writeFileSync(join(thu, tenFile), k.ma + '\nexport {};\n');
   });
   try {

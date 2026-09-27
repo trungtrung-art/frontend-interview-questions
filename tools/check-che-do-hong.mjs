@@ -164,7 +164,8 @@ for (const [id, q] of all) {
   for (const m of noiVoiLines.join('\n').matchAll(/Câu\s+(\d+)/g)) {
     if (tieuDeGiaoAn.size && !tieuDeGiaoAn.has(m[1]))
       errors.push(`${q.file} ${id}: "Nối với" trỏ tới Câu ${m[1]} không có trong giáo án`);
-    else lienKetCau.push({ id, so: m[1], tieuDe: tieuDeGiaoAn.get(m[1]) ?? '(không đọc được giáo án)' });
+    else if (!lienKetCau.some(l => l.id === id && l.so === m[1]))   // một câu nhắc tên hai lần vẫn là một liên kết
+      lienKetCau.push({ id, so: m[1], tieuDe: tieuDeGiaoAn.get(m[1]) ?? '(không đọc được giáo án)' });
   }
 }
 
