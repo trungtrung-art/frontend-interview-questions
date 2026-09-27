@@ -155,8 +155,9 @@ nhiều. Chi phí dữ liệu cũng tăng.
 
 - Gộp sáu kênh thành một: một kênh lỗi thì cả sáu widget cùng mất dữ liệu, và phía server phải
   thêm tầng gom tin. Đổi lại năm chỗ trong pool được trả về.
-- HTTP/2 xoá giới hạn 6 nhưng dựng lên một giới hạn khác ở chỗ khác — số stream đồng thời do
-  server công bố — và nó nằm ngoài tầm với của frontend, phải hỏi đội hạ tầng con số thật.
+- HTTP/2 xoá giới hạn 6 nhưng dựng lên một giới hạn khác ở chỗ khác — số stream đồng thời server
+  công bố qua `SETTINGS_MAX_CONCURRENT_STREAMS` — và nó nằm ngoài tầm với của frontend, phải hỏi
+  đội hạ tầng con số thật.
 - Trần 2 long-poll đồng thời làm bốn widget còn lại chậm đi đúng bằng chu kỳ vòng chung.
 
 ### Câu đào sâu
@@ -462,8 +463,8 @@ và tổng vẫn ra 4.390 nhưng nhãn lại ghi "tám kênh".
 
 ### Cách sửa
 
-Đổi kiểu trước, đổi hàm sau. Mỗi thẻ mang đúng ba trạng thái và không trạng thái nào mượn hình
-của trạng thái kia:
+Đổi kiểu trước, đổi hàm sau. Mỗi thẻ mang đúng ba trạng thái và không trạng thái nào phải mượn
+cách biểu diễn của trạng thái kia:
 
 ```ts
 type OThe =
@@ -478,8 +479,8 @@ setThe(ds.map((d): OThe => d.status === 'fulfilled'
 ```
 
 Thẻ lỗi hiện dấu gạch và một nút "Thử lại" cho riêng nó. Ô tổng vẫn cộng phần có được, nhưng chỉ
-được hiện trần trụi khi **đủ tám thẻ** ở trạng thái `co-du-lieu`; thiếu thẻ nào thì nó phải mang
-nhãn đi kèm — "4.390 / thiếu 1 kênh" — chứ không hiện một con số trông như đã đủ.
+được hiện một mình con số khi **đủ tám thẻ** ở trạng thái `co-du-lieu`; thiếu thẻ nào thì nó phải
+mang nhãn đi kèm — "4.390 / thiếu 1 kênh" — chứ không hiện một con số trông như đã đủ.
 
 ### Vì sao cách sửa hiển nhiên lại sai
 
@@ -705,8 +706,8 @@ lọt qua.
 
 ### Đánh đổi
 
-- Idempotency key buộc server có chỗ lưu khoá và một chính sách TTL: TTL ngắn thì retry muộn lọt
-  lưới, TTL dài thì giữ lại cả kết quả đã cũ.
+- Idempotency key buộc server có chỗ lưu khoá và một chính sách TTL: TTL ngắn thì retry muộn không
+  gặp lại khoá cũ nên vẫn tạo phiếu mới, TTL dài thì giữ lại cả kết quả đã cũ.
 - Nhánh **chưa có khoá** phải trả giá: một `POST` trượt vì server chậm một nhịp sẽ không tự phục
   hồi, người dùng nhìn thấy lỗi và phải bấm lại. Đó là giá của việc chưa có khoá chứ không phải
   giá của việc cấm retry — có khoá rồi thì giữ được cả hai, và đó là lý do khoá đứng trước trong
@@ -789,7 +790,7 @@ Và mất **kiểu**: `7` với `'7'` cùng ra `'7'`, nên `['user', 7]` và `['
 khoá.
 
 Chuyện xấu thêm vì chính backend cũng ghép chuỗi: nó trả `actor: '7-admin'`, tức đã dùng đúng dấu
-mà hàm khoá đang dùng. Hai tầng cùng ghép bằng một ký tự là công thức chắc chắn cho va chạm.
+mà hàm khoá đang dùng. Hai tầng cùng ghép bằng một ký tự thì va chạm là chuyện chắc chắn xảy ra.
 
 Phần còn lại là cơ chế cache thông thường: `bo.has(k)` thấy khoá đã có nên trả lại promise cũ và
 **không gọi `lay()`** của chỗ thứ hai. Vì vậy chỉ có một request, và request đó là của chỗ nào
@@ -977,8 +978,8 @@ Hai cơ chế rời nhau, phải có cả hai mới ra được 34,1%.
 **Một — Cache Storage không có hạn dùng.** `caches.match` không đọc `Cache-Control`. Đo được:
 server đổi giá trị và trả `Cache-Control: no-store`, cache-first vẫn trả bản cũ. Entry vào cache
 lần đầu người dùng mở trang rồi nằm đó tới khi có ai gọi `caches.delete` — mà tên cache là
-`'api'`, không mang phiên bản, và không handler `activate` nào xoá gì. "Nhiều giờ" là cách nói
-nhẹ: 8 giờ chỉ là độ dài một ca, không phải hạn của cache.
+`'api'`, không mang phiên bản, và không handler `activate` nào xoá gì. Cache không hết hạn theo
+thời gian: 8 giờ chỉ là độ dài một ca, không phải hạn của cache.
 
 **Hai — bản service worker mới nằm chờ.** Đo được: sau khi `sw.js` đổi nội dung,
 `registration.waiting.state` là `'installed'` còn `registration.active` vẫn là bản cũ, và **tải
@@ -1000,9 +1001,10 @@ Cả chuỗi trạng thái đo được:
 `Ctrl+Shift+R` làm hai việc một lúc. Việc thứ nhất là thứ người ta nghĩ tới: request điều hướng
 **bỏ qua service worker**, nên trang tải về không có controller và mọi `fetch` của nó đi thẳng ra
 mạng. Việc thứ hai là hệ quả: bản cũ mất nốt client cuối cùng nên bản chờ vào việc. Hai dòng cuối
-bảng là chỗ đau — bản mới đã vào việc mà dữ liệu vẫn cũ, vì nó dùng lại đúng cache tên `'api'`.
+bảng là chỗ phải đọc kỹ — bản mới đã vào việc mà dữ liệu vẫn cũ, vì nó dùng lại đúng cache tên
+`'api'`.
 
-Giả thuyết hay bị nghi oan nhất — HTTP cache giữ lại chính file `sw.js` — đo được là không phải:
+Giả thuyết hay bị nghi nhất — HTTP cache giữ lại chính file `sw.js` — đo được là không phải:
 `/sw.js` trả `Cache-Control: public, max-age=86400`, gọi `registration.update()` ba lần thì server
 lần nào cũng nhận thêm request `/sw.js` — đo được 3 hoặc 4 lượt tuỳ gọi nối tiếp hay song song.
 Con số không quan trọng, chỗ khác 0 mới quan trọng: HTTP cache mà phục vụ `/sw.js` thì server phải
@@ -1115,8 +1117,8 @@ không đọc nó.
 
 ### Đánh đổi
 
-- Mạng trước làm phao chỉ bung khi `fetch` **ném**, không bung khi mạng chỉ chậm. Muốn cả hai thì
-  phải thêm một trần thời gian, và trần đặt sai thì rơi đúng vào `CDH-03-09`.
+- Mạng trước nghĩa là cache chỉ được dùng khi `fetch` **ném**, không được dùng khi mạng chỉ chậm.
+  Muốn cả hai thì phải thêm một trần thời gian, và trần đặt sai thì rơi đúng vào `CDH-03-09`.
 - Tên cache mang phiên bản làm mỗi lần deploy là ném đi toàn bộ cache đang ấm; lượt tải đầu sau
   deploy chậm hơn hẳn. Đó là giá của việc biết chắc cache thuộc bản nào.
 - Mời người dùng bấm thì có người không bao giờ bấm. Phải có mức chặn cứng: server trả phiên bản
@@ -1200,7 +1202,7 @@ vĩnh viễn ở trạng thái chưa xong và hai cột `Status`, `Size` trống
 
 Ngưỡng quy ra sự kiện: 65.536 / 480 = 136,5, nên gói từ **137 sự kiện** trở lên là mất trắng, gói
 nhỏ hơn đi bình thường. Vì thế mất không đều: phiên thao tác thưa thì mỗi nhịp 30 giây chỉ gom
-được vài chục sự kiện và gửi trót lọt; phiên thao tác dày — kéo bảng, đổi bộ lọc liên tục — vượt
+được vài chục sự kiện và gửi được; phiên thao tác dày — kéo bảng, đổi bộ lọc liên tục — vượt
 137 và mất trọn nhịp đó. Thứ mất đi là dữ liệu của những phiên đáng phân tích nhất. Đừng đối chiếu
 35,3% với trung bình 1.284.000 / 12.400 = 103,5 sự kiện mỗi phiên: trung bình thấp hơn ngưỡng 137,
 nhưng phân bố lệch mạnh nên nó không nói gì về phần đuôi. 35,3% là số **quan sát** từ hai nguồn
@@ -1219,7 +1221,7 @@ byte đi được, 65.537 byte **ném `TypeError`** — bắt được bằng `t
 ### Cách chứng minh
 
 **1. Đọc giá trị trả về.** `console.log(navigator.sendBeacon(u, goi), new TextEncoder().encode(goi).length)`
-— một dòng, và nó kết thúc cuộc tranh luận: `false` thì không byte nào rời khỏi máy.
+— một dòng, và một mình nó đủ để kết luận: `false` thì không byte nào rời khỏi máy.
 
 **2. Phân biệt bằng cột `Status`, đừng phân biệt bằng "có dòng hay không".** Dòng chưa bao giờ
 hoàn tất thì `Status` và `Size` trống; dòng thất bại thật thì có `(failed)` kèm lý do; dòng thành
@@ -1317,7 +1319,7 @@ triển khai chứ không phải sau.
 ### Đánh đổi
 
 - Trần 60.000 thay vì 65.536 là bỏ phí 8% dung lượng, đổi lấy khoảng an toàn cho URL, header và
-  chênh lệch cách đếm. Đặt sát trần là đặt cược vào một con số mình không kiểm soát.
+  chênh lệch cách đếm. Đặt sát trần là dựa vào một con số mình không kiểm soát.
 - Để dành sang lượt tải sau làm sự kiện tới kho chậm hơn, và người dùng không quay lại thì mất
   luôn. Đổi lại phần mất đi không còn im lặng — có `localStorage` để đếm.
 - Gửi một gói mỗi lần ẩn trang làm phiên dài cần nhiều lần ẩn mới xả hết. Muốn xả nhanh hơn thì
@@ -1396,14 +1398,14 @@ query vào cache theo thứ tự **về**, không theo thứ tự **đọc**, v�
 giữa. Phép đo đối chứng: cùng kịch bản, chỉ thêm điều kiện "bỏ qua response nào mang phiên bản
 không lớn hơn phiên bản đang có" thì kết cục là phiên bản 2 với giá trị mới.
 
-Đây không phải nết riêng của React Query. Luật chung: **một response chỉ được quyền ghi đè trạng
+Đây không phải đặc thù của React Query. Luật chung: **một response chỉ được quyền ghi đè trạng
 thái nếu nó mới hơn trạng thái đó**, và "mới hơn" phải đo bằng thứ server phát ra chứ không bằng
 thứ tự về tới máy.
 
 503ms không phải hằng số. Nó bằng thời gian bay **còn lại** của refetch tại lúc bấm: refetch mất
 602ms, bấm ở 101ms, còn 501ms. Chênh 2ms so với con số đo ở client là do đang so hai đồng hồ khác
 nhau, dưới ngưỡng phân giải, không quy cho cơ chế nào. Đổi mạng hay đổi tải server là đổi con số
-này — cái không đổi là cửa sổ dính lỗi đúng bằng thời gian bay của refetch.
+này — cái không đổi là cửa sổ xảy ra lỗi đúng bằng thời gian bay của refetch.
 
 Quy ra hiện trường: trong 30 ngày có 41.200 lượt bật công tắc, **3.640** lượt trong số đó có lượt
 bấm liền trước cách dưới 602ms, tức **8,8%**. Gắn một dòng log ở mỗi lần ghi cache thì đếm được
@@ -1612,8 +1614,8 @@ theo dõi của đội báo 0: `finally` được đặt trên `Promise.race`, m
 bộ đếm giảm trong khi request còn bay thêm 35 giây nữa. Cùng một dòng mã, đặt sai một tầng là mất
 hẳn khả năng nhìn thấy sự cố.
 
-**3. Đừng đọc tỉ lệ lỗi.** Tỉ lệ lỗi 100% ổn định trông y hệt "timeout hoạt động đúng". Con số tố
-cáo là số request **chưa settle**, và nó chỉ đúng khi lấy theo mục 2.
+**3. Đừng đọc tỉ lệ lỗi.** Tỉ lệ lỗi 100% ổn định trông y hệt "timeout hoạt động đúng". Con số
+phân định được là số request **chưa settle**, và nó chỉ đúng khi lấy theo mục 2.
 
 **4. Đọc `Stalled` ở tab Timing — sau khi đã đọc `Protocol`.** Request phát lúc pool đầy có
 `Stalled` lớn còn `TTFB` nhỏ; đó là cách phân biệt "API chậm" với "không có chỗ mà đi", và là cầu
@@ -1749,8 +1751,8 @@ ngược hẳn: ở đó `h2` là bản vá, ở đây `h2` là điều kiện �
 đủ, và bị vứt — đúng `CDH-03-03`. Reject cũng không huỷ gì: đo được cả 40 request vẫn tới server
 sau khi `Promise.all` đã ném.
 
-Về con số 33. Trần gateway là 8 nên phép tính cho 40 − 8 = 32 lượt bị chặn; đo được **33** ở cả ba
-lượt, tức chỉ 7 suất được nhận. Chỗ lệch một suất lặp lại đều nên nó không phải nhiễu. Giả
+Về con số 33. Trần gateway là 8 nên phép tính cho 40 − 8 = 32 lượt bị chặn; đo được **33**, tức
+chỉ 7 suất được nhận. Chỗ lệch một suất lặp lại ở mọi lần đo nên nó không phải nhiễu. Giả
 thuyết gần nhất, **chưa xác nhận**: bộ đếm của gateway tăng trước rồi mới so, nên nó từ chối ngay
 khi bộ đếm **chạm** 8 chứ không phải khi vượt 8. Kiểm được bằng cách hạ trần xuống 4 rồi đếm lại —
 ra 3 suất thì giả thuyết đúng. Không kết luận nào dưới đây dựa vào con số ấy.
@@ -2036,8 +2038,8 @@ một vòng retry tự động ghi đè — đúng chế độ hỏng ban đầu
 - `If-Match` chặn cả những lượt lẽ ra gộp được — dòng thứ năm của bảng trả 412 dù hai bên sửa
   trường khác nhau. Giá đó chỉ chấp nhận được khi có bước gộp; thiếu bước gộp thì bạn vừa đổi 63
   lượt mất dữ liệu lấy 63 lượt người dùng phải gõ lại.
-- Server phải sinh `ETag` ổn định và giữ nguyên nó qua mọi tầng nén, proxy và CDN. Thêm một mắt
-  xích là thêm một chỗ `ETag` có thể bị làm yếu hoặc bị bỏ đi.
+- Server phải sinh `ETag` ổn định và giữ nguyên nó qua mọi tầng nén, proxy và CDN. Thêm một tầng
+  là thêm một chỗ `ETag` có thể bị làm yếu hoặc bị bỏ đi.
 - Bước gộp cần đủ ba bản: bản gốc lúc tải, bản của mình, bản của server. Client phải giữ `banGoc`
   suốt phiên sửa, và phải đúng là bản đã tải chứ không phải bản đã qua một lần refetch nào đó —
   giữ nhầm thì rơi vào `CDH-03-08`.
