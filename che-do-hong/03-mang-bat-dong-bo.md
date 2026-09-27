@@ -975,17 +975,17 @@ chữa được?
 Hai cơ chế rời nhau, phải có cả hai mới ra được 34,1%.
 
 **Một — Cache Storage không có hạn dùng.** `caches.match` không đọc `Cache-Control`. Đo được:
-server đổi giá trị và trả `Cache-Control: no-store`, cache-first vẫn trả bản cũ, 3/3 lượt. Entry
-vào cache lần đầu người dùng mở trang rồi nằm đó tới khi có ai gọi `caches.delete` — mà tên cache
-là `'api'`, không mang phiên bản, và không handler `activate` nào xoá gì. "Nhiều giờ" là cách nói
+server đổi giá trị và trả `Cache-Control: no-store`, cache-first vẫn trả bản cũ. Entry vào cache
+lần đầu người dùng mở trang rồi nằm đó tới khi có ai gọi `caches.delete` — mà tên cache là
+`'api'`, không mang phiên bản, và không handler `activate` nào xoá gì. "Nhiều giờ" là cách nói
 nhẹ: 8 giờ chỉ là độ dài một ca, không phải hạn của cache.
 
 **Hai — bản service worker mới nằm chờ.** Đo được: sau khi `sw.js` đổi nội dung,
 `registration.waiting.state` là `'installed'` còn `registration.active` vẫn là bản cũ, và **tải
-lại trang thường không đưa bản chờ vào việc** (3/3). Bản chờ chỉ vào việc khi không còn client nào
-do bản cũ kiểm soát.
+lại trang thường không đưa bản chờ vào việc**. Bản chờ chỉ vào việc khi không còn client nào do
+bản cũ kiểm soát.
 
-Cả chuỗi trạng thái đo được, mỗi dòng giống nhau ở 3/3 lượt:
+Cả chuỗi trạng thái đo được:
 
 | Hành động | `registration.waiting` sau đó | Trang có controller | `/api/bang-gia` trả |
 |---|---|---|---|
@@ -1004,7 +1004,9 @@ bảng là chỗ đau — bản mới đã vào việc mà dữ liệu vẫn cũ
 
 Giả thuyết hay bị nghi oan nhất — HTTP cache giữ lại chính file `sw.js` — đo được là không phải:
 `/sw.js` trả `Cache-Control: public, max-age=86400`, gọi `registration.update()` ba lần thì server
-vẫn nhận **4 lượt** `/sw.js` (3/3).
+lần nào cũng nhận thêm request `/sw.js` — đo được 3 hoặc 4 lượt tuỳ gọi nối tiếp hay song song.
+Con số không quan trọng, chỗ khác 0 mới quan trọng: HTTP cache mà phục vụ `/sw.js` thì server phải
+nhận đúng **0**.
 
 ### Cách chứng minh
 
@@ -1029,10 +1031,16 @@ chứ không ở phát hành. Và đừng dùng `Ctrl+Shift+R` làm phép kiểm
 
 ### Cách sửa
 
-Ba bước, và thứ tự này quan trọng.
+Ba bước, thứ tự quan trọng. Hai bước đầu ở `sw.ts`; bước thứ ba chia đôi — phần nhận lệnh ở
+`sw.ts`, phần hỏi người dùng ở `trang.ts`.
 
 ```ts
-// 1. sw.ts — response API đi mạng trước, cache chỉ là phao khi mạng chết
+// sw.ts — cần `export {}` để file là module; thiếu nó thì khai `self` đụng biến
+// toàn cục của lib DOM, tsc báo TS2451 rồi TS2339 ở `skipWaiting`.
+export {};
+declare const self: ServiceWorkerGlobalScope;
+
+// 1. response API đi mạng trước, cache chỉ là phao khi mạng chết
 const TEN_CACHE = 'api-2.14';                     // tên mang phiên bản
 
 self.addEventListener('fetch', (ev: FetchEvent) => {
@@ -1059,12 +1067,17 @@ self.addEventListener('activate', (ev: ExtendableEvent) => {
       if (ten !== TEN_CACHE) await caches.delete(ten);
   })());
 });
+
+// 3. chỉ nhảy hàng khi trang xin, không tự nhảy trong install
+self.addEventListener('message', (ev: ExtendableMessageEvent) => {
+  if (ev.data?.loai === 'DOI_BAN_NGAY') void self.skipWaiting();
+});
 ```
 
-Bước 3 là vòng đời: để người dùng chọn thời điểm, và đổi bundle với service worker **cùng lúc**.
+Bước 3 để người dùng chọn thời điểm, và đổi bundle với service worker **cùng lúc**:
 
 ```ts
-// 3a. trang.ts
+// trang.ts
 const dangKy = await navigator.serviceWorker.register('/sw.js');
 const moiDoiBan = (sw: ServiceWorker) => hienThanh('Có bản mới', () => {
   navigator.serviceWorker.addEventListener('controllerchange',
@@ -1079,30 +1092,23 @@ dangKy.addEventListener('updatefound', () => {
     if (moi.state === 'installed' && navigator.serviceWorker.controller) moiDoiBan(moi);
   });
 });
-
-// 3b. sw.ts — chỉ nhảy hàng khi trang xin
-declare const self: ServiceWorkerGlobalScope;     // dòng bắt buộc ở đầu mọi sw.ts
-
-self.addEventListener('message', (ev: ExtendableMessageEvent) => {
-  if (ev.data?.loai === 'DOI_BAN_NGAY') void self.skipWaiting();
-});
 ```
 
 ### Vì sao cách sửa hiển nhiên lại sai
 
 **Chuyển `skipWaiting()` vào `install`.** Câu trả lời đầu tiên của gần như mọi người, và nó đổi
-một lỗi dữ liệu thành một lỗi khó tái hiện hơn nhiều. Đo được, 3/3 lượt: sau khi bản mới install
-xong, tab **đang mở** nhận `controllerchange` khoảng 3ms sau đó và request tiếp theo của nó do bản
-**mới** phục vụ, trong khi bundle trong tab vẫn là bản cũ. Phép đo phân định là một endpoint chưa
-từng vào cache: không có `skipWaiting` thì service worker ghi `cache-miss` từ bản **cũ**, có
-`skipWaiting` thì ghi từ bản **mới** — cùng một tab, không lần tải lại nào ở giữa. Từ giây đó nửa
-giao diện chạy mã cũ đi qua tầng mạng mới.
+một lỗi dữ liệu thành một lỗi khó tái hiện hơn nhiều. Đo được: sau khi bản mới install xong, tab
+**đang mở** nhận `controllerchange` khoảng 3ms sau đó và request tiếp theo của nó do bản **mới**
+phục vụ, trong khi bundle trong tab vẫn là bản cũ. Phép đo phân định là một endpoint chưa từng vào
+cache: không có `skipWaiting` thì service worker ghi `cache-miss` từ bản **cũ**, có `skipWaiting`
+thì ghi từ bản **mới** — cùng một tab, không lần tải lại nào ở giữa. Từ giây đó nửa giao diện chạy
+mã cũ đi qua tầng mạng mới.
 
 **Bảo người dùng `Ctrl+Shift+R`.** Đo được nó đúng một lần rồi hết, và nó xoá luôn bằng chứng.
 
 **Gỡ service worker cho gọn.** Đo được: `unregister()` trả `true`, dữ liệu về đúng ngay, nhưng
-`caches.keys()` vẫn ra `['api']` kể cả sau khi tải lại (3/3). Cache nằm lại trên đĩa; ngày nào có
-người đăng ký lại một service worker dùng đúng tên đó thì dữ liệu cũ sống lại y nguyên.
+`caches.keys()` vẫn ra `['api']` kể cả sau khi tải lại. Cache nằm lại trên đĩa; ngày nào có người
+đăng ký lại một service worker dùng đúng tên đó thì dữ liệu cũ sống lại y nguyên.
 
 **Đặt `Cache-Control: no-store` cho endpoint.** Kịch bản trên đã có sẵn header đó; `caches.match`
 không đọc nó.
@@ -1120,17 +1126,16 @@ không đọc nó.
 
 - "`clients.claim()` khác `skipWaiting()` ở đâu?" Chỗ hay gãy: coi hai cái là một, hoặc nghĩ
   `skipWaiting` chỉ ảnh hưởng tab mở sau. Đo được: ngay sau `register()`, chính trang vừa gọi nó
-  **không** có controller (`navigator.serviceWorker.controller === null`, 3/3). `clients.claim()`
-  giành mấy trang đang không có controller ấy; còn `skipWaiting()` đưa bản chờ lên làm bản active,
-  và việc đó chuyển luôn những trang **đang** do bản cũ kiểm soát.
+  **không** có controller (`navigator.serviceWorker.controller === null`). `clients.claim()` giành
+  mấy trang đang không có controller ấy; còn `skipWaiting()` đưa bản chờ lên làm bản active, và
+  việc đó chuyển luôn những trang **đang** do bản cũ kiểm soát.
 - "Vì sao sau `Ctrl+Shift+R` trang lại không có controller?" Chỗ hay gãy: nghĩ tải lại cứng chỉ bỏ
-  qua HTTP cache. Nó bỏ qua cả service worker, nên bản cũ mất client cuối cùng và bản chờ vào việc
-  luôn — vừa "thấy số đúng" vừa "không tái hiện lại được".
+  qua HTTP cache. Nó bỏ qua cả service worker, và hệ quả kép là bản chờ vào việc luôn.
 
 ### Nối với
 
 - `CDH-03-01` — cùng dấu hiệu "có dòng trong Network mà không có dòng trong log server", hai
-  nguyên nhân khác hẳn; phân định bằng `Stalled`.
+  nguyên nhân khác hẳn nhau.
 - `CDH-03-08` — cũng là màn hình hiện số cũ hơn sự thật, nhưng ở đó cái cũ đến từ một response
   đang bay chứ không từ đĩa.
 - `CDH-03-11` — cả hai đều cần phiên bản đi kèm dữ liệu; ở đó nó đi trên `If-Match`, ở đây đi
@@ -1177,7 +1182,7 @@ rồi bắn hết cùng lúc lại không cứu được?
 ### Thực sự đang xảy ra gì
 
 `navigator.sendBeacon` có trần kích thước, và nó báo bằng **giá trị trả về** chứ không bằng ngoại
-lệ. Đo được, 3/3 lượt:
+lệ. Đo được:
 
 | Cỡ thân | `sendBeacon` trả | Server nhận | Dòng trong Network |
 |---|---|---|---|
@@ -1196,7 +1201,10 @@ vĩnh viễn ở trạng thái chưa xong và hai cột `Status`, `Size` trống
 Ngưỡng quy ra sự kiện: 65.536 / 480 = 136,5, nên gói từ **137 sự kiện** trở lên là mất trắng, gói
 nhỏ hơn đi bình thường. Vì thế mất không đều: phiên thao tác thưa thì mỗi nhịp 30 giây chỉ gom
 được vài chục sự kiện và gửi trót lọt; phiên thao tác dày — kéo bảng, đổi bộ lọc liên tục — vượt
-137 và mất trọn nhịp đó. Thứ mất đi là dữ liệu của những phiên đáng phân tích nhất.
+137 và mất trọn nhịp đó. Thứ mất đi là dữ liệu của những phiên đáng phân tích nhất. Đừng đối chiếu
+35,3% với trung bình 1.284.000 / 12.400 = 103,5 sự kiện mỗi phiên: trung bình thấp hơn ngưỡng 137,
+nhưng phân bố lệch mạnh nên nó không nói gì về phần đuôi. 35,3% là số **quan sát** từ hai nguồn
+độc lập, không phải số suy ra.
 
 Và 64KB không phải trần của mỗi lần gọi mà là **hạn mức dùng chung của mọi beacon đang bay**. Đo
 được: bốn lần gọi 20.480 byte liên tiếp tới một endpoint **trả ngay** thì cả bốn đều `true` và cả
@@ -1335,7 +1343,6 @@ triển khai chứ không phải sau.
   gì mà client tưởng đã gửi.
 - `CDH-03-09` — cũng là đọc Network panel rồi kết luận sai; ở đó dòng đang bay thật, ở đây dòng
   chưa bao giờ bay.
-- Câu 41 và Câu 42 trong giáo án.
 
 ## CDH-03-08: Bật công tắc thấy đổi ngay, 503ms sau nó nhảy về cũ, và chỉ khi hai lần bấm cách nhau dưới 602ms
 
@@ -1387,7 +1394,7 @@ toàn bộ nội dung: server đọc bảng ở 0ms và thấy phiên bản 1; `
 phiên bản 2; refetch trả ở 602ms, mang theo ảnh chụp **trước** khi B ghi. React Query ghi kết quả
 query vào cache theo thứ tự **về**, không theo thứ tự **đọc**, và không có phép so sánh nào ở
 giữa. Phép đo đối chứng: cùng kịch bản, chỉ thêm điều kiện "bỏ qua response nào mang phiên bản
-không lớn hơn phiên bản đang có" thì kết cục là phiên bản 2 với giá trị mới, 3/3 lượt.
+không lớn hơn phiên bản đang có" thì kết cục là phiên bản 2 với giá trị mới.
 
 Đây không phải nết riêng của React Query. Luật chung: **một response chỉ được quyền ghi đè trạng
 thái nếu nó mới hơn trạng thái đó**, và "mới hơn" phải đo bằng thứ server phát ra chứ không bằng
@@ -1538,10 +1545,11 @@ export async function goi<T>(duong: string): Promise<T> {
 setInterval(() => { void goi('/api/tong-hop').then(ve).catch(baoLoi); }, 5_000);
 ```
 
-Buổi chiều kho dồn việc, `/api/tong-hop` cần **40 giây** mới trả. Giao diện báo "Hết giờ" đúng
-5,0 giây một lần, không sai nhịp, nên cả đội đọc đó là bằng chứng timeout đang làm đúng việc.
-Nhưng mọi thao tác khác của trang — mở panel chi tiết, đổi bộ lọc — cũng báo hết giờ, và sau 20
-phút bấm F5 thì tab trắng gần một phút. Bảng theo dõi nội bộ đếm "request đang bay" vẫn báo 0.
+Buổi chiều kho dồn việc, `/api/tong-hop` cần **40 giây** mới trả. Giao diện báo "Hết giờ" đúng 5,0
+giây một lần, không sai nhịp, nên cả đội đọc đó là bằng chứng timeout đang làm đúng việc. Nhưng
+mọi thao tác khác của trang — mở panel chi tiết, đổi bộ lọc — cũng báo hết giờ, và sau 20 phút bấm
+F5 thì tab trắng gần một phút. Bảng theo dõi nội bộ đếm "request đang bay" vẫn báo 0. Cột
+`Protocol` ghi `http/1.1` ở mọi dòng.
 
 ### Câu hỏi
 
@@ -1554,21 +1562,27 @@ hướng mà dùng chung một signal lại làm hỏng thêm?
 `Promise.race` chọn Promise nào settle trước. Nó không có quyền gì với request. `hetGio` reject
 thì `fetch` vẫn chạy: kết nối vẫn mở, server vẫn xử lý, chỗ trong socket pool vẫn bị giữ.
 
-Đo được, 3/3 lượt, với trần 500ms trên một endpoint trả sau 3 giây: giao diện nhận lỗi ở
-**502ms**; server **nhận** request, **chạy tới cùng** và trả response ở khoảng **3.400ms**; và
-phía server không ghi nhận client đóng kết nối lúc nào. Không có gì bị huỷ cả.
+Đo được, với trần 500ms trên một endpoint trả sau 3 giây: giao diện nhận lỗi ở **502ms**; server
+**nhận** request, **chạy tới cùng** và trả response ở khoảng **3.400ms**; và phía server không ghi
+nhận client đóng kết nối lúc nào. Không có gì bị huỷ cả.
 
 Từ đó ra hai con số, và cả hai đều đọc thẳng từ đề bài:
 
 - Sức thông qua của origin = số kết nối chia cho thời gian mỗi request giữ chỗ: 6 / 40 =
-  **0,15 request mỗi giây**. Con số 6 là trần kết nối của `CDH-03-01`.
+  **0,15 request mỗi giây**. Con số 6 là trần kết nối mỗi origin của `CDH-03-01`, và nó **chỉ tồn
+  tại trên HTTP/1.1** — đó là lý do cột `Protocol` phải đọc trước mọi thứ khác.
 - Tốc độ phát = 1 / 5 = **0,2 request mỗi giây**.
 
 Phát nhanh hơn rút thì hàng đợi dài ra 0,2 − 0,15 = 0,05 request mỗi giây, tức **3 request mỗi
 phút**, và nó dài ra mãi chứ không dừng ở mức nào cả. Sau 20 phút là 60 request đang chờ một chỗ.
 
+Trên `h2` thì nguyên nhân gốc không đổi — `Promise.race` vẫn không huỷ gì và request vẫn dồn —
+nhưng chúng dồn ở tầng stream chứ không ở socket pool của trình duyệt. Lúc đó số 6 phải thay bằng
+trần stream server công bố (`SETTINGS_MAX_CONCURRENT_STREAMS`), và cả ba con số trên phải tính
+lại từ trần ấy. Xem `CDH-03-10`.
+
 Đo lại kịch bản ấy với thời gian rút mười lần — phát mỗi 500ms trong 20 giây, server giữ 4 giây,
-trần 500ms — được, 3/3 lượt:
+trần 500ms — được:
 
 | Đại lượng | Tính ra | Đo được |
 |---|---|---|
@@ -1583,14 +1597,15 @@ Chênh một request giữa 30 và 31 là vì lượt phát đầu tiên bắt �
 
 "Tab ngày càng ì" không phải chuyện bộ nhớ. Sáu chỗ trong pool bị giữ liên tục nên mọi request
 khác của origin — kể cả request điều hướng khi bấm F5 — phải xếp sau. Đó đúng là `CDH-03-01`, chỉ
-khác chỗ ở đó sáu chỗ bị giữ có chủ ý, còn ở đây chúng bị giữ vì không ai huỷ.
+khác chỗ ở đó sáu chỗ bị giữ có chủ ý, còn ở đây chúng bị giữ vì không ai huỷ. Triệu chứng này
+cũng thuộc về `http/1.1`: không có pool thì không có cái hàng đợi để request điều hướng xếp vào.
 
 ### Cách chứng minh
 
 **1. Đếm ở server, không đếm ở client.** Log server cho biết request có tới không, chạy bao lâu,
-và client có đóng kết nối hay không. Đo được: hết giờ ở client mà server vẫn chạy tới cùng, 3/3.
-Nếu log server cho thấy kết nối đứt đúng ở mốc timeout thì chẩn đoán này sai và request thật sự
-có bị huỷ.
+và client có đóng kết nối hay không. Đo được: hết giờ ở client mà server vẫn chạy tới cùng. Nếu
+log server cho thấy kết nối đứt đúng ở mốc timeout thì chẩn đoán này sai và request thật sự có bị
+huỷ.
 
 **2. Bộ đếm "đang bay" phải bám vào `fetch`, không bám vào cái bọc ngoài nó.** Đây là lý do bảng
 theo dõi của đội báo 0: `finally` được đặt trên `Promise.race`, mà race settle ở giây thứ 5, nên
@@ -1600,8 +1615,11 @@ hẳn khả năng nhìn thấy sự cố.
 **3. Đừng đọc tỉ lệ lỗi.** Tỉ lệ lỗi 100% ổn định trông y hệt "timeout hoạt động đúng". Con số tố
 cáo là số request **chưa settle**, và nó chỉ đúng khi lấy theo mục 2.
 
-**4. Đọc `Stalled` ở tab Timing.** Request phát lúc pool đầy có `Stalled` lớn còn `TTFB` nhỏ. Đó
-là cách phân biệt "API chậm" với "không có chỗ mà đi", và là cầu nối sang `CDH-03-01`.
+**4. Đọc `Stalled` ở tab Timing — sau khi đã đọc `Protocol`.** Request phát lúc pool đầy có
+`Stalled` lớn còn `TTFB` nhỏ; đó là cách phân biệt "API chậm" với "không có chỗ mà đi", và là cầu
+nối sang `CDH-03-01`. Bước này chỉ đọc được như vậy trên `http/1.1`. Trên `h2` thì `Stalled` gần 0
+kể cả lúc request đang dồn — đo được 0,2ms ở `CDH-03-01` — nên dấu hiệu phải đi tìm ở phía server,
+không tìm ở tab Timing.
 
 **5. Chạy ngược rồi chạy xuôi.** Hạ nhịp phát xuống 60 giây — lớn hơn 40 giây server cần — thì
 hàng đợi ngừng dài ra; đặt lại 5 giây thì dài lại. Nếu hạ nhịp mà vẫn tăng thì có nguồn phát khác
@@ -1637,8 +1655,7 @@ setInterval(() => {
 
 **Một `AbortSignal.timeout()` dùng chung cho nhiều request.** Đúng hướng, vì `AbortSignal.timeout`
 huỷ thật. Sai ở chỗ đồng hồ của signal chạy từ lúc **tạo signal**, không phải từ lúc mỗi request
-phát. Đo được, 3/3 lượt, một signal `AbortSignal.timeout(500)` dùng chung cho ba request mỗi cái
-cần 300ms:
+phát. Đo được, một signal `AbortSignal.timeout(500)` dùng chung cho ba request mỗi cái cần 300ms:
 
 | Request phát ở | Kết quả | Sống được |
 |---|---|---|
@@ -1646,10 +1663,9 @@ cần 300ms:
 | 200ms | `TimeoutError` | **300ms** |
 | 400ms | `TimeoutError` | **100ms** |
 
-500 − 200 = 300 và 500 − 400 = 100: mỗi request chỉ được phần còn lại của 500ms. Cùng ba thời
-điểm ấy nhưng **mỗi request một `AbortSignal.timeout(500)` riêng** thì cả ba đều xong, 3/3. Signal
-dùng chung không phải "timeout cho nhóm", nó là hạn chót của cả chùm tính từ một mốc trong quá
-khứ.
+500 − 200 = 300 và 500 − 400 = 100: mỗi request chỉ được phần còn lại của 500ms. Cùng ba thời điểm
+ấy nhưng **mỗi request một `AbortSignal.timeout(500)` riêng** thì cả ba đều xong. Signal dùng
+chung không phải "timeout cho nhóm", nó là hạn chót của cả chùm tính từ một mốc trong quá khứ.
 
 **Nâng trần từ 5 lên 60 giây.** Người dùng chờ lâu gấp mười hai lần trước khi biết mình thất bại,
 còn hàng đợi vẫn dài ra đúng 3 request mỗi phút vì nhịp phát không đổi. Trần thời gian không cấp
@@ -1722,20 +1738,22 @@ Trình duyệt đã có trần 6 kết nối mỗi origin, vì sao server vẫn 
 
 Hai chế độ hỏng chồng lên nhau, và mỗi cái cần một bản vá riêng.
 
-**Một — trần 6 kết nối chỉ tồn tại trên HTTP/1.1.** Đo được, 3/3 lượt: cùng 40 `fetch` phát cùng
-lúc, trên `http/1.1` server thấy tối đa **6** request đồng thời và không có 429 nào; trên `h2`
-server nhận cả 40 gần như cùng một thời điểm. HTTP/2 ghép nhiều stream trên một kết nối nên "6
-kết nối" không còn là trần của gì cả. Cột `Protocol` vẫn là chỗ đọc đầu tiên như `CDH-03-01`,
-nhưng kết luận ngược hẳn: ở đó `h2` là bản vá, ở đây `h2` là điều kiện để sự cố xảy ra.
+**Một — trần 6 kết nối chỉ tồn tại trên HTTP/1.1.** Đo được: cùng 40 `fetch` phát cùng lúc, trên
+`http/1.1` server thấy tối đa **6** request đồng thời và không có 429 nào; trên `h2` server nhận
+cả 40 gần như cùng một thời điểm. HTTP/2 ghép nhiều stream trên một kết nối nên "6 kết nối" không
+còn là trần của gì cả. Cột `Protocol` vẫn là chỗ đọc đầu tiên như `CDH-03-01`, nhưng kết luận
+ngược hẳn: ở đó `h2` là bản vá, ở đây `h2` là điều kiện để sự cố xảy ra.
 
 **Hai — `Promise.all` reject ngay ở lỗi đầu tiên.** Đo được: `Promise.all` ném ở **4–9ms** với
 `HTTP 429`, trong khi bảy response `200` mãi 185ms mới về. Bảy tấm ảnh ấy có thật, tải xong đầy
 đủ, và bị vứt — đúng `CDH-03-03`. Reject cũng không huỷ gì: đo được cả 40 request vẫn tới server
 sau khi `Promise.all` đã ném.
 
-Về con số 33. Trần gateway là 8 nên phép tính cho 40 − 8 = 32 lượt bị chặn; đo được **33** ở cả
-3/3 lượt, tức chỉ 7 suất được nhận. Chỗ lệch một suất lặp lại đều nên nó không phải nhiễu, nhưng
-tôi không truy ra nguồn của nó, và không kết luận nào dưới đây phụ thuộc vào con số ấy.
+Về con số 33. Trần gateway là 8 nên phép tính cho 40 − 8 = 32 lượt bị chặn; đo được **33** ở cả ba
+lượt, tức chỉ 7 suất được nhận. Chỗ lệch một suất lặp lại đều nên nó không phải nhiễu. Giả
+thuyết gần nhất, **chưa xác nhận**: bộ đếm của gateway tăng trước rồi mới so, nên nó từ chối ngay
+khi bộ đếm **chạm** 8 chứ không phải khi vượt 8. Kiểm được bằng cách hạ trần xuống 4 rồi đếm lại —
+ra 3 suất thì giả thuyết đúng. Không kết luận nào dưới đây dựa vào con số ấy.
 
 **Vì sao trần đồng thời là 6.** Ba ràng buộc, và 6 là số duy nhất thoả cả ba:
 
@@ -1745,7 +1763,7 @@ tôi không truy ra nguồn của nó, và không kết luận nào dưới đâ
   chậm mình ở mọi môi trường rơi về h1 mà không đổi lại được gì.
 - Phải cho thời gian chấp nhận được: ⌈40 / 6⌉ = 7 lượt × 180ms = **1.260ms**.
 
-Ba lựa chọn, cùng 40 ảnh, cùng 180ms mỗi ảnh, mỗi dòng đo 3 lượt:
+Ba lựa chọn, cùng 40 ảnh, cùng 180ms mỗi ảnh:
 
 | Cách phát | Tính ra | Đo được | Đỉnh đồng thời ở server | Số 429 |
 |---|---|---|---|---|
@@ -1907,7 +1925,7 @@ này" với "tôi cố ý đặt trường này về giá trị đó". Ba trư�
 chúng bị ghi đè bằng giá trị cũ. Server làm đúng hợp đồng của `PUT` — thứ thiếu là **client chưa
 nói nó đang dựa trên bản nào**.
 
-Đo được trên hai tab thật trong một Chrome, mỗi dòng 3/3 lượt:
+Đo được trên hai tab thật trong một Chrome:
 
 | Cách lưu | A nhận | B nhận | Sửa của A | Sửa của B |
 |---|---|---|---|---|
@@ -1951,6 +1969,7 @@ tab tải hai lần riêng biệt thì `banGoc` mới thật sự là hai ảnh 
 ### Cách sửa
 
 ```ts
+// rút gọn còn 4 trong 18 trường của biểu mẫu
 type Phieu = { maKho: string; nguoiGiao: string; ghiChu: string; soLuong: number };
 type KetQuaLuu =
   | { loai: 'xong'; etagMoi: string }
@@ -2045,4 +2064,5 @@ một vòng retry tự động ghi đè — đúng chế độ hỏng ban đầu
 - `CDH-03-08` — cùng luật "chỉ được ghi đè thứ cũ hơn mình"; ở đó so phiên bản trong cache của
   trang, ở đây so `ETag` trên đường truyền.
 - `CDH-03-06` — cũng là phiên bản đi kèm dữ liệu, nhưng ở đó nó nằm trong tên cache.
-- Câu 115 và Câu 58 trong giáo án.
+- Câu 115 và Câu 58 trong giáo án. Câu 115 hỏi **cơ chế phát hiện** conflict; ở đây cơ chế ấy có
+  sẵn trong HTTP từ lâu mà dữ liệu vẫn mất, vì client không nói nó đang dựa trên bản nào.
