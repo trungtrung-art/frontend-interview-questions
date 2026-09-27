@@ -89,6 +89,15 @@ const loi = [];
 const canhBao = [];
 const khoiTS = [];
 let soManh = 0;
+/**
+ * Khối nào có tên/module/namespace không phân giải được thì tsc coi thứ đó là lỗi
+ * và NGỪNG kiểm mọi thứ phụ thuộc vào nó. Vì ta bỏ qua nhóm chẩn đoán ấy, khối
+ * kiểu đó có thể đi qua toàn bộ phép kiểm mà thực chất chẳng được kiểm gì —
+ * đã dựng lại: một khối `sw.ts` cùng hình dạng với ba lỗi cố ý vẫn báo "đạt".
+ * Không bỏ được nhóm chẩn đoán đó (trích đoạn tất yếu thiếu ngữ cảnh), nên ít
+ * nhất phải nói ra khối nào đang ở trạng thái ấy.
+ */
+const kiemRong = new Map();
 let soKhoi = 0, soParse = 0;
 
 const DAU_VAO = process.argv.slice(2).length
@@ -173,8 +182,8 @@ if (khoiTS.length) {
   for (const dong of raTsc.split('\n')) {
     const m = /^(.*?)\((\d+),(\d+)\): error (TS\d+): (.*)$/.exec(dong.trim());
     if (!m) continue;
-    if (BO_QUA.has(m[4])) continue;
     const k = banDo.get(basename(m[1]));
+    if (BO_QUA.has(m[4])) { if (k) (kiemRong.get(k) ?? kiemRong.set(k, new Set()).get(k)).add(m[4]); continue; }
     const dong2 = `${k?.ten ?? m[1]}:${(k?.dongBatDau ?? 0) + +m[2]} [tsc ${m[4]}] ${m[5]}`;
     (NGAM_ANY.has(m[4]) ? canhBao : loi).push(dong2);
   }
@@ -243,8 +252,13 @@ for (const [khoa, ds] of nhom) {
   const ten = new Set();
   for (const m of ma.matchAll(/^(?!export\b)(?:const|let|var)\s+(\w+)\s*(?::[^=\n]+)?=\s*(?:async\s*)?\(/gm)) ten.add(m[1]);
   for (const m of ma.matchAll(/^(?!export\b)(?:async\s+)?function\s+(\w+)/gm)) ten.add(m[1]);
+  // Bỏ chính dòng khai báo trước khi dò chỗ gọi. Không bỏ thì `function f(` tự
+  // khớp phép dò của nó và tầng này không bao giờ kêu — đã dựng lại để xác nhận.
+  const maKhongKhai = ma
+    .replace(/^(?:export\s+)?(?:async\s+)?function\s+(\w+)/gm, 'function __khai')
+    .replace(/^(?:export\s+)?(?:const|let|var)\s+(\w+)(\s*:[^=\n]+)?\s*=/gm, 'const __khai =');
   for (const t of ten)
-    if (!new RegExp(`\\b${t}\\s*[(<]`).test(ma))
+    if (!new RegExp(`\\b${t}\\s*[(<]`).test(maKhongKhai))
       canhBao.push(`${tenFile} ${cau} · mục "Cách sửa": \`${t}\` khai rồi nhưng không có chỗ gọi `
         + `trong cùng mục — tsc không kiểm được chữ ký của nó, thêm một dòng gọi thật`);
 }
@@ -253,6 +267,13 @@ console.log(`${soKhoi} khối code · ${soParse} khối ts/tsx/js đã parse · 
   + (soManh ? ` · ${soManh} mảnh mã (không phải file độc lập, chỉ kiểm cú pháp)` : ''));
 console.log(`${nhomGhep.length} mục có nhiều hơn một khối ts/tsx, đã type-check bản ghép của từng mục`);
 console.log(`bỏ qua của tsc: ${[...BO_QUA].join(', ')} (tên/module/namespace ngoài trích đoạn)`);
+// Liệt kê từng khối thì vô dụng: gần như khối nào cũng nhắc tới một tên ngoài
+// trích đoạn, nên danh sách ra 89/93 và không chỉ ra được việc gì để làm. Một dòng
+// nói đúng quy mô là đủ để người viết biết phép kiểm này che tới đâu.
+if (kiemRong.size)
+  console.log(`${kiemRong.size}/${khoiTS.length} khối nhắc tên ngoài trích đoạn: tsc dừng kiểm `
+    + `nhánh phụ thuộc vào tên đó, nên phần được kiểm hẹp hơn vẻ ngoài. Không bỏ được vì `
+    + `trích đoạn tất yếu thiếu ngữ cảnh — đọc tay vẫn là lớp bảo vệ cuối.`);
 console.log(`hạ xuống cảnh báo: ${[...NGAM_ANY].join(', ')} (kiểu ngầm any — trích đoạn thiếu ngữ cảnh kiểu)`);
 if (!TSC) console.log('Không tìm thấy tsc — chỉ chạy được tầng parse cú pháp.');
 if (canhBao.length) {
