@@ -54,27 +54,30 @@ làm mọi thứ tệ gấp đôi chứ không tốt lên?
 ### Thực sự đang xảy ra gì
 
 HTTP/1.1 không ghép kênh: một kết nối TCP tại một thời điểm phục vụ đúng một request. Muốn sáu
-request song song thì phải có sáu kết nối. Chrome cho mỗi origin tối đa **6 kết nối đồng thời** —
-đo bằng Chrome 153 với một server tại chỗ: bắn 10 `fetch` cùng lúc, server nhận đúng 6, cả ba
-lượt chạy.
+request song song thì phải có sáu kết nối. Chrome cho mỗi origin tối đa **6 kết nối đồng thời**:
+bắn 10 `fetch` cùng lúc vào một origin thì server nhận đúng 6, bốn cái còn lại chưa rời khỏi máy.
 
 Sáu vòng long-poll giữ đủ sáu chỗ, mỗi chỗ suốt 30 giây. Request chi tiết không có chỗ nên nó
 nằm trong hàng đợi của socket pool: **chưa một byte nào rời khỏi máy**. Server chỉ nhận được nó
 khi vòng long-poll đầu tiên chạm mốc 30 giây và trả 204. Người dùng bấm ở giây thứ 0,6 của chu kỳ
-nên phần còn lại là 30.000 − 600 = **29.400ms**. Đo lại đúng kịch bản này ba lượt thì Stalled ra
-29.396,9 / 29.397,7 / 29.397,3ms — hụt 3ms so với phép trừ, đó là chi phí nhả rồi cấp lại socket.
-Phần thật sự đi trên dây cộng lại là 0,6 + 0,2 + 1,1 + 0,1 + 34 + 12 = 48,0ms; 29.397 + 48 ra
-29.445ms, tức 29,45 s ở cột Time.
+nên quãng chờ còn lại là 30.000 − 600 = **29.400ms**, và quãng ấy nằm trọn trong hai mục đầu của
+tab Timing: Queueing 0,6 cộng Stalled 29.397 ra 29.397,6ms. Chênh 2,4ms so với phép trừ, và chênh
+này đổi dấu giữa các lần đo — sai số đồng hồ giữa hai đầu, không đủ để quy cho cơ chế nào. Năm mục
+còn lại chỉ chạy **sau** khi đã có chỗ: 0,2 + 1,1 + 0,1 + 34 + 12 = 47,4ms. Cộng hết ra
+29.445,0ms, tức 29,45 s ở cột Time.
 
 Vòng long-poll vừa trả 204 thì gọi lại ngay, nên câu hỏi tiếp theo là ai giành được chỗ vừa nhả.
 Đo được: request đang xếp hàng đi trước, request long-poll mới xếp sau nó — nếu ngược lại thì
 panel chi tiết sẽ chờ vô hạn chứ không phải 29,4 giây.
 
-Ngân sách 6 là của **origin trong cả trình duyệt**, không phải mỗi tab một bộ: đo với ba tab, mỗi
-tab bắn 10 request cùng origin, server vẫn chỉ nhận 6 cùng lúc. Vì vậy tab mới mở ra trắng trơn —
-chính request điều hướng lấy HTML cũng cần một kết nối, và đo được là nó không tới server cho tới
-khi một long-poll nhả chỗ. Skeleton chỉ xuất hiện ở tab **đã tải xong trang từ trước**, nơi shell
-đã nằm sẵn trong bộ nhớ và chỉ còn thiếu dữ liệu.
+Ngân sách 6 không phải mỗi tab một bộ: ba tab cùng mở app, mỗi tab bắn 10 request, server vẫn chỉ
+nhận 6 cùng lúc. Luật đúng là **một ngân sách cho mỗi origin trong mỗi phân vùng mạng**, mà phân
+vùng thì khoá theo site đang mở ở khung ngoài cùng — nên mọi tab đang mở app này dùng chung một
+ngân sách, còn cùng API đó gọi từ một site khác thì bên kia có ngân sách riêng.
+
+Vì vậy tab vừa mở ra trắng trơn: request điều hướng lấy HTML cũng cần một kết nối như mọi request
+khác, và nó không tới server cho tới khi một long-poll nhả chỗ. Skeleton thì ngược lại, chỉ xuất
+hiện ở tab **đã có shell trong bộ nhớ** và chỉ còn thiếu dữ liệu.
 
 Nâng timeout long-poll lên 60 giây không nới chỗ nào cả, nó giữ mỗi chỗ lâu gấp đôi. Thêm retry
 còn tệ hơn: mỗi lần thử lại là một request mới xếp vào đúng hàng đợi đó.
@@ -97,9 +100,8 @@ khác.
   34ms.
 - **Content Download** đo phần thân response: 12ms.
 
-Server chậm thì TTFB lớn. Chờ chỗ thì Stalled lớn và TTFB nhỏ. Ở đây là 29.397 so với 34, tức
-quãng chờ chỗ dài gấp 865 lần quãng server suy nghĩ — một mình con số ấy đã loại giả thuyết
-"API chậm".
+Server chậm thì TTFB lớn. Chờ chỗ thì Stalled lớn và TTFB nhỏ. Ở đây 29.397 so với 34 — chênh ba
+bậc độ lớn, và một mình chỗ chênh ấy đã loại giả thuyết "API chậm".
 
 **3. Đối chứng bằng một origin khác.** Trong lúc sáu chỗ đang bị giữ, gọi cùng một endpoint qua
 origin khác (tên miền staging, hoặc cổng khác của chính server đó): đo được **2–3ms**, Stalled
@@ -159,15 +161,19 @@ nhiều. Chi phí dữ liệu cũng tăng.
 
 ### Câu đào sâu
 
-- "Giới hạn 6 là của mỗi tab hay của cả trình duyệt?" Chỗ hay gãy: nghĩ mỗi tab có ngân sách
-  riêng nên bảo người dùng mở tab khác. Đo ba tab, mỗi tab 10 request cùng origin: server vẫn chỉ
-  nhận 6. Có một cái bẫy khi tự đo lại chuyện này — nếu tab mới **chưa tải xong** trang thì
-  document của nó vẫn là `about:blank`, nằm ở phân vùng mạng khác và có ngân sách riêng, nên phép
-  đo cho ra "không bị chặn" và kết luận ngược hẳn.
+- "Giới hạn 6 là của mỗi tab hay của cả phân vùng?" Chỗ hay gãy: nghĩ mỗi tab có ngân sách riêng
+  nên bảo người dùng mở thêm tab. Ba tab cùng mở app, mỗi tab 10 request: server vẫn chỉ nhận 6.
+  Câu trả lời đầy đủ phải nói cả vế thứ hai — cùng API ấy gọi từ một site khác thì có ngân sách
+  riêng, vì pool khoá theo site ở khung ngoài cùng chứ không chỉ theo origin đích.
 - "Vì sao tab mới mở ra trắng chứ không phải skeleton?" Chỗ hay gãy: coi HTML là thứ miễn phí.
-  Request điều hướng cũng cần một kết nối như mọi request khác; đo được là nó không tới server cho
-  tới khi một chỗ được nhả. Phân biệt được hai triệu chứng này là phân biệt được "document chưa
-  về" với "document về rồi, dữ liệu chưa về".
+  Request điều hướng cũng cần một kết nối như mọi request khác, và nó không tới server cho tới khi
+  một chỗ được nhả — kể cả khi tab đó vừa được mở ra từ đầu. Phân biệt được hai triệu chứng này là
+  phân biệt được "document chưa về" với "document về rồi, dữ liệu chưa về".
+- "Vì sao request điều hướng bị chặn mà một `fetch` phát từ chính tab trắng ấy lại đi được?" Chỗ
+  hay gãy: kết luận ngân sách là của mỗi tab. Request điều hướng khoá theo **site đích**, nên nó
+  rơi vào đúng phân vùng của app và xếp hàng cùng sáu long-poll. Còn `fetch` gõ vào Console của
+  một tab chưa tải xong trang thì phát ra từ document `about:blank` — một origin mờ, phân vùng
+  riêng, ngân sách riêng. Tự đo lại bằng cách đó sẽ ra "không bị chặn" và kết luận ngược hẳn.
 
 ### Nối với
 
@@ -220,7 +226,7 @@ bản Chrome, chưa cần đổi sang trình duyệt khác?
 đều đi vào đúng nhánh `catch` đó, và nhánh này chỉ biết có một loại sự kiện.
 
 Điều rẽ nhánh phải dựa vào là **hình dạng của lỗi**, mà hình dạng ấy nhiều hơn người ta tưởng.
-Đo trên Chrome 153, cùng một trang, cùng một hàm bắt lỗi:
+Đo trên cùng một trang, cùng một hàm bắt lỗi:
 
 | Cách kết thúc | `err.name` | `err.message` |
 |---|---|---|
@@ -286,6 +292,7 @@ useEffect(() => {
   const ac = new AbortController();
   // gộp hai nguồn dừng, nhưng vẫn giữ `ac` riêng để phân biệt được ai dừng
   const sg = AbortSignal.any([ac.signal, AbortSignal.timeout(8000)]);
+  setDangTai(true);
 
   Promise.all([layHopDong(id, sg), layLichSu(id, sg)])
     .then(([hd, ls]) => {
@@ -464,13 +471,13 @@ setThe(ds.map((d): OThe => d.status === 'fulfilled'
   : { trangThai: 'loi', thongDiep: String(d.reason) }));
 ```
 
-Thẻ lỗi hiện dấu gạch và một nút "Thử lại" cho riêng nó. Ô tổng chỉ được cộng khi **đủ tám thẻ**
-ở trạng thái `co-du-lieu`; thiếu thẻ nào thì tổng hiện "4.390 / thiếu 1 kênh" chứ không hiện một
-con số trông như đã đủ.
+Thẻ lỗi hiện dấu gạch và một nút "Thử lại" cho riêng nó. Ô tổng vẫn cộng phần có được, nhưng chỉ
+được hiện trần trụi khi **đủ tám thẻ** ở trạng thái `co-du-lieu`; thiếu thẻ nào thì nó phải mang
+nhãn đi kèm — "4.390 / thiếu 1 kênh" — chứ không hiện một con số trông như đã đủ.
 
 ### Vì sao cách sửa hiển nhiên lại sai
 
-**`allSettled` rồi `?? 0`.** Đây là bản vá được viết trong năm phút và là lý do câu này tồn tại:
+**`allSettled` rồi `?? 0`.** Bản vá viết trong năm phút, và là bản vá hay được merge nhất:
 
 ```ts
 const so = ds.map((d: PromiseSettledResult<{ tong: number }>) =>
@@ -519,7 +526,7 @@ lỗi trong promise — nó chỉ bắt lỗi ném ra trong lúc render. Một p
   vừa chậm vừa trắng.
 - Câu 10 và Câu 91 trong giáo án.
 
-## CDH-03-04: Bấm Lưu một lần, bảng có hai bản ghi cách nhau đúng 2,0 giây — chỉ trên mạng chậm
+## CDH-03-04: Bấm Lưu một lần, bảng có hai phiếu cách nhau đúng 2,0 giây, và 60 trong 100 phiếu trùng mỗi ngày đến từ mạng nhanh
 
 ### Tình huống
 
@@ -544,60 +551,76 @@ export async function goi<T>(duongDan: string, tuyChon: RequestInit = {}): Promi
 await goi('/api/receipts', { method: 'POST', body: JSON.stringify(phieu) });
 ```
 
-Phía server, `POST /api/receipts` mất trung bình **1.100ms**, p99 **2.600ms**. Trên mạng văn phòng
-mọi thứ êm. Ở kho ngoại thành, đường truyền cộng thêm khoảng **900ms** cho mỗi lượt đi–về, nên
-tổng chạm đúng ngưỡng 2.000ms của client: 1.100 + 900 = 2.000.
+Một ngày có **4.000** lượt bấm Lưu: **1.000** từ kho ngoại thành, nơi mỗi lượt đi–về tốn thêm
+**300ms** đường truyền, và **3.000** từ văn phòng, nơi đường truyền chỉ tốn **40ms**.
 
-Một ngày có khoảng **4.000** lượt bấm Lưu; chừng **1%** vượt ngưỡng, tức **40 lượt**, và đếm
-được **40** phiếu trùng trong bảng mỗi ngày. Hai bản ghi của cùng một lượt bấm cách nhau đúng
-**2,0 giây** — bằng timeout của client.
+Histogram thời gian xử lý của `POST /api/receipts` trong APM, trung vị **1.100ms**:
 
-Người bấm thì thấy thông báo đỏ "Lưu thất bại", nên họ bấm lại. Lúc đó bảng có ba phiếu.
+| Thời gian xử lý vượt | Tỉ lệ số lượt |
+|---|---|
+| 1.700ms | 4,0% |
+| 1.960ms | 2,0% |
+| 2.600ms | 1,0% (đây là p99) |
+| 3.700ms | 0,1% |
+
+Lượt điển hình ở kho vẫn an toàn: 1.100 + 300 = 1.400ms, dưới ngưỡng 2.000ms. Nhưng đếm phiếu
+trùng trong bảng thì ra **100 phiếu mỗi ngày**, và chúng cách nhau đúng **2,0 giây** — bằng
+timeout của client.
+
+Kho báo bug trước và báo dai nhất nên cả đội gọi đây là "lỗi mạng kho". Người bấm thấy thông báo
+đỏ "Lưu thất bại" nên họ bấm lại; lúc đó bảng có ba phiếu.
 
 ### Câu hỏi
 
-Người dùng bấm một lần, client báo thất bại, mà server ghi hai bản. Ai đã gửi request thứ hai,
-vì sao bản ghi vẫn được tạo dù client đã ngắt kết nối, và vì sao disable nút Lưu sau cú bấm đầu
-tiên không sửa được gì?
+Người dùng bấm một lần, client báo thất bại, mà server ghi hai phiếu. Ai đã gửi request thứ hai,
+vì sao phiếu vẫn được tạo dù client đã ngắt kết nối, và vì sao 100 phiếu trùng ấy lại chia ra 40
+ở kho với 60 ở văn phòng — tức chỗ mạng nhanh hơn bảy lần đóng góp nhiều hơn?
 
 ### Thực sự đang xảy ra gì
 
 `AbortSignal.timeout(2000)` hết giờ chỉ **đóng phía client**. Request đã rời máy và đã tới server;
 server không biết ai còn nghe, nó chạy tới cùng rồi ghi dữ liệu.
 
-Đo lại bằng một server tại chỗ cố tình xử lý 3.000ms trong khi client đặt timeout 2.000ms và
-interceptor thử lại đúng một lần, ba lượt chạy giống nhau:
+Dựng lại bằng một server cố tình xử lý 3.000ms trong khi client vẫn đặt timeout 2.000ms và
+interceptor vẫn thử lại đúng một lần:
 
 | Mốc | Số đo |
 |---|---|
-| Lần gọi 1 ném lỗi ở | 2.002ms, `err.name` là `TimeoutError` |
-| Server ghi bản ghi #1 lúc | 3.003ms sau khi bấm, cờ "client đã ngắt" bật |
-| Lần gọi 2 ném lỗi ở | 2.002ms nữa |
-| Server ghi bản ghi #2 lúc | 5.007ms sau khi bấm, cờ "client đã ngắt" bật |
-| Số POST server nhận | 2 |
-| Số bản ghi tạo ra | 2 |
-| Thứ người dùng nhìn thấy | một thông báo thất bại |
+| Hai lần gọi đều ném lỗi ở | 2.002ms, `err.name` là `TimeoutError` |
+| Server ghi phiếu #1 lúc | 3.003ms sau khi bấm, cờ "client đã ngắt" bật |
+| Server ghi phiếu #2 lúc | 5.007ms sau khi bấm, cờ "client đã ngắt" bật |
+| Số POST server nhận / số phiếu tạo ra | 2 / 2 |
 
-Hai chỗ đáng chú ý. Một, cờ "client đã ngắt" bật ở **cả hai** bản ghi: server biết không ai nghe
-nữa mà vẫn ghi, vì mã xử lý không kiểm chuyện đó — và phần lớn mã server cũng vậy. Hai, người
-dùng nhận được thông báo thất bại trong khi thực tế đã thành công hai lần; trạng thái mà client
-tin và trạng thái thật của dữ liệu đã tách rời nhau.
+Cờ "client đã ngắt" bật ở **cả hai** phiếu: server biết không còn ai nghe mà vẫn commit, vì mã xử
+lý không kiểm chuyện đó — và phần lớn mã server cũng vậy. Kết quả là client tin mình thất bại
+trong khi dữ liệu đã thành công hai lần.
 
-Interceptor là chỗ sai còn lại. Nó áp cho **mọi** phương thức. Thử lại một `GET` thì lần thứ hai
-cho cùng kết quả, không hại gì. Thử lại một `POST` là tạo thêm một phiếu, vì `POST` theo định
-nghĩa không idempotent: gửi hai lần thì đúng theo chuẩn phải có hai tài nguyên. Bản thân retry
-không sai; sai là ở chỗ nó không phân biệt được request nào lặp lại được.
+Interceptor là chỗ sai còn lại: nó áp cho **mọi** phương thức. Thử lại một `GET` cho cùng kết quả,
+không hại gì; thử lại một `POST` là tạo thêm một phiếu, vì `POST` không idempotent theo định
+nghĩa. Bản thân retry không sai — sai ở chỗ nó không phân biệt được request nào lặp lại được.
 
-Còn timeout 2.000ms thì sai từ lúc chọn: nó **nhỏ hơn** p99 xử lý 2.600ms, tức đã hẹn trước rằng
-1% số lượt sẽ bị cắt ngang ngay cả khi mạng hoàn hảo.
+Còn timeout 2.000ms thì sai từ lúc chọn: nó **nhỏ hơn** p99 xử lý 2.600ms, nên kể cả đường truyền
+bằng 0 vẫn có hơn 1% số lượt bị cắt ngang.
+
+Cộng đường truyền vào thì mỗi nơi có một ngưỡng riêng cho **thời gian xử lý**, và đó là chỗ con số
+100 tách ra:
+
+| Nơi | Ngưỡng xử lý bị cắt | Tỉ lệ trên histogram | Số lượt/ngày | Phiếu trùng/ngày |
+|---|---|---|---|---|
+| Kho | 2.000 − 300 = 1.700ms | 4,0% | 1.000 | 40 |
+| Văn phòng | 2.000 − 40 = 1.960ms | 2,0% | 3.000 | 60 |
+
+Tỉ lệ ở kho gấp đôi văn phòng nên kho là nơi cảm nhận được và là nơi báo bug, nhưng văn phòng có
+gấp ba lần số lượt bấm nên nó đóng góp **60** trong 100 phiếu trùng. Cái tên "lỗi mạng kho" đúng
+về chỗ ồn nhất và sai về chỗ nặng nhất; bản vá nào đi theo cái tên ấy cũng bỏ sót hai phần ba
+thiệt hại.
 
 ### Cách chứng minh
 
-**1. Đọc Network, rồi đọc log server — và đừng dừng ở cái đầu tiên.** Network hiện hai dòng
-`POST /api/receipts`, cả hai `(failed)` hoặc `(canceled)`, không dòng nào 201. Nhìn một mình panel
-này thì kết luận là "lưu hỏng hoàn toàn" — kết luận sai. Access log của server có hai dòng POST
-cách nhau 2,0 giây, cả hai trả 201. Đây là chế độ hỏng mà **DevTools không phân định được**: thứ
-duy nhất trả lời được câu "server có ghi không" nằm ở phía server.
+**1. Đọc Network, rồi đọc log server — đừng dừng ở cái đầu tiên.** Network hiện hai dòng
+`POST /api/receipts`, cả hai `(failed)` hoặc `(canceled)`, không dòng nào 201; dừng ở đây thì kết
+luận là "lưu hỏng hoàn toàn", và kết luận đó sai. Access log của server có hai dòng POST cách nhau
+2,0 giây, cả hai trả 201. Đây là chế độ hỏng mà **DevTools không phân định được**.
 
 **2. Gắn một mã cho mỗi lượt bấm để tách retry khỏi double-click.** Sinh mã lúc người dùng bấm,
 không phải lúc gửi:
@@ -608,24 +631,25 @@ await goi('/api/receipts', { method: 'POST', headers: { 'X-Luot': maLuot },
   body: JSON.stringify(phieu) });
 ```
 
-Hai dòng log cùng `X-Luot` nghĩa là **một** lượt bấm bị retry. Hai dòng khác `X-Luot` nghĩa là
-người dùng bấm hai lần. Hai chẩn đoán này dẫn tới hai chỗ sửa khác nhau — một ở interceptor, một
-ở nút — nên bước phân định này phải làm trước khi sửa bất cứ thứ gì.
+Hai dòng log cùng `X-Luot` là **một** lượt bấm bị retry; hai dòng khác `X-Luot` là người dùng bấm
+hai lần. Hai chẩn đoán, hai chỗ sửa — một ở interceptor, một ở nút — nên bước này phải làm trước
+khi sửa bất cứ thứ gì.
 
-**3. Tái hiện có kiểm soát.** Network panel → throttling **Slow 4G**, hoặc đơn giản hơn là cho
-endpoint thử nghiệm ngủ 3 giây. Bấm Lưu một lần rồi đếm bản ghi: ra **2** thì đã tái hiện đúng.
-Ra 1 thì timeout chưa bị chạm và bạn đang đo một kịch bản khác.
+**3. Tái hiện có kiểm soát.** Cho endpoint thử nghiệm ngủ 3 giây, bấm Lưu một lần rồi đếm phiếu:
+ra **2** là đã tái hiện đúng; ra 1 nghĩa là timeout chưa bị chạm và bạn đang đo kịch bản khác.
 
-**4. So timeout với phân bố thời gian xử lý thật.** Lấy p50, p95, p99 của chính endpoint đó từ
-APM. Timeout 2.000ms so với p99 2.600ms: cứ 100 request thì một cái bị cắt ngang **không phải vì
-mạng**. Không có con số p99 thì mọi tranh luận về timeout chỉ là chọn số cho đẹp.
+**4. Đọc histogram, đừng đọc một phân vị.** p99 = 2.600ms chỉ nói 1% số lượt vượt 2.600ms. Ngưỡng
+cắt ở đây là 1.700ms và 1.960ms, **nhỏ hơn** p99, nên p99 chỉ cho cận dưới: từ nó suy ra "1% bị
+cắt" là suy sai chiều. Đọc thẳng hai ngưỡng ấy trên histogram ra 4,0% và 2,0%, nhân với số lượt
+của từng nơi mới ra 40 và 60. Dừng ở p99 thì con số nhỏ đi bốn lần và bản vá bị xếp sai mức ưu
+tiên.
 
 ### Cách sửa
 
 Ba chỗ, theo thứ tự quan trọng.
 
-Một, khoá idempotency, vì nó là thứ duy nhất chịu được cả retry lẫn double-click lẫn người dùng
-bấm lại sau khi thấy báo lỗi:
+Một, khoá idempotency — thứ duy nhất chịu được cả retry, double-click lẫn người dùng bấm lại sau
+khi thấy báo lỗi:
 
 ```ts
 const khoa = crypto.randomUUID();                          // sinh MỘT lần cho MỘT ý định
@@ -633,52 +657,55 @@ await goi('/api/receipts', { method: 'POST', headers: { 'Idempotency-Key': khoa 
   body: JSON.stringify(phieu) });
 ```
 
-Server lưu khoá kèm kết quả trong một khoảng TTL; gặp lại khoá cũ thì trả lại đúng kết quả cũ
-thay vì tạo bản ghi mới. Khoá phải sinh ở chỗ **ý định phát sinh** — trong `onSubmit` — chứ không
-phải trong interceptor.
+Server lưu khoá kèm kết quả trong một khoảng TTL; gặp lại khoá cũ thì trả lại kết quả cũ thay vì
+tạo phiếu mới. Khoá phải sinh ở chỗ **ý định phát sinh** — trong `onSubmit`, không phải trong
+interceptor.
 
-Hai, thu hẹp retry theo phương thức và theo loại lỗi:
+Hai, cho retry một phạm vi, và phạm vi ấy là **có khoá hay không**:
 
 ```ts
-const lapLaiDuoc = (tuyChon: RequestInit) =>
-  !tuyChon.method || ['GET', 'HEAD', 'OPTIONS'].includes(tuyChon.method.toUpperCase());
+const lapLaiDuoc = (tuyChon: RequestInit, dau: Headers) =>
+  ['GET', 'HEAD', 'OPTIONS'].includes((tuyChon.method ?? 'GET').toUpperCase())
+  || dau.has('Idempotency-Key');
 ```
 
-`POST` chỉ được retry khi có `Idempotency-Key`, không có ngoại lệ nào khác. Riêng `TimeoutError`
-thì đừng retry cho thao tác ghi: hết giờ **không cho biết** request đã tới server hay chưa, và với
-một thao tác ghi thì "không biết" phải được xử lý như "đã tới". Cũng đừng tin ngược lại rằng
-`TypeError: Failed to fetch` chứng minh request chưa tới — nó còn xuất hiện khi response bị chặn
-sau lúc server đã xử lý xong. Khoá idempotency là thứ duy nhất không cần đoán.
+Chưa có khoá thì `POST` không được retry, **bất kể lỗi thuộc loại nào** — không loại lỗi nào ở
+phía client chứng minh được request chưa tới server. `TimeoutError` chỉ nói client thôi chờ;
+`TypeError: Failed to fetch` cũng xuất hiện khi response bị chặn sau lúc server đã xử lý xong. Có
+khoá rồi thì ngược lại: retry `TimeoutError` là an toàn, và đó đúng là trường hợp khoá sinh ra để
+xử lý.
 
-Ba, đặt timeout theo số đo: lớn hơn p99, ở đây 4.000ms, và tách timeout kết nối khỏi timeout đọc
-nếu tầng HTTP cho phép.
+Ba, đặt timeout theo histogram: 4.000ms đẩy ngưỡng cắt ở kho lên 3.700ms (0,1%, tức 1 phiếu) và ở
+văn phòng lên 3.960ms, tổng còn dưới 5 phiếu trùng mỗi ngày thay vì 100. Vẫn không phải 0, và đó
+là lý do timeout không thể là bản vá chính.
 
 ### Vì sao cách sửa hiển nhiên lại sai
 
-**Nâng timeout lên 10 giây.** Số bản ghi trùng về 0 trong tuần đầu nên bản vá này luôn thắng ở
-buổi họp. Nó không đụng gì tới nguyên nhân: retry vẫn áp cho POST, chỉ là ngưỡng kích hoạt bị đẩy
-ra xa. Đến đợt kiểm kê cuối quý, p99 lên 12 giây vì bảng nặng lên, và toàn bộ chế độ hỏng quay lại
-y nguyên — lần này với 10 giây chờ mỗi lần. Giữ kết nối lâu hơn cũng có giá riêng, xem
-`CDH-03-01`.
+**Nâng timeout lên 10 giây.** Đếm phiếu trùng tuần sau ra 0, nên bản vá này luôn thắng ở buổi
+họp. Nó không đụng tới nguyên nhân: retry vẫn áp cho POST không khoá, chỉ là ngưỡng kích hoạt bị
+đẩy ra xa khỏi phần đuôi hiện tại. Đến đợt kiểm kê cuối quý, bảng nặng lên và cả histogram dịch
+phải; ngưỡng 10 giây lại rơi vào phần đuôi và chế độ hỏng quay lại y nguyên — lần này người dùng
+nhìn spinner 10 giây trước mỗi lần thất bại, và mỗi kết nối bị giữ lâu gấp năm, xem `CDH-03-01`.
 
-**Disable nút Lưu sau cú bấm đầu tiên.** Bản vá này chặn được người, không chặn được máy: retry
-nằm **dưới** nút, trong interceptor, và nó không cần ai bấm gì. Bằng chứng nằm ngay ở dòng log
-thứ hai với cùng `X-Luot`. Nút disable vẫn nên có — nó cắt một nguồn trùng khác — nhưng nó không
-phải bản vá cho chế độ hỏng này.
+**Disable nút Lưu sau cú bấm đầu tiên.** Chặn được người, không chặn được máy: retry nằm **dưới**
+nút, trong interceptor, và không cần ai bấm gì — bằng chứng là dòng log thứ hai mang cùng
+`X-Luot`. Nút disable vẫn nên có, nhưng nó cắt một nguồn trùng khác.
 
-**Server tự chặn trùng bằng "cùng nội dung trong 5 giây".** Có vẻ rẻ và không cần client đổi gì.
-Nó hỏng ở hai đầu: kho nhập hai phiếu giống hệt nhau cho hai lô hàng cùng loại là chuyện có thật
-và sẽ bị nuốt mất một phiếu; còn retry xảy ra sau 5 giây — điều hoàn toàn có thể khi timeout là
-10 giây — thì lọt qua. Một quy tắc đoán mò thay cho một khoá định danh.
+**Server tự chặn trùng bằng "cùng nội dung trong 5 giây".** Rẻ, và không cần client đổi gì. Nó
+hỏng ở hai đầu: kho nhập hai phiếu giống hệt nhau cho hai lô cùng loại là chuyện có thật và sẽ bị
+nuốt mất một phiếu; còn retry xảy ra sau 5 giây — hoàn toàn có thể khi timeout là 10 giây — thì
+lọt qua.
 
 ### Đánh đổi
 
-- Idempotency key buộc server phải có chỗ lưu khoá và một chính sách TTL; TTL ngắn thì retry muộn
-  lọt lưới, TTL dài thì tốn bộ nhớ và giữ lại cả kết quả đã cũ.
-- Cấm retry `TimeoutError` làm mất khả năng tự phục hồi khi server thật sự chỉ chậm một nhịp —
-  đổi lại không còn khả năng ghi trùng. Với thao tác ghi thì đây là đổi đúng chiều.
-- Timeout 4.000ms nghĩa là người dùng ở mạng kém phải nhìn spinner lâu gấp đôi trước khi biết
-  mình thất bại. Bù lại bằng phản hồi lạc quan trên UI, không bù bằng cách hạ timeout.
+- Idempotency key buộc server có chỗ lưu khoá và một chính sách TTL: TTL ngắn thì retry muộn lọt
+  lưới, TTL dài thì giữ lại cả kết quả đã cũ.
+- Nhánh **chưa có khoá** phải trả giá: một `POST` trượt vì server chậm một nhịp sẽ không tự phục
+  hồi, người dùng nhìn thấy lỗi và phải bấm lại. Đó là giá của việc chưa có khoá chứ không phải
+  giá của việc cấm retry — có khoá rồi thì giữ được cả hai, và đó là lý do khoá đứng trước trong
+  thứ tự sửa.
+- Timeout 4.000ms nghĩa là người dùng ở mạng kém nhìn spinner lâu gấp đôi trước khi biết mình
+  thất bại. Bù bằng phản hồi lạc quan trên UI, không bù bằng cách hạ timeout.
 
 ### Câu đào sâu
 
@@ -687,17 +714,16 @@ và sẽ bị nuốt mất một phiếu; còn retry xảy ra sau 5 giây — đ
   hai bản ghi — đúng y như không có khoá. Khoá phải gắn với ý định của người dùng, nên nó sinh
   ở `onSubmit` và đi theo mọi lần retry của cùng lượt bấm.
 - "Client đã huỷ thì server nên bỏ dở việc chứ?" Chỗ hay gãy: định sửa ở phía server bằng cách
-  kiểm kết nối rồi rollback. Kiểm được kết nối đã đóng thì đúng, nhưng thời điểm đóng không
-  quyết định được việc đã ghi hay chưa: ở phép đo trên, cờ "client đã ngắt" bật mà giao dịch vẫn
-  commit vì nó đã ở giữa chừng. Bỏ dở nửa vời còn nguy hiểm hơn ghi đủ — thứ sửa được là khoá
-  idempotency, không phải việc đoán xem còn ai đang nghe.
+  kiểm kết nối rồi rollback. Kiểm được kết nối đã đóng thì đúng, nhưng thời điểm đóng không quyết
+  định được việc đã ghi hay chưa — ở bảng trên, cờ "client đã ngắt" bật mà giao dịch vẫn commit vì
+  nó đã ở giữa chừng. Bỏ dở nửa vời còn nguy hiểm hơn ghi đủ.
 
 ### Nối với
 
 - `CDH-03-02` — cùng một sự thật: huỷ ở client chỉ đóng phía client. Ở đó nó tạo ra lỗi giả,
   ở đây nó tạo ra dữ liệu trùng.
-- `CDH-03-01` — retry tự động cũng là thứ làm đầy hàng đợi sáu kết nối; hai chế độ hỏng thường
-  xuất hiện cùng nhau trên mạng kém.
+- `CDH-03-01` — retry tự động cũng làm đầy hàng đợi sáu kết nối; hai chế độ hỏng này thường đi
+  cùng nhau.
 - `CDH-03-03` — cùng gốc "áp một chính sách chung cho nhiều request khác bản chất".
 - Câu 114 và Câu 78 trong giáo án.
 
@@ -810,7 +836,7 @@ không phải một trang, vì va chạm chỉ lộ khi hai khoá cùng sống m
 Băm có cấu trúc, và sắp khoá của object để cùng dữ liệu luôn ra cùng chuỗi:
 
 ```ts
-const khoaCua = (phan: unknown[]) => JSON.stringify(phan, (_k, v) =>
+const khoaCua = (phan: readonly unknown[]) => JSON.stringify(phan, (_k, v) =>
   v && typeof v === 'object' && !Array.isArray(v)
     ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a.localeCompare(b)))
     : v);
