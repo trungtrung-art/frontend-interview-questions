@@ -1337,7 +1337,7 @@ triển khai chứ không phải sau.
   chưa bao giờ bay.
 - Câu 41 và Câu 42 trong giáo án.
 
-## CDH-03-08: Bật công tắc thấy đổi ngay, 503ms sau nó nhảy về cũ, và chỉ khi bấm hai hàng cách nhau dưới sáu phần mười giây
+## CDH-03-08: Bật công tắc thấy đổi ngay, 503ms sau nó nhảy về cũ, và chỉ khi hai lần bấm cách nhau dưới 602ms
 
 ### Tình huống
 
@@ -1925,7 +1925,7 @@ mới nhất không", nên nó chặn được cả hai loại. Và giá phải 
 
 Về con số 54,0%. Mô hình "A chọn ngẫu nhiên đều 3 trong 18 trường, B chọn 2 trong 18" cho xác suất
 hai bên không giao nhau là C(15,2) / C(18,2) = 105 / 153 = 68,6%, tức 31,4% va chạm. Đo được
-34 / 63 = **54,0%** — cao hơn mô hình gần gấp rưỡi. Đừng đọc chỗ chênh ấy thành sai số: hai người
+34 / 63 = **54,0%**, tức cao hơn mô hình 1,7 lần. Đừng đọc chỗ chênh ấy thành sai số: hai người
 mở cùng một phiếu thường mở vì cùng một lý do nên họ sửa cùng chỗ. Mô hình ngẫu nhiên đều là **cận
 dưới** của tỉ lệ va chạm thật, không phải ước lượng của nó.
 
