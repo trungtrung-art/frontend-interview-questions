@@ -567,8 +567,8 @@ Lượt điển hình ở kho vẫn an toàn: 1.100 + 300 = 1.400ms, dưới ng�
 trùng trong bảng thì ra **100 phiếu mỗi ngày**, và chúng cách nhau đúng **2,0 giây** — bằng
 timeout của client.
 
-Kho báo bug trước và báo dai nhất nên cả đội gọi đây là "lỗi mạng kho". Người bấm thấy thông báo
-đỏ "Lưu thất bại" nên họ bấm lại; lúc đó bảng có ba phiếu.
+Kho báo bug trước và báo dai nhất, nên cả đội gọi đây là "lỗi mạng kho". Người bấm thấy thông báo
+đỏ "Lưu thất bại" nên bấm lại; lúc đó bảng có ba phiếu.
 
 ### Câu hỏi
 
@@ -592,14 +592,14 @@ interceptor vẫn thử lại đúng một lần:
 | Số POST server nhận / số phiếu tạo ra | 2 / 2 |
 
 Cờ "client đã ngắt" bật ở **cả hai** phiếu: server biết không còn ai nghe mà vẫn commit, vì mã xử
-lý không kiểm chuyện đó — và phần lớn mã server cũng vậy. Kết quả là client tin mình thất bại
-trong khi dữ liệu đã thành công hai lần.
+lý không kiểm chuyện đó — và phần lớn mã server cũng vậy. Client tin mình thất bại trong khi dữ
+liệu đã thành công hai lần.
 
-Interceptor là chỗ sai còn lại: nó áp cho **mọi** phương thức. Thử lại một `GET` cho cùng kết quả,
-không hại gì; thử lại một `POST` là tạo thêm một phiếu, vì `POST` không idempotent theo định
-nghĩa. Bản thân retry không sai — sai ở chỗ nó không phân biệt được request nào lặp lại được.
+Interceptor là chỗ sai còn lại: nó áp cho **mọi** phương thức. Thử lại một `GET` cho cùng kết quả;
+thử lại một `POST` là tạo thêm một phiếu, vì `POST` không idempotent theo định nghĩa. Retry không
+sai — sai ở chỗ nó không phân biệt được request nào lặp lại được.
 
-Còn timeout 2.000ms thì sai từ lúc chọn: nó **nhỏ hơn** p99 xử lý 2.600ms, nên kể cả đường truyền
+Timeout 2.000ms cũng sai từ lúc chọn: nó **nhỏ hơn** p99 xử lý 2.600ms, nên kể cả đường truyền
 bằng 0 vẫn có hơn 1% số lượt bị cắt ngang.
 
 Cộng đường truyền vào thì mỗi nơi có một ngưỡng riêng cho **thời gian xử lý**, và đó là chỗ con số
@@ -610,17 +610,18 @@ Cộng đường truyền vào thì mỗi nơi có một ngưỡng riêng cho **
 | Kho | 2.000 − 300 = 1.700ms | 4,0% | 1.000 | 40 |
 | Văn phòng | 2.000 − 40 = 1.960ms | 2,0% | 3.000 | 60 |
 
-Tỉ lệ ở kho gấp đôi văn phòng nên kho là nơi cảm nhận được và là nơi báo bug, nhưng văn phòng có
-gấp ba lần số lượt bấm nên nó đóng góp **60** trong 100 phiếu trùng. Cái tên "lỗi mạng kho" đúng
-về chỗ ồn nhất và sai về chỗ nặng nhất; bản vá nào đi theo cái tên ấy cũng bỏ sót hai phần ba
-thiệt hại.
+Tỉ lệ ở kho gấp đôi nên kho là nơi cảm nhận được, nhưng văn phòng có gấp ba lần số lượt bấm nên
+nó đóng góp **60** trong 100 phiếu. Cái tên "lỗi mạng kho" đúng về chỗ ồn nhất và sai về chỗ nặng
+nhất: bản vá nào đi theo cái tên ấy cũng bỏ sót 60 trong 100 phiếu, tức ba phần năm thiệt hại.
 
 ### Cách chứng minh
 
 **1. Đọc Network, rồi đọc log server — đừng dừng ở cái đầu tiên.** Network hiện hai dòng
 `POST /api/receipts`, cả hai `(failed)` hoặc `(canceled)`, không dòng nào 201; dừng ở đây thì kết
 luận là "lưu hỏng hoàn toàn", và kết luận đó sai. Access log của server có hai dòng POST cách nhau
-2,0 giây, cả hai trả 201. Đây là chế độ hỏng mà **DevTools không phân định được**.
+2,0 giây, cả hai trả 201. Đây là chế độ hỏng mà **DevTools không phân định được**. Muốn tái hiện
+thì cho endpoint thử nghiệm ngủ 3 giây rồi đếm phiếu: ra **2** là đúng, ra 1 nghĩa là timeout chưa
+bị chạm.
 
 **2. Gắn một mã cho mỗi lượt bấm để tách retry khỏi double-click.** Sinh mã lúc người dùng bấm,
 không phải lúc gửi:
@@ -635,21 +636,17 @@ Hai dòng log cùng `X-Luot` là **một** lượt bấm bị retry; hai dòng k
 hai lần. Hai chẩn đoán, hai chỗ sửa — một ở interceptor, một ở nút — nên bước này phải làm trước
 khi sửa bất cứ thứ gì.
 
-**3. Tái hiện có kiểm soát.** Cho endpoint thử nghiệm ngủ 3 giây, bấm Lưu một lần rồi đếm phiếu:
-ra **2** là đã tái hiện đúng; ra 1 nghĩa là timeout chưa bị chạm và bạn đang đo kịch bản khác.
-
-**4. Đọc histogram, đừng đọc một phân vị.** p99 = 2.600ms chỉ nói 1% số lượt vượt 2.600ms. Ngưỡng
+**3. Đọc histogram, đừng đọc một phân vị.** p99 = 2.600ms chỉ nói 1% số lượt vượt 2.600ms. Ngưỡng
 cắt ở đây là 1.700ms và 1.960ms, **nhỏ hơn** p99, nên p99 chỉ cho cận dưới: từ nó suy ra "1% bị
 cắt" là suy sai chiều. Đọc thẳng hai ngưỡng ấy trên histogram ra 4,0% và 2,0%, nhân với số lượt
-của từng nơi mới ra 40 và 60. Dừng ở p99 thì con số nhỏ đi bốn lần và bản vá bị xếp sai mức ưu
-tiên.
+của từng nơi mới ra 40 và 60. Dừng ở p99 và dùng 1% cho cả hai nơi thì ra 10 + 30 = 40 phiếu thay
+vì 100 — nhỏ đi 2,5 lần, riêng phần kho nhỏ đi 4 lần — và bản vá bị xếp sai mức ưu tiên vì một
+phép chia trên sai phân vị.
 
 ### Cách sửa
 
-Ba chỗ, theo thứ tự quan trọng.
-
-Một, khoá idempotency — thứ duy nhất chịu được cả retry, double-click lẫn người dùng bấm lại sau
-khi thấy báo lỗi:
+Ba chỗ, theo thứ tự quan trọng. Một, khoá idempotency — thứ duy nhất chịu được cả retry,
+double-click lẫn người dùng bấm lại sau khi thấy báo lỗi:
 
 ```ts
 const khoa = crypto.randomUUID();                          // sinh MỘT lần cho MỘT ý định
@@ -657,23 +654,23 @@ await goi('/api/receipts', { method: 'POST', headers: { 'Idempotency-Key': khoa 
   body: JSON.stringify(phieu) });
 ```
 
-Server lưu khoá kèm kết quả trong một khoảng TTL; gặp lại khoá cũ thì trả lại kết quả cũ thay vì
-tạo phiếu mới. Khoá phải sinh ở chỗ **ý định phát sinh** — trong `onSubmit`, không phải trong
-interceptor.
+Server lưu khoá kèm kết quả trong một khoảng TTL; gặp lại khoá cũ thì trả kết quả cũ thay vì tạo
+phiếu mới. Khoá sinh ở chỗ **ý định phát sinh** — trong `onSubmit`, không phải trong interceptor.
 
 Hai, cho retry một phạm vi, và phạm vi ấy là **có khoá hay không**:
 
 ```ts
-const lapLaiDuoc = (tuyChon: RequestInit, dau: Headers) =>
+const lapLaiDuoc = (tuyChon: RequestInit) =>
   ['GET', 'HEAD', 'OPTIONS'].includes((tuyChon.method ?? 'GET').toUpperCase())
-  || dau.has('Idempotency-Key');
+  || new Headers(tuyChon.headers).has('Idempotency-Key');   // chuẩn hoá: nhận cả object literal
+
+lapLaiDuoc({ method: 'POST', headers: { 'Idempotency-Key': khoa } });   // true
 ```
 
 Chưa có khoá thì `POST` không được retry, **bất kể lỗi thuộc loại nào** — không loại lỗi nào ở
-phía client chứng minh được request chưa tới server. `TimeoutError` chỉ nói client thôi chờ;
-`TypeError: Failed to fetch` cũng xuất hiện khi response bị chặn sau lúc server đã xử lý xong. Có
-khoá rồi thì ngược lại: retry `TimeoutError` là an toàn, và đó đúng là trường hợp khoá sinh ra để
-xử lý.
+phía client chứng minh được request chưa tới server: `TimeoutError` chỉ nói client thôi chờ, còn
+`TypeError: Failed to fetch` vẫn xuất hiện khi response bị chặn sau lúc server đã xử lý xong. Có
+khoá rồi thì ngược lại: retry `TimeoutError` an toàn, và đó đúng là việc khoá sinh ra để làm.
 
 Ba, đặt timeout theo histogram: 4.000ms đẩy ngưỡng cắt ở kho lên 3.700ms (0,1%, tức 1 phiếu) và ở
 văn phòng lên 3.960ms, tổng còn dưới 5 phiếu trùng mỗi ngày thay vì 100. Vẫn không phải 0, và đó
@@ -683,9 +680,9 @@ là lý do timeout không thể là bản vá chính.
 
 **Nâng timeout lên 10 giây.** Đếm phiếu trùng tuần sau ra 0, nên bản vá này luôn thắng ở buổi
 họp. Nó không đụng tới nguyên nhân: retry vẫn áp cho POST không khoá, chỉ là ngưỡng kích hoạt bị
-đẩy ra xa khỏi phần đuôi hiện tại. Đến đợt kiểm kê cuối quý, bảng nặng lên và cả histogram dịch
-phải; ngưỡng 10 giây lại rơi vào phần đuôi và chế độ hỏng quay lại y nguyên — lần này người dùng
-nhìn spinner 10 giây trước mỗi lần thất bại, và mỗi kết nối bị giữ lâu gấp năm, xem `CDH-03-01`.
+đẩy ra xa phần đuôi hiện tại. Đến đợt kiểm kê cuối quý, bảng nặng lên và cả histogram dịch phải;
+ngưỡng 10 giây lại rơi vào phần đuôi và chế độ hỏng quay lại y nguyên — lần này người dùng nhìn
+spinner 10 giây trước mỗi lần thất bại, và mỗi kết nối bị giữ lâu gấp năm, xem `CDH-03-01`.
 
 **Disable nút Lưu sau cú bấm đầu tiên.** Chặn được người, không chặn được máy: retry nằm **dưới**
 nút, trong interceptor, và không cần ai bấm gì — bằng chứng là dòng log thứ hai mang cùng
@@ -711,8 +708,8 @@ lọt qua.
 
 - "Nếu interceptor sinh `Idempotency-Key` mới cho mỗi lần thử thì sao?" Chỗ hay gãy: nghĩ cứ có
   header đó là an toàn. Mỗi lần thử một khoá khác thì server coi là hai ý định khác nhau và tạo
-  hai bản ghi — đúng y như không có khoá. Khoá phải gắn với ý định của người dùng, nên nó sinh
-  ở `onSubmit` và đi theo mọi lần retry của cùng lượt bấm.
+  hai phiếu — đúng y như không có khoá. Khoá gắn với ý định của người dùng, nên nó sinh ở
+  `onSubmit` và đi theo mọi lần retry của cùng lượt bấm.
 - "Client đã huỷ thì server nên bỏ dở việc chứ?" Chỗ hay gãy: định sửa ở phía server bằng cách
   kiểm kết nối rồi rollback. Kiểm được kết nối đã đóng thì đúng, nhưng thời điểm đóng không quyết
   định được việc đã ghi hay chưa — ở bảng trên, cờ "client đã ngắt" bật mà giao dịch vẫn commit vì
@@ -724,7 +721,7 @@ lọt qua.
   ở đây nó tạo ra dữ liệu trùng.
 - `CDH-03-01` — retry tự động cũng làm đầy hàng đợi sáu kết nối; hai chế độ hỏng này thường đi
   cùng nhau.
-- `CDH-03-03` — cùng gốc "áp một chính sách chung cho nhiều request khác bản chất".
+- `CDH-03-03` — cùng gốc: một chính sách chung áp cho nhiều request khác bản chất.
 - Câu 114 và Câu 78 trong giáo án.
 
 ## CDH-03-05: Hai `useQuery` khác tham số, panel bên phải hiện hồ sơ đầy đủ của người khác và Network chỉ có một request
