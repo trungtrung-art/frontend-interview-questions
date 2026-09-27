@@ -203,6 +203,8 @@ sẽ mất lâu hơn để tìm ra.
 
 - `CDH-04-02` — cùng một lớp lỗi "cấu hình build nói dối về mã": ở đó chuỗi `NODE_ENV` không được
   thay, ở đây lời hứa `sideEffects` không đúng sự thật.
+- `CDH-04-03` — cùng đo bằng một bản build thật, ngược chiều nhau: ở đây byte thừa nằm trong một
+  chunk, ở đó byte thừa nằm rải ra nhiều chunk.
 - Câu 87 và Câu 80 trong giáo án.
 
 ## CDH-04-02: Bản production render bảng 2.000 dòng trong 37ms, đúng bằng bản dev, và bundle chứa cả hai bản React
@@ -409,3 +411,196 @@ truyền byte. Gzip không gỡ được nhánh development ra khỏi file.
 - `CDH-01-01` — chỗ đối chiếu khi bảng render chậm mà bundle đã đúng bản production; ở đó nguyên
   nhân nằm trong cây React chứ không nằm ở bước build.
 - Câu 80 và Câu 87 trong giáo án.
+
+## CDH-04-03: Tách 12 route xong, chunk lớn nhất còn 1/7,6 mà tổng byte mỗi phiên tăng 50,6%
+
+### Tình huống
+
+App quản trị nội bộ, 12 route, webpack 5, `mode: 'production'`. Trước khi tách, một file duy
+nhất **218.692** byte. Một PR đổi 12 route sang `import()` động, không đụng vào
+`optimization.splitChunks`:
+
+```ts
+const bang = {
+  0: () => import('./route0'),
+  1: () => import('./route1'),
+  // … 12 route
+};
+```
+
+Kết quả đúng như mong đợi ở lượt vào đầu tiên: `main.js` còn **3.063** byte, chunk route nặng
+nhất **28.793** byte. Người dùng vào thẳng một route chỉ tải 27.964 byte thay vì 218.692.
+
+Nhưng log CDN báo **tổng byte JS mỗi phiên tăng**. Cộng cả 12 chunk cộng `main.js`:
+**329.307** byte, so với 218.692 byte của bản gộp — **hơn 110.615 byte, tăng 50,6%**. Ai đi qua
+đủ 12 route trong một phiên thì tải nhiều hơn hẳn lúc chưa tách.
+
+`thu-vien-chung` có 40 module tiện ích, mỗi module vài trăm byte, và 12 route dùng chồng lấn nhau
+— module ít được dùng nhất có 4 route gọi, nhiều nhất có 12.
+
+### Câu hỏi
+
+Không dòng mã ứng dụng nào được thêm, vậy 110.615 byte ở đâu ra? Vì sao webpack không tự tách
+`thu-vien-chung` thành một chunk riêng như nó vẫn làm với `node_modules`? Và vì sao hạ
+`splitChunks.minSize` xuống 0 làm tổng byte giảm còn 242.660 mà route đầu tiên lại **chậm gấp
+3,8 lần**?
+
+### Thực sự đang xảy ra gì
+
+`splitChunks` mặc định của webpack 5 có `minSize: 20000`. Một nhóm module dùng chung chỉ được
+tách ra chunk riêng khi nhóm ấy **từ 20.000 byte trở lên**. `thu-vien-chung` gom lại chỉ
+**13.003** byte — dưới ngưỡng — nên webpack không tách, và mỗi chunk route mang theo một bản sao
+của đúng những module nó dùng.
+
+Cộng 12 chunk route: bản có nhân bản **326.244** byte, bản đã gom chung **219.720** byte. Chênh
+**106.524** byte chính là phần `thu-vien-chung` bị chép đi chép lại, trung bình 8.877 byte mỗi
+chunk route. Đếm ở đầu kia khớp: tổng số lượt "module này được route kia dùng" là **330**, chia
+cho 40 module ra **8,25 route mỗi module** — tức 68,8% thư viện nằm trong một chunk route trung
+bình, và 8.877 / 13.003 = 68,3%. Hai đường tính độc lập gặp nhau.
+
+Thu về một chunk thì 330 bản sao còn 40, và tổng còn **236.092** byte. So với 329.307 là bớt
+93.215 byte:
+
+| | gộp một bundle | tách, mặc định | tách, gom chunk chung |
+|---|---|---|---|
+| Tổng byte cả 12 route | 218.692 | **329.307** | 236.092 |
+| Số file | 1 | 13 | 14 |
+| Route đầu tiên tải (kèm `main.js`) | 218.692 | 27.964 | 34.494 |
+
+Chú ý cột cuối: **236.092 vẫn nhiều hơn 218.692**, dư 17.400 byte tức 8,0%. Chia nhỏ không bao
+giờ về lại được số byte của bản gộp — mỗi chunk có vỏ bọc riêng và mất phần scope hoisting vắt
+qua ranh giới chunk. Cái đổi được là 218.692 xuống 34.494 ở lượt vào đầu tiên, và đó mới là lý do
+không ai rollback PR này.
+
+Còn `minSize: 0`. Hạ ngưỡng thì **mọi** nhóm module dùng chung thành chunk riêng, mà "nhóm" ở đây
+là theo **tập route cùng dùng** — 40 module chia thành mười mấy tập khác nhau. Ra 52 file, trong
+đó **39 file dưới 2.000 byte**, trung vị **415** byte. Tổng byte giảm thật, xuống 242.660, vì hết
+nhân bản.
+
+Cái giá nằm ở số lượt đi về. Đo trên HTTP/1.1, server trễ 40ms mỗi request, mỗi lượt một Chrome
+mới vào thẳng route 0:
+
+| Cấu hình | File phải tải | Byte | Đỉnh đồng thời đếm ở server | ms (3 lượt) |
+|---|---|---|---|---|
+| mặc định | 1 | 24.901 | 1 | 48,0 · 48,7 · 49,7 |
+| `minSize: 0` | **21** | 26.738 | **6** | 194,6 · 183,6 · 179,9 |
+| gom chunk chung | 2 | 31.125 | 2 | 49,4 · 45,2 · 49,7 |
+
+Đỉnh 6 là trần kết nối của `CDH-03-01`, đo ở phía server chứ không suy từ Network panel. 21 file
+chia cho 6 chỗ ra ⌈21/6⌉ = **4 lượt đi về**, và 183,6 / 4 = 45,9ms mỗi lượt — khớp với 48,7ms đo
+được của trường hợp một file. Trung vị 183,6 so với 48,7 là chậm **3,77 lần**; lấy hai đầu dải
+thì 3,6–4,1 lần.
+
+Chậm vì đi về chứ không vì byte: hạ độ trễ server xuống 0 thì cùng 21 file ấy chỉ còn 16,2–25,8ms,
+so với 8,0–11,5ms của một file. Byte chỉ chênh 1.837.
+
+### Cách chứng minh
+
+**1. Cộng byte theo hành trình, đừng nhìn chunk lớn nhất.** Chỉ số hay dán lên dashboard là chunk
+lớn nhất, và nó đúng: 218.692 xuống 28.793, bớt 86,8%. Đại lượng cần đo là tổng byte một phiên
+tải: liệt kê file trong `dist/`, cộng lại, so với bản trước. 329.307 so với 218.692 là xong.
+
+**2. Đếm bản sao, đừng đoán.** Grep một chuỗi chỉ có trong thư viện chung qua toàn bộ chunk:
+
+```bash
+grep -lc 'chuoi-chi-co-trong-thu-vien-chung' dist/*.js | wc -l
+```
+
+Ra 12 nghĩa là 12 bản. Bước này phân định "nhân bản" với "code mới": nếu chỉ 1 file chứa nó thì
+110.615 byte đến từ chỗ khác.
+
+**3. So tổng chunk route giữa hai cấu hình build.** Build lại với một `cacheGroup` gom thư viện
+chung, rồi cộng riêng 12 chunk route: 326.244 so với 219.720. Hiệu 106.524 byte là lượng bị nhân
+bản, đo trực tiếp chứ không suy ra từ hiệu của hai tổng.
+
+**4. Đếm số route dùng mỗi module, nhân lên, đối chiếu.** 330 lượt dùng trên 40 module ra 8,25
+route mỗi module; 8.877 / 13.003 ra 68,3%; 8,25 / 12 ra 68,8%. Hai cách tính đi từ hai dữ liệu
+khác nhau — một từ đồ thị phụ thuộc, một từ byte trên đĩa. Chúng gặp nhau thì mô hình đúng.
+
+**5. Đo số file và đỉnh đồng thời ở phía server, mỗi lượt một trình duyệt sạch.** Đây là chỗ dễ
+sai nhất. Đo bằng cách bấm lần lượt qua 12 route trong **một** tab thì route 0 hiện 21 file, route
+1 chỉ 12, route 2 chỉ 9, còn lại 1 — vì các chunk chung đã nằm trong bộ nhớ. Con số ấy trả lời
+câu hỏi khác ("một phiên tốn bao nhiêu"), không trả lời "vào thẳng route này tốn bao nhiêu". Đỉnh
+đồng thời cũng phải đếm ở server: Network panel vẽ các thanh trông như song song cả khi chúng
+đang xếp hàng.
+
+### Cách sửa
+
+Khai một `cacheGroup` riêng cho thư viện dùng chung, `minSize: 0` **chỉ trong nhóm đó**, và đặt
+tên cố định để nó cache được qua các lần deploy:
+
+```js
+optimization: {
+  splitChunks: {
+    cacheGroups: {
+      chung: {
+        test: /node_modules[\\/]thu-vien-chung/,
+        name: 'chung', chunks: 'all', minSize: 0, minChunks: 2, enforce: true,
+      },
+    },
+  },
+},
+```
+
+Đo được: 14 file, tổng 236.092 byte, route đầu tiên 2 file / 31.125 byte / 45,2–49,7ms — bằng
+đúng cấu hình mặc định về thời gian, mà bớt 93.215 byte cho cả hành trình.
+
+Nếu có nhiều thư viện chung, gom chúng vào **một vài** nhóm đặt tên chứ đừng để webpack tự chia
+theo tập route. Ngưỡng nên đặt là `maxAsyncRequests`: giữ số file mỗi route ở mức đi hết trong
+một lượt kết nối, tức không quá 6 trên HTTP/1.1.
+
+### Vì sao cách sửa hiển nhiên lại sai
+
+**Hạ `minSize` xuống 0 cho toàn cục.** Đây là bản vá trông đúng nhất: nó chữa hẳn chuyện nhân
+bản, và mọi chỉ số byte đều xanh — tổng 242.660, thấp hơn cả cấu hình mặc định lẫn bản gom chung.
+Không có cảnh báo nào. Cái nó đánh đổi không nằm trong bất kỳ số đo byte nào: route đầu tiên đi
+từ 1 file lên 21 file, đụng đúng trần 6 kết nối của `CDH-03-01`, và chậm 3,77 lần. Với 39 file
+dưới 2.000 byte, phần lớn thời gian của người dùng là chờ lượt kết nối chứ không phải chờ byte.
+
+**Bật HTTP/2 rồi giữ nguyên 52 chunk.** Gỡ được trần 6 thật, và đây là chỗ phải cẩn thận: nó đổi
+chế độ hỏng chứ không xoá. 21 request phát cùng một lúc là đúng điều kiện sinh ra `CDH-03-10`.
+Bản vá này cũng không nằm trong tay frontend ở phần lớn tổ chức.
+
+**Quay lại một bundle gộp.** Tổng byte về 218.692, thấp nhất trong mọi cấu hình, nên nhìn bảng số
+thì đây có vẻ là lựa chọn đúng. Nó đổi lấy việc mọi người dùng tải 218.692 byte ở lượt vào đầu
+tiên thay vì 34.494 — gấp 6,3 lần — và chỉ số ấy mới là thứ người dùng cảm thấy.
+
+**Gộp 12 route thành 3 chunk cho "ít file đi".** Giảm nhân bản một phần vì các route trong cùng
+chunk chia sẻ với nhau, nhưng route nào cũng kéo theo mã của ba route. Nó là lựa chọn được, không
+phải bản vá — và phải đo lại cả hai cột, byte một phiên và byte lượt vào đầu.
+
+### Đánh đổi
+
+- Gom thư viện chung vào một chunk làm mỗi route tải cả phần nó không dùng: route 0 đi từ 24.901
+  lên 31.125 byte, dư 6.224. Đổi lại bớt 93.215 byte cho cả hành trình. Đổi này chỉ có lời khi
+  người dùng thật sự đi qua nhiều route — với trang landing một route thì nó lỗ.
+- Chunk chung đặt tên cố định thì cache được qua deploy, nhưng sửa **một** module trong đó là đổi
+  hash của cả chunk 13.003 byte.
+- Chia nhỏ luôn phải trả phần vỏ: 236.092 so với 218.692, dư 8,0% và không lấy lại được.
+- Trần "không quá 6 file mỗi route" gắn chặt vào HTTP/1.1. Hạ tầng lên h2 thì con số ấy hết nghĩa
+  và phải tính lại từ đầu bằng số đo mới.
+
+### Câu đào sâu
+
+- "Tổng byte giảm mà trang chậm đi — số nào sai?" Chỗ hay gãy: coi tổng byte là đại lượng đích.
+  Không số nào sai: 242.660 thật sự nhỏ hơn 329.307, và 183,6ms thật sự chậm hơn 48,7ms. Chúng đo
+  hai chi phí khác nhau — byte truyền và số lượt đi về — và ở kích thước vài trăm byte mỗi file
+  thì lượt đi về áp đảo. Bằng chứng tách được: hạ độ trễ server về 0 thì chênh lệch tụt từ
+  134,9ms (183,6 so với 48,7) xuống 14,6ms (trung vị 23,0 so với 8,4).
+- "Vì sao webpack mặc định để `minSize` tận 20.000?" Chỗ hay gãy: đọc thành "webpack chọn sai số".
+  Ngưỡng ấy chính là phép đổi giữa hai chi phí ở trên: dưới 20KB thì một request riêng thường đắt
+  hơn phần byte nhân bản tiết kiệm được. Con số đúng cho một app cụ thể phụ thuộc RTT thật và
+  giao thức thật, nên nó phải đến từ một phép đo như bảng ba dòng ở trên.
+- "Đo trong một tab, bấm lần lượt qua 12 route, thì thấy gì?" Chỗ hay gãy: tưởng đó là phép đo
+  cùng đại lượng. Đo được 21, 12, 9 rồi 1 file cho các route sau — con số này đúng cho câu hỏi
+  "một phiên tốn bao nhiêu" và sai cho câu hỏi "vào thẳng route này tốn bao nhiêu". Người dùng đến
+  từ link ngoài luôn ở trường hợp thứ hai.
+
+### Nối với
+
+- `CDH-03-01` — trần 6 kết nối trên HTTP/1.1; ở đó nó là thứ gây nghẽn, ở đây nó là ràng buộc
+  quyết định số chunk tối đa cho mỗi route. Đỉnh 6 trong bảng đo là chính nó.
+- `CDH-03-10` — chế độ hỏng kế tiếp nếu gỡ trần 6 bằng HTTP/2 mà giữ 52 chunk.
+- `CDH-04-01` — cùng đo bằng một bản build thật, ngược chiều nhau: ở đó byte thừa dồn trong một
+  chunk, ở đây byte thừa rải ra nhiều chunk.
+- Câu 88 và Câu 93 trong giáo án.
