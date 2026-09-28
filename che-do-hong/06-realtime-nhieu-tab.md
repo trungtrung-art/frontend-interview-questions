@@ -4,6 +4,235 @@ Mảng 6 của 7. Xem [README](./README.md) để biết khuôn câu và cách d
 
 ---
 
+## CDH-06-01: Hai tab đồng bộ im lặng, ba tab thì một cú bấm sinh 36.000 tin trong 342ms, và bản vá "bỏ tin của chính mình" lọc đúng 0 tin
+
+### Tình huống
+
+Thanh bộ lọc của bảng đơn hàng phải giống nhau ở mọi tab đang mở. Module đồng bộ được import một
+lần ở tầng cao nhất:
+
+```ts
+// dongBoBoLoc.ts
+type BoLoc = { tuKhoa: string; trang: number };
+
+const kenh = new BroadcastChannel('dong-bo-bo-loc');
+let boLoc: BoLoc = { tuKhoa: '', trang: 1 };
+
+export function datBoLoc(moi: BoLoc) {
+  boLoc = moi;
+  kenh.postMessage(boLoc);          // mọi thay đổi đều phát đi
+  veLai();
+}
+
+kenh.onmessage = (ev: MessageEvent<BoLoc>) => {
+  datBoLoc(ev.data);                // nhận tin thì cập nhật — mà cập nhật lại phát đi
+};
+```
+
+Chạy sáu tháng không ai báo gì; người dùng nào cũng mở hai tab. Tuần này một nhóm bắt đầu mở ba
+tab: gõ một ký tự vào ô lọc là quạt rú lên, mà tab vẫn bấm được, vẫn cuộn được, không có cái "treo"
+nào để chụp ảnh gửi đi.
+
+Đo thật, Chrome 153 headless, mỗi tab một renderer riêng, cùng origin. Trần an toàn 3.000 tin mỗi
+tab — không có trần thì không đọc được số đếm. Ba lượt mỗi dòng, ba lượt trùng nhau từng con số:
+
+| Số tab | `phát` | `nhận` | `nhận`/`phát` | Số tin theo đời 1→8 | Đời 12 |
+|---|---|---|---|---|---|
+| 2 | 6.000 | 6.000 | 1 | 1, 1, 1, 1, 1, 1, 1, 1 | 1 |
+| 3 | 9.000 | 18.000 | 2 | 2, 4, 8, 16, 32, 64, 128, 256 | 4.096 |
+| 4 | 12.000 | 36.000 | 3 | 3, 9, 27, 81, 243, 729, 2.187, 6.561 | trần cắt từ đời 9 |
+
+"Đời" là số chặng: cú bấm sinh tin đời 1; tab nhận tin đời *g* thì phát tiếp một tin đời *g*+1.
+
+### Câu hỏi
+
+Con số nào phân định hai tab với ba tab — và ở hai tab vòng lặp có **dừng** không, hay chỉ là không
+lớn lên? Vì sao bản vá "gắn id tab vào tin rồi bỏ qua tin của chính mình" lọc được đúng 0 tin,
+trong khi nó lại vô tình chữa được một biến thể khác của cùng lỗi này? Và khi ba tab đang nổ thì
+cái gì hết trước — CPU, bộ nhớ, hay luồng chính?
+
+### Thực sự đang xảy ra gì
+
+Gọi Đ là số điểm cuối. Mỗi tin một điểm cuối nhận sinh đúng một tin nó phát, và mỗi tin nó phát đến
+đúng **Đ − 1** điểm cuối khác. Hệ số nhân là **Đ − 1**, số tin ở đời *g* là (Đ − 1)^*g*. Đo khớp
+không lệch một tin: 2^12 = 4.096 ở ba tab, 3^8 = 6.561 ở bốn tab.
+
+Ngưỡng là chỗ Đ − 1 vượt 1, tức Đ = 3 — nhưng dưới ngưỡng không phải là không có vòng lặp. Ở Đ = 2
+chuỗi chạy 1, 1, 1, 1… mãi mãi, đúng một tin bay tại mỗi thời điểm, không bao giờ dừng: trần 6.000
+cho 12.000 tin trong 555–1.315ms, tức **9.100–21.600 tin mỗi giây**, mỗi chặng 46–110µs. Giá trị
+trạng thái không đổi qua từng chặng nên màn hình đứng yên — "hai tab chạy đúng" là *nhìn* thấy đúng.
+
+Bảng tách phần, trần 6.000 tin mỗi tab:
+
+| Số tab | `phát` | `nhận` | `nhận` − `phát` | Tin bị trần chặn | Tỉ lệ chặn | (Đ−2)/(Đ−1) |
+|---|---|---|---|---|---|---|
+| 2 | 12.000 | 12.000 | 0 | 1 | 0,008% | 0 |
+| 3 | 18.000 | 36.000 | 18.000 | 18.001 | 50,003% | 1/2 |
+| 4 | 24.000 | 72.000 | 48.000 | 48.001 | 66,668% | 2/3 |
+
+Ba tab tiêu hết 36.000 tin ấy trong 342ms, 219ms và 283ms qua ba lượt; bốn tab, 72.000 tin trong
+667ms, 726ms và 652ms.
+
+Một tab chỉ đẩy đi được một tin cho mỗi tin nó nhận, mà nó nhận (Đ − 1) tin cho mỗi tin nó phát —
+nó phải phát nhanh gấp (Đ − 1) lần chính nó, bất khả khi Đ ≥ 3. Phần dư (Đ − 2)/(Đ − 1) nằm lại
+trong hàng đợi, và cột "chặn" đo đúng phần dư ấy. Sai lệch đúng một tin: tin đầu do người dùng gõ.
+
+Cái vỡ trước là **hàng đợi**, không phải luồng chính: nửa tới hai phần ba số tin nhận được không
+đẩy đi nổi, nên hàng đợi dài ra mãi và bộ nhớ đi theo. CPU là hệ quả — `TaskDuration` cộng dồn
+999–1.113ms ở bốn tab trên 652–726ms tường, khoảng 1,5 lõi, khi trần đã chặn hai phần ba số tin.
+Luồng chính thì **không** bị đói: chuỗi `setTimeout(0)` chạy suốt lượt đo cho khe hở lớn nhất
+**5,3–5,5ms** ở tab đang hiện, giống nhau qua cả chín lượt với hai, ba và bốn tab. Chrome vẫn xen
+kẽ task timer với task tin nhắn — nên không có cái "treo" nào để chụp.
+
+Tab nền không được tha: ba tab ẩn ở lượt bốn tab vẫn nhận đủ 18.000 tin mỗi tab. Cái bị bóp ga là
+timer — khe hở `setTimeout` ở tab ẩn đo được **992–1.001ms** với 1–2 nhịp mỗi lượt, và
+`requestAnimationFrame` **không chạy lần nào**. Tin chạy hết tốc, phần đo được lại bị bóp, nên mọi
+phép đo dựa vào rAF hay timer ở tab nền đều mù.
+
+### Cách chứng minh
+
+**1. Đếm `phát` và `nhận` từng tab rồi kiểm `nhận` = `phát` × (Đ − 1).** Hai biến đếm, không cần
+dụng cụ. Đúng đẳng thức thì mỗi tin nhận sinh đúng một tin phát — đường nhận đang phát lại. `nhận`
+lớn hơn thế thì có nguồn phát thứ hai, tìm chỗ khác.
+
+**2. Đánh số đời vào tin.** Gắn `doi: ev.data.doi + 1` rồi đếm theo đời. Đây là phép phân định tách
+"người ở tab khác cũng đang gõ" khỏi "vòng lặp": người dùng gõ chỉ sinh đời 1. Đời 2 có (Đ − 1)²
+tin là bằng chứng tin do *nhận tin* sinh ra.
+
+**3. Mở đúng ba tab, không phải hai.** Ở hai tab đẳng thức vẫn đúng và vòng lặp vẫn chạy, chỉ là
+biểu đồ CPU không nhô lên. Hai tab **không** phải kết quả âm — nó là cùng một lỗi ở hệ số nhân 1.
+
+**4. Đếm số tin bộ lọc id loại được, trước khi tin nó là bộ lọc.** Xem mục dưới.
+
+### Cách sửa
+
+Tách hai đường vào: đường người dùng phát tin, đường nhận tin không bao giờ phát. Không có cờ nào
+để quên tắt:
+
+```ts
+const kenh = new BroadcastChannel('dong-bo-bo-loc');
+let boLoc: BoLoc = { tuKhoa: '', trang: 1 };
+let pb = 0;                                      // phiên bản, chỉ tăng ở đường người dùng
+
+/** Áp trạng thái. Không phát. Cả hai đường đều đi qua đây. */
+function apDung(moi: BoLoc) { boLoc = moi; veLai(); }
+
+/** Đường người dùng — chỗ DUY NHẤT gọi postMessage. */
+export function datTuNguoiDung(moi: BoLoc) {
+  apDung(moi);
+  kenh.postMessage({ pb: ++pb, boLoc: moi });
+}
+
+/** Đường nhận tin — không gọi lại datTuNguoiDung. */
+kenh.onmessage = (ev: MessageEvent<{ pb: number; boLoc: BoLoc }>) => {
+  if (ev.data.pb <= pb) return;                  // chốt chặn thứ hai, xem bảng dưới
+  pb = ev.data.pb;
+  apDung(ev.data.boLoc);
+};
+```
+
+Bảng so, cùng một kịch bản, ba lượt mỗi dòng, ba lượt trùng khít:
+
+| Cách làm | `phát` | `nhận` | Số đời | Ở bốn tab |
+|---|---|---|---|---|
+| Bản hỏng | không dừng | không dừng | không dừng | 12.000 / 36.000 rồi trần cắt |
+| Gắn id tab, bỏ tin của mình | không dừng | không dừng | không dừng | trùng khít bản hỏng |
+| `===` trên object dựng mới | không dừng | không dừng | không dừng | trùng khít bản hỏng |
+| So giá trị vô hướng | Đ | Đ(Đ−1) | 2 | 4 / 12 |
+| Bỏ tin không mới hơn (`pb`) | Đ | Đ(Đ−1) | 2 | 4 / 12 |
+| **Đường nhận không phát lại** | **1** | **Đ − 1** | **1** | **1 / 3** |
+
+Chốt `pb` không thay cho phép tách hai đường — nó **giới hạn thiệt hại** nếu một lần refactor sau
+lỡ gọi lại `datTuNguoiDung` từ trong handler. Đo riêng, chốt `pb` một mình với đường nhận vẫn phát
+lại: cắt vòng ở đời 2, bỏ đúng (Đ − 1)² tin cũ — 9 tin ở bốn tab. Bậc hai của Đ thay vì luỹ thừa
+của Đ, và nó đứng vững cả khi phép so bằng nhau hỏng.
+
+### Vì sao cách sửa hiển nhiên lại sai
+
+**Gắn id tab vào tin rồi bỏ qua tin của chính mình.** Lọc được **0 tin trên 18.000 tin nhận**, mọi
+số đếm trùng khít bản chưa vá, qua ba lượt ở hai và ba tab. `BroadcastChannel` không gửi lại cho
+**object** đã phát, nên với mỗi tab một kênh, id người phát không bao giờ bằng id người nhận.
+
+Nhưng "không gửi lại cho người phát" đúng ở mức object, không đúng ở mức tab. Đo: tin phát từ kênh
+`a` thì `a` nhận **0**, kênh `b` khác **trong cùng tab** nhận **1**, tab khác nhận **1**. Đơn vị
+đếm là **số object `BroadcastChannel`**, không phải số tab:
+
+| Cấu hình | Điểm cuối | Số tin theo đời |
+|---|---|---|
+| 1 tab, 1 kênh | 1 | không có tin nào |
+| 1 tab, 2 kênh | 2 | 1, 1, 1, 1… |
+| 2 tab, 1 kênh | 2 | 1, 1, 1, 1… |
+| 1 tab, 3 kênh | 3 | 2, 4, 8, 16… |
+| 3 tab, 1 kênh | 3 | 2, 4, 8, 16… |
+| **2 tab, 2 kênh** | **4** | **3, 9, 27, 81, 243, 729, 2.187, 6.561** |
+
+Dòng cuối là React Strict Mode: effect mount hai lần nên mỗi tab có hai kênh sống, và **hai tab ở
+máy dev nổ đúng như bốn tab ở production**. Bộ lọc id *có* chặn được ca này — hai bản sao cùng tab
+thì cùng id — nên nó vá đúng biến thể dev mà không đụng tới nguyên nhân: máy dev im, đẩy lên
+production, ba tab vẫn nổ. Cùng cái bẫy "chỉ ở máy dev" với `CDH-01-04`.
+
+**Chỉ phát khi trạng thái thật sự đổi.** Hỏng hay không hoàn toàn nằm ở phép so. `moi === trangThai`
+trên object dựng mới mỗi lần nhận — đúng thứ `{ ...s, tuKhoa }` sinh ra — lọc **0 tin**, số đếm
+trùng khít bản hỏng. So trên giá trị vô hướng thì cắt ở đời 2, còn 4 phát và 12 nhận ở bốn tab.
+Chênh giữa "hết hẳn" và "y nguyên" là một dấu `===` đặt sai chỗ, không có lỗi nào bắn ra.
+
+**Debounce đường phát.** Cửa 50ms, đo 4 giây, ba lượt trùng khít: bốn tab cho 14 phát và 42 nhận,
+tích luỹ từng giây là đường **thẳng** — 2, 6, 10, 14 — không có dấu hiệu dừng ở giây thứ tư.
+Debounce đổi luỹ thừa thành tuyến tính vì nó gộp (26 lần gộp ở bốn tab), nhưng **không cắt vòng
+lặp**: tốc độ đứng lại ở Đ(Đ − 1) tin mỗi cửa, mãi mãi. Nhịp đo được còn là ~1 tin/tab/giây chứ
+không phải 20, vì tab ẩn bóp ga `setTimeout` về 1 giây — cửa 50ms ở tab nền không tồn tại. Bạn đổi
+một lỗi tái hiện được trong 300ms lấy một dòng rỉ vĩnh viễn dưới ngưỡng ai để ý.
+
+### Đánh đổi
+
+- Tin đi qua **structured clone**, và chỗ mất mát duy nhất là chỗ im lặng. Method nằm **trên
+  object** thì `postMessage` ném `DataCloneError` ngay. Method nằm **trên prototype** thì không ném
+  gì: instance của class tới nơi thành object trơn, prototype về `Object.prototype`, method và
+  trường `#private` biến mất. Lỗi nổ ở **tab nhận**, dạng `boLoc.apDung is not a function` — cách
+  chỗ sai một tab.
+
+| Gửi đi | Kết quả |
+|---|---|
+| hàm, object có method riêng `{ chao(){} }`, `Proxy`, `Symbol`, node DOM | `DataCloneError` ngay lúc `postMessage` |
+| **instance của class có method** | **qua lọt, thành object trơn, method mất, không lỗi** |
+| **trường `#private`** | **mất im lặng** |
+| `Error`/`TypeError` | qua lọt, giữ đúng lớp |
+| `Map`, `Set`, `Date`, `RegExp`, `BigInt`, tham chiếu vòng | qua lọt nguyên vẹn |
+| getter enumerable | qua lọt, thành **giá trị** đã tính một lần |
+| `{ a: undefined, b: 1 }` | qua lọt, **giữ** cả khoá `a` — khác `JSON.stringify` |
+
+- Chỉ gửi dữ liệu trơn: `type BoLoc = { tuKhoa: string; trang: number }` qua được ranh giới tab,
+  một class thì không, dù TypeScript gật đầu ở cả hai đầu.
+- Biến thể dùng **cờ** `dangApDung` quanh lời gọi hở ngay khi `apDung` thành async và có `await` ở
+  giữa. Hai hàm tách rời thì không có cờ để hở.
+- `pb` là bộ đếm cục bộ của tab, không phải phiên bản của server: nó chặn vòng lặp nhưng **không**
+  giải được hai tab cùng ghi một tài nguyên.
+
+### Câu đào sâu
+
+- "Đặt trần cứng, quá 1.000 tin mỗi giây thì ngắt kênh — được không?" Chỗ hay gãy: thấy trần chặn
+  được nổ nên tưởng là chữa. Trần biến lỗi thành mất đồng bộ im lặng — ngắt xong hai tab hiển thị
+  khác nhau và không ai biết. Nó là dụng cụ **đo**, chính nó cho ra cột "chặn" ở trên.
+- "Đóng bớt một tab giữa lúc đang nổ thì tự khỏi chứ?" Chỗ hay gãy: nghĩ từ ba về hai là hết. Hết
+  nổ thật, nhưng hàng đợi đã dồn vẫn phải rút hết và vòng lặp **vẫn chạy** với hai tab còn lại, chỉ
+  là phẳng. Hỏi tiếp: đo gì để phân biệt "đã sửa" với "đã về hệ số 1"? Đếm đời, không đếm CPU.
+- "`storage` event tránh được lỗi này chứ, vì nó không bắn ở tab ghi?" Chỗ hay gãy: tưởng "không
+  bắn ở tab phát" là đủ để cắt vòng — `BroadcastChannel` cũng thế, và vẫn lặp. Xem `CDH-06-02`.
+
+### Nối với
+
+- `CDH-06-02` — cùng vòng lặp trên `storage` event; ở đó "không bắn ở tab ghi" cũng không cứu được,
+  vì vòng nằm ở đường gọi chứ không ở cơ chế lan tin.
+- `CDH-03-11` — hai tab ghi đè nhau, giải ở **tầng đường truyền** bằng `If-Match` và 412; `pb` ở
+  đây không thay được phiên bản của server ở đó.
+- `CDH-01-04` — cũng là "chỉ hỏng ở máy dev": Strict Mode mount hai lần, ở đó thành hai lượt đếm, ở
+  đây thành hai điểm cuối nên hai tab dev nổ như bốn tab thật.
+- `CDH-01-05` — cũng là vòng lặp tự nuôi cháy CPU mà tab vẫn bấm được; ở đó vòng nằm trong một
+  `useEffect`, ở đây nằm giữa các tab.
+- Câu 115 và Câu 16 trong giáo án.
+
+---
+
 ## CDH-06-02: Tab kia đổi số giỏ hàng trong 0,3ms, tab vừa bấm đứng im cho tới khi rời trang rồi quay lại
 
 ### Tình huống
@@ -379,7 +608,7 @@ tăng dần — thì đây là chỗ mất sự kiện.
 
 ### Nối với
 
-- câu về `BroadcastChannel` (chưa viết) — cùng bài toán, giải bằng `BroadcastChannel`. Ranh giới sau khi đã đo cả hai: độ trễ
+- `CDH-06-01` — cùng bài toán, giải bằng `BroadcastChannel`. Ranh giới sau khi đã đo cả hai: độ trễ
   như nhau (p50 0,3 so với 0,4ms), khác nhau ở chỗ `storage` chở theo trạng thái còn
   `BroadcastChannel` chỉ chở sự kiện, và ở chỗ `BroadcastChannel` chỉ loại trừ đúng **đối tượng
   kênh** đã `postMessage` — đo được một kênh thứ hai trong cùng tab vẫn nhận tin (0 và 1), nên tab
@@ -1200,7 +1429,7 @@ bằng `window.open()` nhận nguyên một bản sao kho đó, gọi API trả 
   document sống của origin đó**, nên tab đang ở trang khác vẫn không nhận. Khác biệt thật nằm chỗ
   khác: `localStorage` là kho dùng chung nên tab vắng mặt lúc tải lại sẽ đọc thấy **giá trị đã bị
   xoá** — tức là nó không cần nhận tin. Cái sửa được lỗ hổng là chọn kho dùng chung, không phải
-  chọn kênh phát tin. Xem câu về `BroadcastChannel` (chưa viết) cho phần so hai kênh.
+  chọn kênh phát tin. Xem `CDH-06-01` cho phần so hai kênh.
 - "Cửa sổ lọt 2.500ms đó, làm sao rút xuống 0 hoàn toàn ở phía client?" Chỗ hay gãy: đề xuất huỷ
   mọi request, hoặc dựng proxy trong `SharedWorker` để chặn. Rút được xuống 0 phần **hiển thị** —
   số `phien` làm được — nhưng phần **server đã xử lý và đã ghi** thì không: đo được handler vẫn
@@ -1218,7 +1447,7 @@ bằng `window.open()` nhận nguyên một bản sao kho đó, gọi API trả 
 
 ### Nối với
 
-- câu về `BroadcastChannel` (chưa viết) — cơ chế `BroadcastChannel`: sự kiện không bắn ở tab phát, độ trễ, ai nhận được. Bài
+- `CDH-06-01` — cơ chế `BroadcastChannel`: sự kiện không bắn ở tab phát, độ trễ, ai nhận được. Bài
   này dùng nó làm một trong ba mảnh của bản vá, và đo thêm chỗ nó thua: tab nằm trong bfcache.
 - `CDH-03-02` — `abort()` là huỷ có chủ ý và phải phân biệt cho đúng với lỗi thật. Ở đây `abort()`
   vẫn nên có, nhưng vì lý do UX chứ không phải vì bảo mật.
