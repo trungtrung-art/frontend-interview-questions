@@ -44,8 +44,9 @@ const { parse } = await import(BABEL + '/lib/index.js');
 
 // TS2304 không tìm thấy tên · TS2307 không tìm thấy module · TS2503 không tìm thấy
 // namespace · TS2552 tên gần giống · TS7026 và TS2792 JSX/react-jsx-runtime không
-// phân giải được vì bộ kiểm không cài React
-const BO_QUA = new Set(['TS2304', 'TS2307', 'TS2503', 'TS2552', 'TS7026', 'TS2792']);
+// phân giải được vì bộ kiểm không cài React · TS2582 `test`/`expect` của bộ chạy
+// test và TS2580 `process` của Node, cùng loại "tên đến từ ngoài trích đoạn"
+const BO_QUA = new Set(['TS2304', 'TS2307', 'TS2503', 'TS2552', 'TS7026', 'TS2792', 'TS2582', 'TS2580']);
 
 /**
  * Nhóm "kiểu ngầm định any" xuống mức CẢNH BÁO, không phải lỗi.
@@ -126,10 +127,14 @@ for (const duongDan of DAU_VAO) {
      * đọc được và đúng chỗ trong bài, nên đòi chúng tự đứng được như một module là
      * đòi quá mức. Thử bọc theo hai cách thường gặp trước khi kết luận là lỗi.
      */
+    // Bỏ chú thích mở đầu trước khi thử bọc: một mảnh object literal thường có vài
+    // dòng `//` dẫn nhập, và `({ // chú thích \n {...} })` thì không parse được.
+    const boChuThichDau = ma => ma.replace(/^(?:\s*\/\/[^\n]*\n)+/, '');
     const cachBoc = [
-      ma => ma,                                 // chương trình đầy đủ
-      ma => `({\n${ma}\n})`,                    // mảnh object literal
-      ma => `async function __manh() {\n${ma}\n}`, // mảnh thân hàm
+      ma => ma,                                    // chương trình đầy đủ
+      ma => `({\n${boChuThichDau(ma)}\n})`,        // mảnh object literal
+      ma => `async function __manh() {\n${ma}\n}`,  // mảnh thân hàm
+      ma => `const __manh = <>\n${ma}\n</>;`,       // mảnh JSX: nhiều phần tử kề nhau
     ];
     let dat = 0, loiDau = null;
     for (let i = 0; i < cachBoc.length; i++) {
