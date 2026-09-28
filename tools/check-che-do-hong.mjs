@@ -18,29 +18,24 @@ const SECTIONS = [
 ];
 const MIN_CHARS = 2500;
 /**
- * Trần mềm, đúng khoảng spec nêu. CẢNH BÁO chứ không phải lỗi, và đây là chủ ý.
+ * Trần mềm — và nó đếm VĂN XUÔI, không đếm tổng ký tự. Cảnh báo, không chặn.
  *
- * Ở mảng 2, một brief đặt trần cứng 8.500 rồi ép bốn câu vừa nó; lượt cắt chữ ấy
- * lấy mất nội dung thật ở mười một chỗ và tốn hai vòng sửa để trả lại. Spec nói
- * khoảng ký tự là ngưỡng chặn độn chữ chứ không phải giới hạn cứng, nên một phép
- * kiểm làm hỏng build ở đây sẽ dựng lại đúng cái bẫy vừa gỡ.
+ * Vì sao đổi: trần theo tổng ký tự đã phải nới hai lần (8.500 → 9.500 → 10.500) và
+ * lần nào cũng vì cùng một lý do — câu dài ra ở bảng số đo và khối mã, hai chỗ
+ * không bao giờ là chỗ độn chữ. Mảng 4 cho thấy rõ: CDH-04-09 dài hơn CDH-03-01
+ * 668 ký tự nhưng văn xuôi ÍT hơn 1.363. Một cảnh báo kêu vì bảng thì mỗi đợt lại
+ * phải nới, và nới mãi thì nó không còn nói gì.
  *
- * Việc của dòng cảnh báo là nêu câu vượt khoảng ra để người đọc tự phán: hỏi nó
- * có chỗ nào độn chữ không, đừng hỏi cắt sao cho vừa số.
+ * Độn chữ sống trong văn xuôi. Đo đúng chỗ đó thì ngưỡng đứng yên được qua các đợt,
+ * và một câu dài vì đo đạc không bị kêu oan.
  *
- * Nới từ 9.500 lên 10.500 sau đợt 4. Lý do không phải "câu cứ dài dần thì cứ nới":
- * một lượt review đo mật độ nội dung (ký tự chia cho số bước chứng minh + số bẫy +
- * số câu đào sâu) qua cả bốn mảng và thấy mảng 4 dài nhất theo ký tự nhưng TIẾT
- * KIỆM NHẤT theo mật độ, còn mục "Tình huống" của nó ngắn đi 10% trong khi mang
- * thêm 40% con số. Phần dài ra là bảng số đo, không phải văn xuôi.
+ * Ngưỡng 10.000: văn xuôi của 41 câu hiện có nằm trong 5.638–9.684, nên nó ở trên
+ * mức cao nhất đã quan sát với khoảng đệm vừa đủ để kêu khi có chuyện thật.
  *
- * Mật độ ấy đã được cân nhắc để thay hẳn phép đếm ký tự ở đây, và bị loại: nó phụ
- * thuộc vào việc dò đúng quy ước trình bày của từng mảng, nên một mảng đánh số
- * bước theo kiểu khác sẽ bị kêu vì định dạng chứ không vì độn chữ. Đếm ký tự thì
- * thô nhưng bền. Mật độ in ra ở `--stats` làm thông tin cho người phán, không làm
- * cổng chặn.
+ * Vẫn là cảnh báo chứ không phải lỗi. Trần cứng chính là thứ đã ép bốn câu mảng 2
+ * mất nội dung ở mười một chỗ và tốn hai vòng sửa để trả lại.
  */
-const MAX_CHARS = 10500;
+const MAX_VAN_XUOI = 10000;
 
 /**
  * Tách một file thành danh sách câu, bỏ qua heading nằm trong khối code.
@@ -128,8 +123,16 @@ for (const file of files) {
 
     const chars = q.body.join('\n').length;
     if (chars < MIN_CHARS) errors.push(`${where}: chỉ ${chars.toLocaleString()} ký tự, tối thiểu ${MIN_CHARS.toLocaleString()}`);
-    else if (chars > MAX_CHARS) warnings.push(`${where}: ${chars.toLocaleString()} ký tự, vượt khoảng `
-      + `${MAX_CHARS.toLocaleString()} — đọc lại xem có chỗ nào độn chữ không (không chặn build)`);
+    else {
+      let van = 0, fence = false;
+      for (const l of q.body) {
+        if (/^\s*(```|~~~)/.test(l)) { fence = !fence; continue; }
+        if (!fence && !/^\s*\|/.test(l)) van += l.length + 1;
+      }
+      if (van > MAX_VAN_XUOI) warnings.push(`${where}: ${van.toLocaleString()} ký tự văn xuôi `
+        + `(tổng ${chars.toLocaleString()}), vượt ${MAX_VAN_XUOI.toLocaleString()} — đọc lại tìm chữ độn. `
+        + `Bảng và khối mã không tính, vì độn chữ không sống ở đó. Không chặn build.`);
+    }
 
     // mục "Câu đào sâu" phải có ít nhất 2 gạch đầu dòng
     const deepLines = q.sections.get('Câu đào sâu');
