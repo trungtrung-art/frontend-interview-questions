@@ -1634,3 +1634,227 @@ có giữ trạng thái ở phạm vi module không".
 - `CDH-04-03` — chỗ đối chiếu khi một thư viện xuất hiện nhiều lần mà `npm ls` chỉ có một bản: ở đó
   là tách chunk nhân bản phụ thuộc dùng chung, không phải cây `node_modules`.
 - Câu 87 trong giáo án.
+
+---
+
+## CDH-04-09: Entry chunk 1.931.778 byte vì một JSON 1,86MB, nhưng chuyển sang `fetch` chỉ bớt 1.727 byte trên dây — cái đắt là 58,5ms V8 dựng 10.395 object
+
+### Tình huống
+
+App quản lý đơn hàng. React 18.3.1, react-router-dom 6.30.3, esbuild 0.25.12,
+`--bundle --minify --format=esm --platform=browser`, `NODE_ENV=production`. Một module mọi màn hình
+đều chạm:
+
+```js
+// app/du-lieu-chung.js
+import danhMuc from '../du-lieu.json';        // 1.855.977 byte trên đĩa
+
+export function dinhDangDiaChi(dc) {          // mọi màn hình gọi
+  return [dc.duong, dc.phuong, dc.quan, dc.tinh].filter(Boolean).join(', ');
+}
+
+export function phuongTheoTinh(maTinh) {      // chỉ màn hình địa chỉ gọi
+  const t = danhMuc.tinh.find(x => x.ma === maTinh);
+  return t ? t.quan.flatMap(q => q.phuong) : [];
+}
+```
+
+`du-lieu.json` là danh mục hành chính: 63 tỉnh · 693 quận · 10.395 phường, mỗi phường 9 trường.
+Metafile gộp theo file nguồn:
+
+| nguồn | byte trong entry |
+|---|---|
+| `du-lieu.json` | **1.770.995** |
+| `react-dom` | 130.238 |
+| `react-router` · `@remix-run/router` · `react` · `scheduler` · `react-router-dom` | 27.250 |
+| mã app (4 file) và phần esbuild tự sinh | 3.295 |
+| **tổng file** | **1.931.778** |
+
+Ticket: "Trang đơn hàng đứng hình gần một giây rồi mới hiện gì — mà nó có dùng danh mục phường
+đâu." PM đọc analyzer: "gỡ JSON ra, bớt 1,9MB."
+
+### Câu hỏi
+
+Vì sao phần `du-lieu.json` **trong bundle** (1.770.995 byte) lại **nhỏ hơn** chính file trên đĩa
+(1.855.977)? Chuyển sang `fetch` thì bớt được bao nhiêu byte thật? Và nếu byte gần như không đổi thì
+1,9MB kia đang làm hỏng cái gì?
+
+### Thực sự đang xảy ra gì
+
+Hai tầng, và tầng thứ hai mới là tầng đắt.
+
+**Tầng chỗ đặt.** Mọi màn hình gọi `dinhDangDiaChi` nên mọi màn hình kéo theo `du-lieu-chung.js`.
+Câu `import` ở đầu file là của cả module chứ không của riêng `phuongTheoTinh`, nên màn hình đơn hàng
+kéo theo trọn danh mục nó không dùng.
+
+**Tầng dạng dữ liệu.** esbuild **không** sinh `JSON.parse` — `grep -c 'JSON\.parse' dist/entry.js`
+ra `0`. Nó nội tuyến JSON thành **object literal**:
+
+```js
+var i={phien_ban:"2026.09",cap_nhat:"2026-09-01",tinh:[{ma:"01",ten:"An Giang",/* … */}]};
+```
+
+Minify bỏ nháy quanh khoá, nên phần trong bundle nhỏ hơn file nguồn đúng 84.982 byte — con số
+analyzer **nhỏ đi** chính là dấu hiệu dữ liệu đã thành mã. Ba dạng chứa cùng dữ liệu, ba lượt mỗi
+dạng, Chrome 153.0.8010.53:
+
+| dạng | byte | `gzip -9` | chặn luồng chính | heap giữ lại |
+|---|---|---|---|---|
+| object literal — `import` qua esbuild | 1.771.066 | 203.350 | 61,8 / 49,7 / 64,0 → **58,5ms** | **1.389.904** |
+| `JSON.parse('…')` — Vite 6.4.2 | 1.856.069 | 201.742 | 16,9 / 19,0 / 12,9 → **16,3ms** | **2.157.620** |
+| `fetch` rồi `.json()` | 0 trong bundle | 201.623 | 0,5 / 0,9 / 1,2 | 2.157.620 |
+
+Ba chỗ đọc kỹ.
+
+**Byte trên dây gần như không đổi.** gzip của bundle chứa literal là 203.350, của chính file JSON là
+201.623 — chênh **1.727 byte, 0,85%**. Dữ liệu vẫn đi qua dây dù nằm ở đâu, nên "gỡ ra cho nhẹ
+bundle" không đứng được bằng byte.
+
+**Thời gian chênh 3,6 lần.** V8 phải compile 1,77MB **nguồn JavaScript** rồi chạy nó để dựng 10.395
+object; `JSON.parse` có bộ phân tích riêng chỉ hiểu ngữ pháp JSON. Hai nhóm không chồng lấn.
+
+**Heap thì ngược.** Literal giữ 1.389.904 byte, `JSON.parse` giữ 2.157.620 — literal **rẻ hơn
+767.716 byte**, lặp tới từng byte qua ba lượt. Cơ chế đo bằng hai bộ cùng cỡ, một bộ giá trị chuỗi
+lặp lại, một bộ giá trị chuỗi duy nhất:
+
+| bộ 10.000 bản ghi | literal giữ | `JSON.parse` giữ | literal chặn |
+|---|---|---|---|
+| chuỗi lặp lại | 480.312 | 1.040.256 | 16,2 / 15,8 / 13,3ms |
+| chuỗi duy nhất | 1.079.856 | 1.079.856 | 60,6 / 53,0 / 71,5ms |
+
+Chuỗi duy nhất thì hai dạng giữ **đúng cùng một con số**: V8 gộp chung hằng chuỗi giống nhau trong
+nguồn, `JSON.parse` tạo chuỗi mới mỗi lần xuất hiện. Danh mục hành chính lặp rất nhiều (`loai` chỉ
+có 3 giá trị) nên literal thắng bộ nhớ — và cột cuối cho thấy cái thua về thời gian cũng do chuỗi:
+cùng số bản ghi, chuỗi duy nhất làm literal chậm gấp bốn.
+
+### Cách chứng minh
+
+**1. Hỏi bundle chọn dạng nào**, trước suy đoán:
+
+```bash
+grep -c 'JSON\.parse' dist/entry.js
+#  esbuild 0.25.12 → 0   (object literal)
+#  Vite 6.4.2      → 1   (JSON.parse một chuỗi)
+```
+
+**2. Lấy số từ `bytesInOutput` trong metafile, đừng lấy kích thước file trên đĩa** — hai đại lượng
+lệch nhau 84.982 byte ở đây. Và `gzip -9` cả ba dạng trước khi hứa với ai: analyzer hiện byte thô,
+người dùng tải byte nén, hai đại lượng ấy dẫn tới hai kết luận ngược nhau.
+
+**3. Kẹp script giữa hai mốc `performance.now()` để biết luồng chính chặn bao lâu.**
+
+```html
+<script>window.__t0 = performance.now()</script>
+<script src="/dist/entry.js"></script>
+<script>window.__khoi = performance.now() - window.__t0</script>
+```
+
+Phải là `<script>` **thường**: `type=module` bị hoãn tới sau khi phân tích HTML nên hai mốc không
+còn kẹp nó, con số ra là thời gian của một thứ khác.
+
+**4. Đo heap: ép GC — đọc — thả tham chiếu — ép GC — đọc lại.** Hiệu hai số là phần dữ liệu giữ.
+
+```js
+await c.epGC();  const a = (await c.goi('Runtime.getHeapUsage')).usedSize;
+await c.chay(`globalThis.__du_lieu = null`);
+await c.epGC();  const b = (await c.goi('Runtime.getHeapUsage')).usedSize;   // a-b
+```
+
+Bỏ bước ép GC thì số đọc được tuỳ vào lúc GC vừa chạy hay chưa, ba lượt ra ba kết quả.
+
+### Cách sửa
+
+**1. Bỏ câu `import` khỏi module dùng chung.** `dinhDangDiaChi` là hàm thuần; chuyển
+`phuongTheoTinh` sang module riêng của màn hình địa chỉ. Riêng việc này đưa entry từ **1.931.778
+xuống 153.156 byte**.
+
+**2. Ở màn hình địa chỉ, `fetch` file có tên gắn phiên bản** — không phải `import()` động.
+
+```js
+let dangCho = null;                                    // danh-muc.js
+export function taiDanhMuc() {
+  dangCho ??= fetch('/danh-muc-2026.09.json')
+    .then(r => { if (!r.ok) throw new Error(`danh mục ${r.status}`); return r.json(); });
+  return dangCho;
+}
+```
+
+Hai lý do đo được. `import()` động vẫn cho ra object literal — chunk tách ra nặng 1.771.095 byte,
+`grep -c 'JSON\.parse'` vẫn ra `0` — nên 58,5ms chỉ dời sang lúc bấm. Và chunk ấy mang băm của
+bundle: sửa **một chuỗi** trong mã app là `index-35II6WO2.js` thành `index-SBVGI3GM.js`, tức 1,77MB
+tải lại sau mỗi deploy. File JSON tên gắn phiên bản, `max-age=31536000, immutable`, thì không.
+
+**3. Khởi động request ở `<head>`, đừng đợi `useEffect`** — bảng ở mục dưới: chờ effect làm màn hình
+địa chỉ chậm thêm 736ms trên 3G, khởi động sớm còn 418ms.
+
+**4. Cổng CI đọc metafile.** Thoát khác 0 khi một file nguồn đơn lẻ vượt ngưỡng byte **trong
+entry**, không phải trong tổng output.
+
+### Vì sao cách sửa hiển nhiên lại sai
+
+**Chuyển sang `fetch` rồi báo đã bớt 1,9MB.** Bớt được **1.727 byte gzip** — và với đúng màn hình
+cần dữ liệu thì nó **chậm đi**. Ba bản dựng thật, ba lượt mỗi bản, mốc là lúc `<select>` đủ 165 ô:
+
+| điều kiện mạng | dữ liệu trong entry | `fetch` trong `useEffect` | `fetch` khởi động ở `<head>` |
+|---|---|---|---|
+| không giới hạn | 74 / 62 / 72ms | 32 / 34 / 23ms | 41 / 36 / 35ms |
+| 4G 100ms · 1,5MB/s | 1544 / 1549 / 1552ms | 1719 / 1686 / 1687ms | 1577 / 1587 / 1593ms |
+| 3G 300ms · 200KB/s | 10324 / 10318 / 10332ms | 11064 / 11052 / 11066ms | 10747 / 10737 / 10744ms |
+
+Truy ngược 418ms ở hàng 3G — ba bản dựng này rút còn một route, nên entry gộp nặng 1.931.330 byte:
+bản tách tải 160.558 byte mã cộng 1.855.977 byte JSON, **85.205 byte nhiều hơn**, đúng phần nháy
+quanh khoá mà minify đã bỏ. 85.205 chia 200.000 byte/giây ra 426ms, khớp 418ms đo được. Máy chủ thử nghiệm **không nén**; bật
+gzip thì phần dôi còn 1.727 byte, khoảng 9ms — đừng trích bảng mà quên dòng này. Cái được nằm ở mọi
+màn hình khác, vốn đang trả 58,5ms luồng chính cộng 1,4 giây tải trên 4G cho dữ liệu chúng không
+đụng tới.
+
+**Trông chờ tree-shaking.** Bốn ô, cùng file JSON 1,86MB, mã chỉ đọc trường `phien_ban`:
+
+| cách viết | esbuild 0.25.12 | Vite 6.4.2 / rollup 4.60.1 |
+|---|---|---|
+| `import d from './x.json'` rồi đọc `d.phien_ban` | **1.771.135 byte** — không bỏ gì | 171 byte |
+| `import { phien_ban } from './x.json'` | 147 byte | 145 byte |
+
+Ba trong bốn ô rụng sạch, nên "tree-shaking lo được" nghe có vẻ đúng. Nhưng mã thật không đọc một
+trường hằng — nó gọi `danhMuc.tinh.find(x => x.ma === maTinh)`. Truy cập động thì **không bundler
+nào bỏ được gì**: đo mã ấy, esbuild giữ 1.771.095 và Vite giữ 1.856.520 byte.
+
+**Đổi cấu hình bundler cho nó sinh `JSON.parse`.** Được 42,2ms, trả bằng 767.716 byte heap sống suốt
+phiên. Trên máy để bàn là món hời; trên điện thoại 2GB mở sẵn bốn tab thì không — mà đó đúng chỗ
+58,5ms kia đau nhất.
+
+### Đánh đổi
+
+- `fetch` thêm một lớp lỗi vào màn hình địa chỉ: trong bundle thì dữ liệu luôn có, qua mạng thì có
+  404, timeout, phản hồi cắt dở. Chỗ giữ chỗ phải cao bằng `<select>` thật, không thì đổi vấn đề
+  tải lấy vấn đề CLS.
+- File JSON tách khỏi vòng đời deploy: được sống qua deploy, mất chỗ đảm bảo nó khớp mã đang chạy.
+  Tên gắn phiên bản chỉ cứu được khi mã và tên file cùng đổi trong một release.
+- Service worker cache-first cho `/danh-muc-*.json` làm lần vào sau gần như tức thì, đổi lại danh
+  mục có thể cũ hơn máy chủ mà không ai hay.
+- Cổng CI theo byte entry chặn cả lần tăng chính đáng, và đội sẽ học thêm dòng miễn trừ thay vì
+  đọc con số.
+
+### Câu đào sâu
+
+- "Gỡ JSON khỏi bundle thì người dùng bớt tải bao nhiêu byte?" Chỗ hay gãy: đọc con số thô trong
+  analyzer. Sau `gzip -9` chênh 1.727 byte, 0,85%. Cái bớt được là thời gian luồng chính của màn
+  hình không dùng nó.
+- "`import` JSON và `fetch` rồi `JSON.parse`, cái nào tốn bộ nhớ hơn?" Chỗ hay gãy: cho rằng nằm
+  trong bundle thì tốn hơn. Ngược lại — 1.389.904 so với 2.157.620 byte, vì hằng chuỗi lặp trong
+  nguồn được V8 gộp chung. Dữ liệu ít lặp thì hai dạng bằng nhau tới từng byte.
+- "Vì sao analyzer báo file JSON nhỏ hơn chính nó trên đĩa?" Chỗ hay gãy: nghĩ bundler chép nguyên
+  văn. Nó biến JSON thành mã JS rồi minify bỏ nháy quanh khoá — 84.982 byte, và đúng phần ấy quay
+  lại thành 418ms khi dữ liệu được tải rời không nén.
+- "Tách thành chunk lazy thì 58,5ms đi đâu?" Chỗ hay gãy: coi tách chunk là xoá chi phí. Nó dời chi
+  phí sang lúc bấm, sang một chỉ số đo lúc tương tác.
+
+### Nối với
+
+- `CDH-04-01` — cùng câu hỏi "bundler có bỏ được phần không dùng không": ở đó một lời gọi ở phạm vi
+  module vô hiệu hoá tree-shaking, ở đây truy cập động vào object literal cũng vô hiệu hoá nó.
+- `CDH-04-03` — chỗ đối chiếu khi đã quyết tách: ở đó tách 12 route làm tổng byte mỗi phiên tăng, ở
+  đây tách không đổi byte mà dời một khối 58,5ms sang lúc người dùng bấm.
+- `CDH-03-06` — phục vụ danh mục qua service worker cache-first thì cơ chế lệch phiên bản ở câu đó
+  áp nguyên vào file JSON này.
+- Câu 93 trong giáo án.
