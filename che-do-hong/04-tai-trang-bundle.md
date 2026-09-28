@@ -1784,8 +1784,10 @@ Hai lý do đo được. `import()` động vẫn cho ra object literal — chun
 bundle: sửa **một chuỗi** trong mã app là `index-35II6WO2.js` thành `index-SBVGI3GM.js`, tức 1,77MB
 tải lại sau mỗi deploy. File JSON tên gắn phiên bản, `max-age=31536000, immutable`, thì không.
 
-**3. Khởi động request ở `<head>`, đừng đợi `useEffect`** — bảng ở mục dưới: chờ effect làm màn hình
-địa chỉ chậm thêm 736ms trên 3G, khởi động sớm còn 418ms.
+**3. Khởi động request ở `<head>`, đừng đợi `useEffect`** — bảng ở mục dưới, đo trên máy chủ
+**không nén**: chờ effect làm màn hình địa chỉ chậm thêm 736ms trên 3G, khởi động sớm còn 418ms.
+Máy chủ có gzip thì phần dôi byte đổi dấu nên 418ms không còn; 736ms thì còn lại phần request nối
+tiếp — đoạn dưới bảng tính cả hai.
 
 **4. Cổng CI đọc metafile.** Thoát khác 0 khi một file nguồn đơn lẻ vượt ngưỡng byte **trong
 entry**, không phải trong tổng output.
@@ -1793,20 +1795,31 @@ entry**, không phải trong tổng output.
 ### Vì sao cách sửa hiển nhiên lại sai
 
 **Chuyển sang `fetch` rồi báo đã bớt 1,9MB.** Bớt được **1.727 byte gzip** — và với đúng màn hình
-cần dữ liệu thì nó **chậm đi**. Ba bản dựng thật, ba lượt mỗi bản, mốc là lúc `<select>` đủ 165 ô:
+cần dữ liệu thì nó **chậm đi**, trên máy chủ không nén ở cả hai bản tách. Ba bản dựng thật, ba
+lượt mỗi bản, mốc là lúc `<select>` đủ 165 ô:
 
-| điều kiện mạng | dữ liệu trong entry | `fetch` trong `useEffect` | `fetch` khởi động ở `<head>` |
+| điều kiện mạng · máy chủ **không nén** | dữ liệu trong entry | `fetch` trong `useEffect` | `fetch` khởi động ở `<head>` |
 |---|---|---|---|
 | không giới hạn | 74 / 62 / 72ms | 32 / 34 / 23ms | 41 / 36 / 35ms |
 | 4G 100ms · 1,5MB/s | 1544 / 1549 / 1552ms | 1719 / 1686 / 1687ms | 1577 / 1587 / 1593ms |
 | 3G 300ms · 200KB/s | 10324 / 10318 / 10332ms | 11064 / 11052 / 11066ms | 10747 / 10737 / 10744ms |
 
+Ba hàng đo trên máy chủ không nén; đoạn dưới tính lại cùng ba bản dựng ấy sau `gzip -9`.
+
 Truy ngược 418ms ở hàng 3G — ba bản dựng này rút còn một route, nên entry gộp nặng 1.931.330 byte:
 bản tách tải 160.558 byte mã cộng 1.855.977 byte JSON, **85.205 byte nhiều hơn**, đúng phần nháy
-quanh khoá mà minify đã bỏ. 85.205 chia 200.000 byte/giây ra 426ms, khớp 418ms đo được. Máy chủ thử nghiệm **không nén**; bật
-gzip thì phần dôi còn 1.727 byte, khoảng 9ms — đừng trích bảng mà quên dòng này. Cái được nằm ở mọi
-màn hình khác, vốn đang trả 58,5ms luồng chính cộng 1,4 giây tải trên 4G cho dữ liệu chúng không
-đụng tới.
+quanh khoá mà minify đã bỏ. 85.205 chia 200.000 byte/giây ra 426ms, khớp 418ms đo được — trên máy
+chủ **không nén**, và điều kiện ấy đổi cả dấu của kết luận. `gzip -9` chính ba bản dựng ấy: bản
+gộp 255.679 byte, bản tách 52.080 byte mã cộng 201.623 byte JSON bằng 253.703 — bản tách **nhẹ
+hơn 1.976 byte**, tức ~10ms theo chiều ngược lại ở 200.000 byte/giây. Với máy chủ có nén thì 418ms
+không còn; vế "chậm đi" chỉ giữ được ở bản `useEffect`, nơi request chỉ bắt đầu sau khi entry chạy
+xong, và phần nối tiếp ấy không phụ thuộc nén. 1.727 byte ở mục trên là chênh của **cặp khác** —
+bundle chứa literal so với chính file JSON — đừng mượn nó cho cặp này.
+
+Cái được nằm ở mọi màn hình khác, vốn đang trả **58,5ms** luồng chính cho dữ liệu chúng không đụng
+tới. Đó mới là lý lẽ chính vì nó không đổi theo nén: gzip không làm V8 bớt phải compile 1,77MB
+nguồn. Phần tải thì đổi — 1.931.330 byte chia 1,5MB/s là 1,29 giây trên 4G khi máy chủ không nén,
+còn 255.679 byte sau `gzip -9` chỉ còn 0,17 giây.
 
 **Trông chờ tree-shaking.** Bốn ô, cùng file JSON 1,86MB, mã chỉ đọc trường `phien_ban`:
 
