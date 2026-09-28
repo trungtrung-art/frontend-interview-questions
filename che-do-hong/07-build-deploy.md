@@ -660,46 +660,39 @@ không một dấu `^`:
 "devDependencies": { "vite": "5.4.11", "@vitejs/plugin-react": "4.3.4" }
 ```
 
-`package-lock.json` (`lockfileVersion: 3`) nằm trong repo, đã commit. Job build của CI chạy trên
-ảnh Linux, một dòng: `npm install && npm run build`.
-
-Ticket:
+`package-lock.json` (`lockfileVersion: 3`) đã commit. Job build chạy trên ảnh Linux, một dòng:
+`npm install && npm run build`. Ticket:
 
 - "Job build đỏ ở commit chỉ sửa một dòng CSS. Log: `Error: Cannot find module
   @rollup/rollup-linux-x64-gnu`."
 - "Chạy lại lần ba thì xanh, lần bốn lại đỏ."
-- "Máy mình `npm run build` chạy ngon. Không ai đụng vào rollup, vite hay `package.json` cả."
+- "Máy mình `npm run build` chạy ngon. Không ai đụng vào rollup, vite hay `package.json`."
 
-Người trực đề xuất hai việc: đổi `npm install` thành `npm ci`, và ghim thêm vài phiên bản nữa cho
-chắc. Cả hai đều có lý do đúng lẫn lý do sai, và chúng không nằm ở chỗ người ta nghĩ.
+Người trực đề xuất đổi `npm install` thành `npm ci`, và ghim thêm vài phiên bản cho chắc.
 
 ### Câu hỏi
 
 Lockfile có 109 mục, **105** trong đó là phụ thuộc gián tiếp, mỗi mục một số phiên bản chính xác
-kèm một chuỗi `integrity` sha512. Vậy còn chỗ nào để trôi? Trên đúng lần lấy mã ấy, `npm install`
-và `npm ci` có ra hai cây khác nhau không — đo, đừng suy từ tên lệnh. Và vì sao `npm ci`, lệnh
-được gọi là "cài theo đúng khoá", vẫn dựng ra một cây **không có `@rollup/*` nào cả** rồi thoát 0
-mà không in một dòng cảnh báo?
+kèm `integrity` sha512. Vậy còn chỗ nào để trôi? Trên đúng lần lấy mã ấy, `npm install` và `npm ci`
+có ra hai cây khác nhau không — đo, đừng suy từ tên lệnh. Và vì sao `npm ci` vẫn dựng ra một cây
+**không có `@rollup/*` nào** rồi thoát 0, không một dòng cảnh báo?
 
 ### Thực sự đang xảy ra gì
 
-**Lockfile không mỏng như ta tưởng.** Đếm chính file trong repo:
+Đếm chính lockfile trong repo trước:
 
 | đo trên `package-lock.json` của dự án ở "Tình huống" | số mục |
 |---|---|
 | tổng mục | 109 |
 | phụ thuộc **trực tiếp** (`react` · `react-dom` · `vite` · `@vitejs/plugin-react`) | 4 |
 | phụ thuộc **gián tiếp** | 105 |
-| mục có `version` là con số chính xác | 109 |
-| mục có `integrity` sha512 | 109 |
-| mục mang `os` hoặc `cpu` | 50 |
-| trong số đó mang cả `libc` | 14 |
+| mục có `version` là con số chính xác · có `integrity` sha512 | 109 · 109 |
+| mục mang `os` hoặc `cpu` · trong đó mang cả `libc` | 50 · 14 |
 
-Mọi phụ thuộc gián tiếp đều đã bị ghim, kèm chữ ký nội dung. Nên giả thuyết "npm install giải lại
-đồ thị nên một bản vá gián tiếp lọt vào" phải đo mới tin được. Đo: dựng một registry npm cục bộ để
-điều khiển đúng lúc bản vá xuất hiện. `ltop@1.0.0` phụ thuộc `ldeep: "^1.0.0"`; app ghim
-`"ltop": "1.0.0"`; lockfile commit vào repo ghi `ldeep@1.0.0`; **sau đó** `ldeep@1.0.1` lên
-registry. Ba lượt mỗi ô, kết quả giống nhau cả ba:
+Mọi phụ thuộc gián tiếp đều đã bị ghim kèm chữ ký nội dung. Nên "npm install giải lại đồ thị nên
+bản vá gián tiếp lọt vào" phải đo mới tin. Registry npm cục bộ, để điều khiển đúng lúc bản vá xuất
+hiện: `ltop@1.0.0` phụ thuộc `ldeep: "^1.0.0"`, app ghim `"ltop": "1.0.0"`, lockfile ghi
+`ldeep@1.0.0`, **sau đó** `ldeep@1.0.1` mới lên registry. Ba lượt mỗi ô, giống nhau cả ba:
 
 | lần lấy mã | `npm install` | `npm ci` |
 |---|---|---|
@@ -707,28 +700,25 @@ registry. Ba lượt mỗi ô, kết quả giống nhau cả ba:
 | **vắng** lockfile | exit 0, `ldeep@`**`1.0.1`** | **exit 1** · `EUSAGE`, không cài gì |
 | `package.json` đổi sang `^1.2.0`, lockfile còn `1.0.0` | exit 0, `ltop@1.2.0` + `lnew@1.0.2` | **exit 1** · `Invalid: lock file's ltop@1.0.0 does not satisfy ltop@1.2.0` |
 
-Làm lại trên chính dự án 109 mục ở trên, ba lượt mỗi lệnh: cả `npm install` lẫn `npm ci` đều ra
-**62 gói, băm danh sách `đường-dẫn@phiên-bản` bằng nhau ở cả sáu lượt** (`bf2042bf3ef0b7b8`), và
-không lượt nào ghi lại lockfile.
+Trên chính dự án 109 mục, ba lượt mỗi lệnh: cả hai ra **62 gói và cùng một băm danh sách
+`đường-dẫn@phiên-bản`** (`bf2042bf3ef0b7b8`) ở cả sáu lượt, không lượt nào ghi lại lockfile.
 
-Vậy **hàng đầu của bảng là chỗ trực giác sai**: có lockfile trong lần lấy mã thì hai lệnh ra cùng
-một cây. Từ npm 7, `npm install` đọc lockfile trước và chỉ đụng tới phần nào lockfile **không thoả
-được** `package.json`. Nó trôi đúng hai điều kiện, và cả hai đều nhìn thấy được:
+Hàng đầu là chỗ trực giác sai: có lockfile thì hai lệnh ra cùng một cây. Từ npm 7, `npm install`
+đọc lockfile trước và chỉ đụng tới phần nào lockfile **không thoả được** `package.json`. Nó trôi
+đúng hai điều kiện:
 
-1. **Lockfile không có mặt trong lần lấy mã.** Ở CI, chuyện này xảy ra vì `.dockerignore`, vì một
-   `COPY package.json ./` thiếu vế thứ hai, hoặc vì `package-lock.json` bị đưa vào `.gitignore` từ
-   một sự cố cũ. Khi ấy npm giải lại toàn bộ 105 mục gián tiếp về **bản mới nhất trong dải, tại
-   đúng thời điểm chạy** — và lần chạy trước với lần chạy sau một đợt publish cho hai cây khác nhau.
-2. **Lockfile lệch với `package.json`.** Một lần merge lấy `package.json` từ nhánh này và
-   `package-lock.json` từ nhánh kia là đủ. Đo ở hàng thứ ba: npm giải lại nhánh cây bị lệch, và
-   phụ thuộc gián tiếp **mới** đi kèm thì không có gì ghim — `ltop@1.2.0` kéo theo `lnew: "^1.0.0"`,
-   registry có 1.0.0 · 1.0.1 · 1.0.2, npm lấy **1.0.2**. Tất cả những gì nó in ra là
-   `added 3 packages in 233ms`. Không một chữ nói rằng lockfile vừa bị viết lại.
+1. **Lockfile vắng mặt trong lần lấy mã** — `.dockerignore`, một `COPY package.json ./` thiếu vế
+   thứ hai, hoặc nó nằm trong `.gitignore`. Npm giải lại cả 105 mục gián tiếp về bản mới nhất trong
+   dải **tại thời điểm chạy**, nên hai lần chạy nằm hai bên một đợt publish cho hai cây khác nhau.
+2. **Lockfile lệch với `package.json`** — một lần merge lấy `package.json` từ nhánh này và lockfile
+   từ nhánh kia là đủ. Npm giải lại nhánh cây lệch, và phụ thuộc gián tiếp **mới xuất hiện** thì
+   không có gì ghim: `ltop@1.2.0` kéo theo `lnew: "^1.0.0"`, registry có 1.0.0 · 1.0.1 · 1.0.2, npm
+   lấy **1.0.2**, in đúng một dòng `added 3 packages in 233ms`.
 
-**Nhưng triệu chứng ở "Tình huống" không phải do cái nào trong hai cái đó**, và đây là chỗ thứ hai
-trực giác sai: `npm ci` cũng **không** dựng ra 109 mục. Cùng một lockfile, chỉ đổi nền tảng đích:
+**Triệu chứng ở "Tình huống" không do cái nào trong hai cái đó.** `npm ci` cũng không dựng ra 109
+mục. Cùng một lockfile, chỉ đổi nền tảng đích:
 
-| `npm ci`, **cùng một** `package-lock.json` | gói dựng ra | exit | công cụ build nhận được | số dòng `warn` |
+| `npm ci`, **cùng một** `package-lock.json` | gói dựng ra | exit | công cụ build nhận được | dòng `warn` |
 |---|---|---|---|---|
 | darwin/arm64 — máy lập trình viên | 62/109 | 0 | `@esbuild/darwin-arm64` `@rollup/rollup-darwin-arm64` `esbuild` `vite` | 0 |
 | `--os=linux --cpu=x64`, **không nói `libc`** | **60**/109 | 0 | `@esbuild/linux-x64` `esbuild` `vite` — **không `@rollup/*` nào** | 0 |
@@ -736,11 +726,11 @@ trực giác sai: `npm ci` cũng **không** dựng ra 109 mục. Cùng một loc
 | `--os=linux --cpu=x64 --libc=musl` | 61/109 | 0 | `@esbuild/linux-x64` `@rollup/rollup-linux-x64-musl` `esbuild` `vite` | 0 |
 | darwin/arm64, `NODE_ENV=production` | **5**/109 | 0 | `—` (cả `vite` lẫn `esbuild` đều vắng) | 0 |
 
-Năm cây khác nhau, một lockfile, năm lần exit 0, không dòng cảnh báo nào. `optionalDependencies`
-được lockfile ghi **đầy đủ cả 50 biến thể** kèm `os`/`cpu`/`libc`, nhưng npm chỉ trải xuống đĩa
-những biến thể khớp nền tảng đang chạy — và khi `libc` không xác định được, **không** biến thể
-`@rollup/*` nào khớp, nên nhánh ấy trống. Gỡ `@rollup/*` khỏi một cây chạy được rồi `vite build`
-cho đúng lỗi trong ticket:
+Năm cây, một lockfile, năm lần exit 0, không dòng cảnh báo nào. Lockfile ghi **đủ cả 50 biến thể**
+nền tảng; npm chỉ trải xuống đĩa biến thể khớp nền tảng đang chạy — và khi `libc` không xác định
+được thì **không** biến thể `@rollup/*` nào khớp. Gỡ `@rollup/*` khỏi một cây chạy được rồi
+`vite build` cho đúng lỗi trong ticket — tên gói đổi theo máy tái hiện, phần còn lại y nguyên, kèm
+một lời khuyên đáng ngờ:
 
 ```
 Error: Cannot find module @rollup/rollup-darwin-arm64. npm has a bug related to optional
@@ -748,9 +738,9 @@ dependencies (https://github.com/npm/cli/issues/4828). Please try `npm i` again 
 removing both package-lock.json and node_modules directory.
 ```
 
-Còn cái bẫy trong ticket ("ghim thêm cho chắc") thì đo được thẳng. Giữ nguyên `package.json` với cả
-bốn phụ thuộc trực tiếp đã ghim con số chính xác, xoá lockfile rồi `npm i` ở hai mốc cách nhau mười
-tháng (`--before=2024-12-01` so với hôm nay):
+Còn "ghim thêm cho chắc" thì đo thẳng. Giữ nguyên `package.json` với cả bốn phụ thuộc trực tiếp đã
+ghim, xoá lockfile rồi `npm i` ở hai mốc cách nhau mười tháng (`--before=2024-12-01` so với hôm
+nay):
 
 | | |
 |---|---|
@@ -759,12 +749,9 @@ tháng (`--before=2024-12-01` so với hôm nay):
 | trong 51 mục ấy, số là phụ thuộc **trực tiếp** | **0** |
 | mục thêm mới · mục biến mất | 12 · 4 |
 
-Ghim trực tiếp không chạm được vào chỗ trôi. Chỗ trôi là 105 mục còn lại.
-
 ### Cách chứng minh
 
-**1. Đếm lockfile trước khi tranh luận về nó.** Một lệnh, trả lời luôn câu "lockfile có ghi phụ
-thuộc gián tiếp không":
+**1. Đếm lockfile trước khi tranh luận về nó.**
 
 ```js
 const j = require('./package-lock.json'), p = j.packages[''];
@@ -778,15 +765,14 @@ console.log('tổng', k.length, '· trực tiếp', k.filter(x => truc.has(ten(x
 ```
 
 **2. Dựng lại cây của CI trên máy mình, không cần máy Linux.** `npm ci` nhận `--os`, `--cpu`,
-`--libc` từ npm 10.4. Đây là phép đo tách "CI hỏng" khỏi "máy CI hỏng":
+`--libc` từ npm 10.4:
 
 ```bash
-rm -rf node_modules && npm ci --os=linux --cpu=x64          # 60 gói, @rollup/* trống
+rm -rf node_modules && npm ci --os=linux --cpu=x64                # 60 gói, @rollup/* trống
 rm -rf node_modules && npm ci --os=linux --cpu=x64 --libc=glibc   # 62 gói, có rollup-linux-x64-gnu
 ```
 
-**3. So hai cây bằng băm, không bằng mắt.** `npm ls` in ra cây đã thu gọn; cái cần so là thứ thật
-nằm trên đĩa:
+**3. So hai cây bằng băm, không bằng mắt.** `npm ls` in cây đã thu gọn; cái cần so nằm trên đĩa:
 
 ```bash
 find node_modules -name package.json -maxdepth 4 \
@@ -794,11 +780,10 @@ find node_modules -name package.json -maxdepth 4 \
   | sort | shasum -a 256
 ```
 
-Sáu lượt `npm install`/`npm ci` trên cùng lockfile cho cùng một băm `bf2042bf…`; đổi sang đích
-Linux thì băm đổi. Một con số so được, thay cho việc đọc 62 dòng.
+Sáu lượt `npm install`/`npm ci` trên cùng lockfile cho cùng băm `bf2042bf…`; đổi đích sang Linux
+thì băm đổi.
 
-**4. Băm tạo phẩm — đừng so kích thước.** Build cùng mã nguồn trên hai cây cách nhau 51 phiên bản
-gián tiếp:
+**4. Băm tạo phẩm — đừng so kích thước.** Cùng mã nguồn, hai cây cách nhau 51 phiên bản gián tiếp:
 
 | cây | `@babel/core` | tên file vite đặt | byte | sha256 (24 ký tự đầu) |
 |---|---|---|---|---|
@@ -806,125 +791,90 @@ gián tiếp:
 | hôm nay | 7.29.7 | `index-But8Nh4B.js` | 142.425 | `f6a456415b3cc22f21e7592f` |
 | mốc 2024-12, dựng lại lần hai | 7.26.0 | `index-I3gND_u3.js` | 142.425 | `30bd8a0e0d8688cb47b952c2` |
 
-Kích thước **bằng nhau tuyệt đối**, gzip cũng bằng (45,70 kB). Băm khác. 5.663 byte khác nhau trên
-142.425 (4,0%), chỗ lệch đầu tiên ở offset 18 và là minifier đổi tên định danh. Hàng thứ ba nói
-điều quan trọng nhất: cùng một cây thì build ra đúng cùng một băm, nên **biến duy nhất là cây**.
-Vite đã đặt băm nội dung vào tên file sẵn rồi — chỉ cần ghi lại tên file ấy sau mỗi lần build là có
-cổng phát hiện, không tốn thêm bước nào.
-
-**5. Đổi `npm install` thành `npm ci` để biến trôi thầm thành exit 1 có tên gói.** Đây vừa là cách
-sửa vừa là phép đo: nếu lockfile đang lệch, `npm ci` nói ra đúng gói nào lệch và lệch kiểu gì —
-`Invalid: lock file's ltop@1.0.0 does not satisfy ltop@1.2.0`, `Missing: lnew@1.0.2 from lock
-file`. `npm install` ở đúng chỗ ấy in `added 3 packages`.
+Kích thước bằng nhau tuyệt đối, gzip cũng bằng (45,70 kB). 5.663 byte lệch trên 142.425 (4,0%),
+chỗ lệch đầu ở offset 18 và là minifier đổi tên định danh. Hàng thứ ba quan trọng nhất: cùng một
+cây thì build ra đúng cùng một băm, nên **biến duy nhất là cây**. Vite đã đặt băm nội dung vào tên
+file sẵn — ghi lại tên ấy sau mỗi lần build là có cổng phát hiện, không tốn bước nào.
 
 ### Cách sửa
 
-Ba việc, theo thứ tự lợi ích trên công sức.
+**`npm ci` ở mọi job CI.** Nó không làm cây đúng hơn khi lockfile khoẻ — đo rồi, cùng băm
+`bf2042bf…`. Cái nó mua là hai điều kiện trôi ở trên chuyển từ "exit 0, ba tuần sau mới biết" thành
+exit 1 ngay ở bước cài, **kèm tên gói**: `Invalid: lock file's ltop@1.0.0 does not satisfy
+ltop@1.2.0`, `Missing: lnew@1.0.2 from lock file`. `npm install` ở chỗ ấy in `added 3 packages`.
 
-**`npm ci` ở mọi job CI.** Nó không làm cây "đúng hơn" khi lockfile khoẻ — đo rồi, cùng băm
-`bf2042bf…`. Cái nó mua là: hai điều kiện trôi ở trên chuyển từ "exit 0, ba tuần sau mới biết"
-thành **exit 1 ngay ở bước cài, kèm tên gói**. Và nó xoá sạch `node_modules` trước khi dựng, nên
-không lần chạy nào thừa hưởng trạng thái của lần trước.
-
-**Chốt nền tảng của bước cài.** Lỗi `@rollup/*` không đến từ lệnh cài mà từ việc cây được dựng cho
-một nền tảng không phải nền tảng chạy build. Chạy `npm ci` trong **chính ảnh** sẽ chạy `npm run
-build`, đừng cài ở một ảnh rồi mang `node_modules` sang ảnh khác — đó là chỗ `libc` trượt. Nếu vẫn
-phải mang qua, thêm một dòng kiểm sau bước cài, thoát khác 0 khi thiếu:
+**Chốt nền tảng của bước cài.** Lỗi `@rollup/*` đến từ việc cây được dựng cho một nền tảng, còn
+build thì chạy ở nền tảng khác. Chạy `npm ci` trong **chính ảnh** sẽ chạy `npm run build`; đừng cài
+ở ảnh này rồi mang `node_modules` sang ảnh khác — đó là chỗ `libc` trượt. Nếu buộc phải mang qua:
 
 ```bash
 node -e 'require("rollup/dist/native.js")' || { echo "cây thiếu gói nhị phân của rollup"; exit 1; }
 ```
 
-**Đừng đặt `NODE_ENV=production` trước bước cài.** Đo được 5/109 gói, exit 0, không cảnh báo — cả
-`vite` lẫn `esbuild` biến mất, và lỗi nổ ở bước sau dưới dạng "không tìm thấy lệnh". Đặt nó ở bước
-build, không đặt ở bước cài.
+**Đừng đặt `NODE_ENV=production` trước bước cài.** Đo được 5/109 gói, exit 0, không cảnh báo: cả
+`vite` lẫn `esbuild` biến mất, lỗi nổ ở bước sau dưới dạng "không tìm thấy lệnh".
 
 ### Vì sao cách sửa hiển nhiên lại sai
 
-**Ghim mọi phụ thuộc trực tiếp về con số chính xác.** Ở "Tình huống" cả bốn đã ghim sẵn rồi. Đo:
-51 mục đổi phiên bản, **0** trong số đó là trực tiếp. Ghim trực tiếp khoá 4 mục và bỏ ngỏ 105 mục.
-Nó còn chặn cả bản vá an ninh của chính 4 mục ấy, nên trả giá thật để mua một thứ không tồn tại.
+**Ghim mọi phụ thuộc trực tiếp về con số chính xác.** Ở "Tình huống" cả bốn đã ghim sẵn. Đo: 51 mục
+đổi phiên bản, **0** là trực tiếp. Nó khoá 4 mục, bỏ ngỏ 105, và chặn luôn bản vá an ninh của chính
+4 mục ấy.
 
-**Làm theo đúng lời rollup bảo.** Thông báo lỗi khuyên `removing both package-lock.json and
-node_modules directory` rồi `npm i`. Trên máy đang hỏng thì đúng — cây được dựng lại cho nền tảng
-đang chạy. Nhưng nó cũng là **đúng cái thao tác duy nhất** giải lại 105 mục gián tiếp về bản mới
-nhất trong dải: đo ở mục trên là 51 mục đổi, 12 thêm, 4 mất. Lời khuyên này chữa máy của bạn và
-đưa cho bạn một cây khác với cây trong repo. Cách đúng là xoá `node_modules` thôi, giữ lockfile,
-rồi `npm ci`.
+**Làm theo đúng lời rollup bảo.** Thông báo lỗi khuyên xoá cả `package-lock.json` lẫn `node_modules`
+rồi `npm i`. Trên máy đang hỏng thì đúng, nhưng đó cũng là **thao tác duy nhất** giải lại 105 mục
+gián tiếp về bản mới nhất trong dải: 51 mục đổi, 12 thêm, 4 mất. Nó chữa máy bạn và đưa cho bạn một
+cây khác với cây trong repo. Cách đúng là xoá `node_modules` thôi, giữ lockfile, rồi `npm ci`.
 
-**Tin rằng `npm ci` dựng đúng cây trong lockfile.** Bảng năm hàng ở trên: 62 · 60 · 62 · 61 · 5,
-cùng một lockfile, cùng exit 0. `npm ci` dựng đúng **tập con của lockfile khớp với nền tảng và với
-`--omit` đang có hiệu lực**. Lockfile ghi cả 50 biến thể nền tảng cho bạn; nó không hứa cái nào
-được trải ra đĩa.
+**Tin rằng `npm ci` dựng đúng cây trong lockfile.** 62 · 60 · 62 · 61 · 5, cùng một lockfile, cùng
+exit 0. Nó dựng đúng **tập con khớp nền tảng và khớp `--omit` đang có hiệu lực**. Lockfile ghi cả
+50 biến thể cho bạn; nó không hứa cái nào được trải ra đĩa.
 
-**So kích thước tạo phẩm giữa hai lần build để phát hiện trôi.** Đo: 51 phiên bản gián tiếp đổi,
-bundle lệch **0 byte** (142.425 cả hai), gzip cũng lệch 0. Kích thước mù ở đây. Băm thì không —
-nhưng băm mù theo chiều ngược lại: dựng một dự án có gói trôi mà **không được import**, cây khác
-nhau mà bundle ra đúng 743 byte và đúng `sha256 2394b40f…` ở cả hai cây. Băm tạo phẩm là phép thử
-một chiều: băm đổi thì cây chắc chắn đã đổi; băm không đổi thì không kết luận được gì.
+**So kích thước tạo phẩm giữa hai lần build.** 51 phiên bản gián tiếp đổi, bundle lệch **0 byte**.
+Băm mới bắt được, và chỉ bắt được một chiều: gói trôi mà **không được import** thì hai cây khác
+nhau vẫn cho ra đúng 743 byte và đúng `sha256 2394b40f…`.
 
 ### Đánh đổi
 
 - `npm ci` xoá sạch `node_modules` mỗi lần: đo được cả `node_modules/.cache/` lẫn một file lạ đặt
   thẳng trong `node_modules/` đều biến mất. Cache của vite, babel hay eslint sống ở đó thì chết
-  theo mỗi lần chạy. Đưa cache ra ngoài `node_modules` trước khi đổi lệnh.
-- `npm ci` đỏ khi lockfile lệch — đó chính là thứ ta mua, nhưng nó cũng đỏ ở PR sửa `package.json`
-  một cách hoàn toàn đúng mà tác giả quên chạy `npm install` để cập nhật lockfile. Chi phí là một
-  vòng CI và một commit; đổi lại là không bao giờ có lần cài thầm.
+  theo — dời ra ngoài trước khi đổi lệnh.
+- `npm ci` cũng đỏ ở PR sửa `package.json` đúng đắn mà tác giả quên chạy `npm install`. Giá là một
+  vòng CI và một commit.
 - `--os` · `--cpu` · `--libc` dựng lại được cây của nền tảng khác nhưng **không chạy được mã của
-  nó**: gói nhị phân linux nằm trên đĩa macOS thì `require` vẫn ném. Chúng dùng để trả lời "CI nhận
-  được những gói nào", không trả lời "CI chạy có đúng không".
+  nó**. Chúng trả lời "CI nhận được gói nào", không trả lời "CI chạy có đúng không".
 - `integrity` được **cả hai** lệnh thực thi: đổi nội dung tarball mà giữ nguyên số phiên bản thì cả
-  `npm ci` lẫn `npm install` đều exit 1 với `EINTEGRITY` và in ra cả băm mong đợi lẫn băm nhận được.
-  Nhưng nó chỉ bảo vệ những mục lockfile **đã biết** — mục được giải mới ở lần cài lệch thì lấy
-  `integrity` từ chính registry lúc đó, không có gì để đối chiếu.
-- Ghim phụ thuộc gián tiếp bằng `overrides` thì với tới được 105 mục, nhưng đó là công cụ giải xung
-  đột chứ không phải công cụ tái lập — xem `CDH-04-08` cho phần nó làm hỏng app kiểu khác.
+  hai exit 1 với `EINTEGRITY`. Nhưng nó chỉ bảo vệ mục lockfile **đã biết**; mục được giải mới ở
+  lần cài lệch thì lấy `integrity` từ chính registry lúc đó.
 
 ### Câu đào sâu
 
-- **"Lockfile có ghim phụ thuộc gián tiếp không?"** Chỗ hay gãy: trả lời "không, nên mới trôi" —
-  đó là cách `npm-shrinkwrap` thời npm 5 được kể lại, không phải `lockfileVersion: 3`. Đo được
-  105/109 mục là gián tiếp, 109/109 có phiên bản chính xác và `integrity`. Ai trả lời "có" rồi
-  dừng cũng chưa xong: câu tiếp theo là "vậy chỗ nào còn trôi", và đáp án là 50 mục mang
-  `os`/`cpu`/`libc`, nơi lockfile ghi đủ mà cây chỉ nhận một phần.
+- **"Lockfile có ghim phụ thuộc gián tiếp không?"** Chỗ hay gãy: "không, nên mới trôi" — đó là
+  `npm-shrinkwrap` thời npm 5, không phải `lockfileVersion: 3`. Đo: 105/109 mục là gián tiếp,
+  109/109 có phiên bản chính xác và `integrity`. Trả lời "có" rồi dừng cũng chưa xong — chỗ còn trôi
+  là 50 mục mang `os`/`cpu`/`libc`, nơi lockfile ghi đủ mà cây chỉ nhận một phần.
 - **"`npm install` và `npm ci` khác nhau ở cây ra hay ở chỗ khác?"** Chỗ hay gãy: nói `npm install`
-  giải lại đồ thị nên ra cây mới. Đo trên dự án thật: sáu lượt, cùng băm cây `bf2042bf…`. Khác
-  nhau ở **cái chúng làm khi lockfile không dùng được** — một bên im lặng viết lại lockfile, một
-  bên exit 1 kèm tên gói. Câu hỏi nối tiếp: kể **hai** điều kiện làm `npm install` trôi, và điều
-  kiện nào trong hai cái đó `npm ci` phát hiện được ở CI mà `npm install` thì không.
-- **"Hai người cùng `npm install` trên hai máy có ra hai cây không?"** Chỗ hay gãy: quy cho
-  `node_modules` cũ trên máy một người. Đo: có lockfile thì `npm install` hoà giải `node_modules`
-  cũ về đúng lockfile và in `changed 1 package` — cây cũ không sống sót. Hai cây khác nhau thật khi
-  hai máy khác **nền tảng**: 62 gói trên darwin/arm64, 60 trên linux/x64 không xác định được `libc`,
-  cùng một lockfile.
-- **"Làm sao phát hiện rẻ nhất rằng cây đã trôi?"** Chỗ hay gãy: đề xuất so kích thước bundle. Đo:
-  51 phiên bản đổi, lệch 0 byte. Băm tạo phẩm bắt được, nhưng phải nói rõ nó chỉ đúng một chiều —
-  cây đổi ở gói không được import thì băm đứng yên. Muốn hai chiều thì băm **cây**, không băm tạo
-  phẩm.
-- **"Chạy lại CI vài lần lúc qua lúc không — đó là gì?"** Chỗ hay gãy: gọi là ngẫu nhiên rồi đi tìm
-  race condition. Không lệnh cài nào ở đây bất định: ba lượt mỗi ô trong mọi bảng đều ra cùng kết
-  quả. Thứ đổi giữa các lần chạy là **đầu vào** — ảnh runner khác trong một matrix, `libc` xác định
-  được hay không, hoặc một đợt publish rơi vào giữa hai lần chạy khi lockfile vắng mặt. Hỏi tiếp:
-  hai lần chạy ấy khác nhau ở đâu, và đo bằng cách in băm cây ra log ở mỗi lần chạy.
+  giải lại đồ thị nên ra cây mới. Đo: sáu lượt, cùng băm `bf2042bf…`. Khác nhau ở **cái làm khi
+  lockfile không dùng được** — một bên im lặng viết lại lockfile, một bên exit 1 kèm tên gói.
+- **"Hai máy cùng `npm install` ra hai cây, hoặc chạy lại CI lúc qua lúc không — vì sao?"** Chỗ hay
+  gãy: quy cho `node_modules` cũ, hoặc gọi là ngẫu nhiên rồi đi tìm race condition. Đo: có lockfile
+  thì `npm install` hoà giải `node_modules` cũ về đúng lockfile, in `changed 1 package`; và không
+  lệnh cài nào ở đây bất định — ba lượt mỗi ô đều ra cùng kết quả. Thứ đổi là **đầu vào**: nền tảng
+  khác (62 gói trên darwin/arm64, 60 trên linux/x64 khi `libc` không xác định được), ảnh runner
+  khác trong một matrix, hoặc một đợt publish rơi vào giữa hai lần chạy khi lockfile vắng mặt.
+- **"Làm sao phát hiện rẻ nhất rằng cây đã trôi?"** Chỗ hay gãy: so kích thước bundle. Đo: 51 phiên
+  bản đổi, lệch 0 byte. Băm tạo phẩm bắt được nhưng chỉ đúng một chiều — cây đổi ở gói không được
+  import thì băm đứng yên. Muốn hai chiều thì băm **cây**.
 
 ### Nối với
 
-- `CDH-04-08` — cùng nói về `node_modules`, nhưng khác trục: ở đó cây **đúng như lockfile** mà vẫn
-  hỏng vì hai phiên bản một thư viện cùng nằm trong một bundle; ở đây cây **không đúng như
-  lockfile**, và bundle không có gì trùng lặp. Đó cũng là chỗ đọc về `overrides` nếu bạn định dùng
-  nó để ghim 105 mục gián tiếp.
-- `CDH-04-02` — cùng một chữ `NODE_ENV`, hai thời điểm: ở đó nó bị thay lúc **build** nên bản dev
-  của React ra production; ở đây nó được đọc lúc **cài** nên `npm ci` bỏ `devDependencies` và trả
-  về 5/109 gói. Hai lỗi khác hẳn nhau từ cùng một biến, và bước gây ra chúng cách nhau trong
-  pipeline.
-- `CDH-07-07` — câu anh em về build không tái lập được. Ở đây đã chốt phần "cây phụ thuộc là biến";
-  bảng ba hàng ở mục "Cách chứng minh" cho thấy cùng một cây thì tạo phẩm ra đúng cùng một băm, nên
-  mọi nguồn bất định còn lại nằm ngoài phạm vi câu này.
-- Câu 111 trong giáo án — tiêu chí review PR frontend. Phần diff của `package-lock.json` là chỗ áp
-  được trực tiếp: một PR sửa `package.json` mà không sửa lockfile chính là điều kiện thứ hai ở mục
-  "Thực sự đang xảy ra gì".
-
+- `CDH-04-08` — khác trục: ở đó cây **đúng như lockfile** mà vẫn hỏng vì hai phiên bản một thư viện
+  nằm trong một bundle; ở đây cây **không đúng như lockfile**. Cũng là chỗ đọc về `overrides`, công
+  cụ duy nhất với tới được 105 mục gián tiếp.
+- `CDH-04-02` — cùng chữ `NODE_ENV`, hai thời điểm: ở đó nó bị thay lúc **build**; ở đây nó được đọc
+  lúc **cài** nên `npm ci` bỏ `devDependencies`, còn 5/109 gói.
+- `CDH-07-07` — câu anh em về build không tái lập được; ở đây đã chốt phần "cây phụ thuộc là biến".
+- Câu 111 trong giáo án — PR sửa `package.json` mà không sửa lockfile chính là điều kiện thứ hai ở
+  mục "Thực sự đang xảy ra gì".
 
 ---
 
