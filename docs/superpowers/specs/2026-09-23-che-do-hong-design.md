@@ -16,8 +16,8 @@ mô hình nhân quả đúng. Tài liệu tiếng Anh đã có (`lydiahallie/jav
 
 ## Mục tiêu
 
-Đưa số câu chế độ hỏng từ 14 lên **58–72** (tổng của bảng đợt bên dưới), ở độ sâu 6.000–9.500 ký tự mỗi câu (đo bằng `node tools/check-che-do-hong.mjs
---stats`; mảng 1 đạt 6.036–8.026, mảng 2 đạt 8.477–9.453), tổ chức theo
+Đưa số câu chế độ hỏng từ 14 lên **58–72** (tổng của bảng đợt bên dưới), ở độ sâu tối thiểu 6.000 ký tự mỗi câu, và **văn xuôi** không quá 10.000 (đo bằng
+`node tools/check-che-do-hong.mjs --stats`, cột văn xuôi), tổ chức theo
 mảng kỹ thuật. Điểm khác biệt không nằm ở số lượng câu mà ở **cách tổ chức**: sắp theo chế độ
 hỏng trong production, không sắp theo chủ đề.
 
@@ -34,6 +34,24 @@ còn làm lộ ra một mâu thuẫn logic vốn nằm im.
 
 Vậy nên: **đừng đặt trần chặt hơn khoảng trên trong brief của từng đợt.** Nếu một câu vượt
 khoảng, hỏi nó có chỗ nào độn chữ không — đừng hỏi làm sao cắt cho vừa số.
+
+Trần trên **không đếm tổng ký tự nữa, nó đếm văn xuôi.** Chuyện này mất ba lần mới ra.
+
+Trần theo tổng ký tự phải nới hai lần (8.500 → 9.500 → 10.500), và lần nào cũng vì cùng một lý
+do: câu dài ra ở **bảng số đo** và **khối mã**, hai chỗ không bao giờ là chỗ độn chữ. Mảng 4 cho
+thấy rõ nhất — `CDH-04-09` dài hơn `CDH-03-01` 668 ký tự nhưng văn xuôi **ít hơn 1.363**. Một
+cảnh báo kêu vì bảng thì mỗi đợt lại phải nới, và nới mãi thì nó không còn nói gì.
+
+Có thử một thước khác trước khi tới đây: **ký tự chia cho số đơn vị nội dung** (bước chứng minh +
+bẫy + câu đào sâu). Nó **hỏng** và suýt gây hại: mẫu dò cái bẫy trả 0 cho 7/9 câu mảng 4 và 11/11
+câu mảng 3 vì các mảng viết bẫy thành chữ đậm chứ không đánh số, còn dòng bị gấp xuống đầu dòng
+bắt đầu bằng số — `6.` cắt từ "6.241" — thì bị đếm thành một đơn vị. Hai lỗi ấy dựng ra hai cụm
+giả và suýt dẫn tới kết luận sai rằng một nửa mảng 4 bị độn chữ.
+
+Bài học chung cho mọi phép đo trong dự án này: **đo đúng chỗ thứ cần chặn thật sự sống.** Độn chữ
+sống trong văn xuôi. Đo ở đó thì ngưỡng đứng yên được qua các đợt, và một câu dài vì đo đạc không
+bị kêu oan. Ngưỡng 10.000 nằm trên mức văn xuôi cao nhất đã quan sát (5.638–9.684 qua 41 câu) với
+khoảng đệm vừa đủ.
 
 ### Thế nào là xong (cho một câu)
 

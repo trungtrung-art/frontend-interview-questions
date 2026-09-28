@@ -13,9 +13,17 @@ nhân quả đúng.
 | [01-react-render.md](./01-react-render.md) | React render và cập nhật | 12 |
 | [02-bo-nho.md](./02-bo-nho.md) | Bộ nhớ | 9 |
 | [03-mang-bat-dong-bo.md](./03-mang-bat-dong-bo.md) | Mạng và bất đồng bộ | 11 |
+| [04-tai-trang-bundle.md](./04-tai-trang-bundle.md) | Tải trang và bundle | 9 |
+| [05-pipeline-dung-hinh.md](./05-pipeline-dung-hinh.md) | Pipeline dựng hình | 9 |
+| [06-realtime-nhieu-tab.md](./06-realtime-nhieu-tab.md) | Realtime và nhiều tab | 6 |
+| [07-build-deploy.md](./07-build-deploy.md) | Build và deploy | 5 |
 
-Bốn mảng còn lại — tải trang và bundle, pipeline dựng hình, realtime và nhiều tab,
-build và deploy — sẽ thêm theo từng đợt.
+Mảng 6 và mảng 7 **đang viết dở**: mỗi mảng còn thiếu vài câu, và định danh có chỗ ngắt quãng
+vì câu đã viết giữ số cũ để đợt sau điền vào đúng chỗ. Chỗ nào trỏ tới câu chưa có thì ghi thẳng
+là "(chưa viết)" kèm tên đề tài.
+
+Bốn câu còn thiếu: bóp ga timer ở tab nền; cả loạt tab reconnect cùng lúc;
+`Cache-Control` của `index.html`; file tĩnh không băm tên.
 
 ## Mở Chrome Task Manager
 
