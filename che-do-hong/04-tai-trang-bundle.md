@@ -1240,3 +1240,194 @@ mất.
 - `CDH-03-06` — chế độ hỏng kế tiếp nếu chuyển sang `Map` cache ở phạm vi module cho đường import
   động.
 - Câu 88 và Câu 31 trong giáo án.
+
+## CDH-04-07: Di chuột qua 3 dòng, Network có 60 request chưa ai bấm, và dữ liệu người dùng đang chờ nằm im 934ms trên một API 42ms
+
+### Tình huống
+
+Bảng điều phối đơn hàng, React 18.3.1, bộ định tuyến tự viết. Mọi liên kết đi qua một component
+tải trước chunk của route khi liên kết vào tầm nhìn:
+
+```tsx
+export function LienKet({ toi, chunk, children }: Props) {
+  const ref = useRef<HTMLAnchorElement>(null);
+  useEffect(() => {
+    const qs = new IntersectionObserver(([e]) => {
+      if (!e.isIntersecting) return;
+      qs.disconnect();
+      import(chunk);                           // tải trước chunk của route
+    }, { rootMargin: '2000px' });              // cả phần sắp cuộn tới
+    qs.observe(ref.current!);
+    return () => qs.disconnect();
+  }, [chunk]);
+  return <a ref={ref} href={toi}>{children}</a>;
+}
+```
+
+Danh sách **60** dòng cao 44px, tổng 2.640px; khung nhìn 1.280×900. `rootMargin: '2000px'` nới
+vùng quan sát thành −2.000…2.900px, **trùm hết** 2.640px ấy — đo được bộ quan sát bắn **60** lần
+trong 1,2ms ngay khi trang dựng xong. Chunk mỗi route **2.950** byte trên dây, server trả sau
+**150ms**; `/api/chi-tiet/7` trả sau **40ms**. Cột **Protocol**: `http/1.1`.
+
+Người điều phối rê chuột qua 3 dòng rồi bấm dòng thứ tư. Network có **60** dòng `/chunk/…`
+không ai bấm, panel chi tiết đứng **973,8 · 977,0 · 989,7ms** — tắt tải trước thì cùng API ấy mất
+**45,1 · 45,5 · 45,6ms**.
+
+### Câu hỏi
+
+60 request mà chỉ 3 dòng được di chuột — cái gì phát chúng? 177.000 byte qua loopback không cách
+nào mất 930ms, vậy 930ms ấy nằm ở đại lượng nào của tab Timing và ra từ phép nhân nào? Và vì sao
+đổi đúng một chỗ — `import()` thành `<link rel="prefetch">`, vẫn 60 cái, vẫn trần 6 — lại kéo
+934ms xuống 19ms?
+
+### Thực sự đang xảy ra gì
+
+Di chuột không phát request nào. `rootMargin` 2.000px làm cả 60 liên kết vào tầm nhìn cùng lúc,
+nên 60 `import()` vào hàng đợi trong 1,2ms. Ba dòng được rê chuột chỉ là thứ người sửa nhớ mình đã làm.
+
+Chi phí không phải byte — 177.000 byte qua loopback là vài mili giây. Chi phí là
+**giây-kết-nối**. Một lượt đi về của chunk đo được **152,6ms** (150ms server + 2,6ms đường
+truyền, đo ở chunk-0: phát 17,4 → xong 170,0), nên 60 lượt là 60 × 152,6 = **9.156ms** chiếm
+chỗ. Ngân sách mỗi origin trên `http/1.1` là trần **6** của `CDH-03-01` — đếm ở phía server thì
+đỉnh đồng thời đúng 6 ở cả ba lượt. 9.156 / 6 = **1.526ms** pool đầy liên tục, mà trong 60 chunk
+ấy nhiều nhất 1 cái được bấm.
+
+Request `/api/chi-tiet/7` phát ở mili giây **612,2–617,6**, rơi trọn vào 1.526ms ấy. Chrome ghi
+`import()` ở ưu tiên **High** — đúng bằng ưu tiên `fetch` của panel chi tiết. Cùng ưu tiên thì
+pool phục vụ theo thứ tự vào, nên API là request **thứ 61**, phải chờ hết 60 cái trước nó:
+
+| thành phần | lượt 1 | lượt 2 | lượt 3 |
+|---|---|---|---|
+| mốc 60 chunk vào hàng đợi (`requestWillBeSent` của chunk-0) | 22,1 | 13,2 | 18,0 |
+| 60 chunk chia 6 kết nối = 10 lượt đầy × 152,6 | +1.526 | +1.526 | +1.526 |
+| = request thứ 61 nhận được chỗ ở | 1.548,1 | 1.539,2 | 1.544,0 |
+| thời điểm API được phát | −617,6 | −612,2 | −615,4 |
+| **quãng nằm chờ tính ra** | **930,5** | **927,0** | **928,6** |
+| quãng nằm chờ **đo được** (`timing.sendStart`) | 944,3 | 933,2 | 929,5 |
+
+Chênh 13,8 · 6,2 · 0,9ms trên nền 930 — dưới 1,5%, không đủ quy cơ chế.
+
+Đường thứ hai, đồng hồ khác hẳn: nhật ký server. Chunk thứ 60 nhả chỗ ở 1.564,3 · 1.548,7 ·
+1.547,3 (giờ server), request API tới nơi chậm hơn đúng **3,0 · 1,5 · 2,2ms**. Hai đường không
+dùng chung đồng hồ nào mà gặp nhau.
+
+Cùng 60 request ấy phát bằng `<link rel="prefetch">` thì Chrome ghi ưu tiên **VeryLow**, nên
+request High tới sau được xếp **trước** đám đang nằm chờ và chỉ phải đợi một trong 6 cái đang bay
+xong. Thứ đổi không phải số lượng mà là **vị trí trong hàng đợi** — `http/1.1`, ba lượt mỗi dòng:
+
+| 60 liên kết tải trước bằng | ưu tiên Chrome ghi | đỉnh ở server | `Stalled` của request người dùng | trang thấy request mất |
+|---|---|---|---|---|
+| không tải trước (0 cái) | — | 1 | 0,3 · 0,3 · 0,4 | 45,1 · 45,5 · 45,6 |
+| `import()` khi vào tầm nhìn | High | 6 | **929,5 · 933,2 · 944,3** | 973,8 · 977,0 · 989,7 |
+| `fetch(url, { priority: 'low' })` | Low | 6 | 15,2 · 16,3 · 18,6 | 58,5 · 59,1 · 61,9 |
+| `<link rel="prefetch">` | VeryLow | 6 | 12,6 · 19,9 · 24,2 | 55,5 · 64,0 · 68,8 |
+| `prefetch` khi di chuột, trần 2 (3 cái) | VeryLow | 2 | 0,2 · 0,3 · 0,3 | 42,8 · 43,8 · 44,4 |
+
+### Cách chứng minh
+
+**1. Đọc cột Protocol trước mọi thứ khác.** Giao thức ở đây không phải chi tiết phụ mà là **điều
+kiện**. Đo lại đúng kịch bản trên HTTP/2: 60 `import()` tải trước, `Stalled` của API **0,3 · 0,4
+· 0,4ms**, panel chi tiết 43,1–44,8ms — bằng đúng bản không tải trước, vì h2 ghép stream nên "6
+kết nối" không còn là trần của gì. Đổi lại, cùng phép đo ấy cho đỉnh đồng thời ở server là **60**
+— đúng điều kiện của `CDH-03-10`.
+
+**2. Đếm request, rồi đếm số dòng đã di chuột.** 60 so với 3. Một biến đếm trong callback của bộ
+quan sát là đủ để chốt: thứ phát request là tầm nhìn, không phải con trỏ.
+
+**3. Đọc cột Priority, đừng chỉ đọc cột Time.** Đại lượng phân định, không suy ra được từ số
+lượng: giữ nguyên 60 request, chỉ hạ ưu tiên, `Stalled` tụt từ 934 xuống 15–24ms — hàng đợi chặn
+theo **thứ tự**, không theo số lượng — chỉ đếm request thì hai trường hợp ấy trông y hệt nhau.
+
+**4. Đọc `Stalled`, không đọc TTFB** — cùng luật với `CDH-03-01`: `Stalled` 929,5–944,3 còn TTFB
+42,4–43,7, chênh hơn hai bậc, và một mình chỗ chênh ấy loại giả thuyết "API chậm". Rồi **đếm ở
+đầu kia**: nếu server nhận API ngay lúc trình duyệt phát ra thì mọi suy luận trên sai từ đầu.
+
+**5. Đừng đo hai kịch bản nối đuôi nhau.** Lượt đo đầu cho đỉnh đồng thời **6 · 9 · 11** ở
+server, suýt thành kết luận về "pool riêng cho prefetch". Không có pool riêng nào: tải trước của
+trang **trước** vẫn đang rút khi trang sau bắt đầu. Chèn `about:blank` rồi chờ 2,5 giây thì cả ba
+lượt ra đúng **6**.
+
+### Cách sửa
+
+Tải trước **có điều kiện**, và điều kiện phải gọi tên được: tín hiệu ý định thay cho tầm nhìn,
+ưu tiên không tranh với request thật, trần đồng thời.
+
+```tsx
+type Mang = { saveData?: boolean; effectiveType?: string };
+const dangBay = { n: 0 };
+const hangCho: (() => void)[] = [];
+
+export function LienKet({ toi, chunk, children }: Props) {
+  const taiTruoc = useCallback(() => {
+    const m = (navigator as Navigator & { connection?: Mang }).connection;
+    if (m?.saveData || /2g/.test(m?.effectiveType ?? '')) return;   // điều kiện mạng
+    const chay = () => {
+      dangBay.n++;
+      const l = document.createElement('link');
+      l.rel = 'prefetch'; l.as = 'script'; l.href = chunk;          // VeryLow
+      l.onload = l.onerror = () => { dangBay.n--; hangCho.shift()?.(); };
+      document.head.appendChild(l);
+    };
+    dangBay.n < 2 ? chay() : hangCho.push(chay);                    // trần đồng thời
+  }, [chunk]);
+  return <a href={toi} onPointerEnter={taiTruoc}>{children}</a>;   // ý định, không phải tầm nhìn
+}
+```
+
+Đo lại: **3** lượt tải trước thay vì 60, đỉnh ở server **2**, `Stalled` của API **0,2 · 0,3 ·
+0,3ms**, panel chi tiết **42,8 · 43,8 · 44,4ms** — bằng bản tắt hẳn tải trước. Mà lợi ích vẫn
+còn: lấy lại chunk của dòng đã rê chuột mất **1,0 · 1,9 · 5,1ms** so với **153,6 · 154,0 ·
+153,8ms** khi không tải trước, đúng 150ms cho mỗi lần điều hướng. Không đổi được chỗ phát request
+thì riêng hạ ưu tiên đã là bản vá một dòng — xem dòng `priority: 'low'` ở bảng trên.
+
+### Vì sao cách sửa hiển nhiên lại sai
+
+**Tắt tải trước toàn cục.** Con số đẹp ngay: `Stalled` 0,3–0,4ms, API 45,1–45,6ms. Nhưng nó trả
+tiền ở chỗ không ai mở Network ra xem — mọi lần điều hướng nay mất thêm **150ms** chờ chunk
+(153,6–154,0 so với 1,0–5,1): đổi một sự cố hiếm lấy một khoản thuế thường trực.
+
+**Hạ `rootMargin` xuống 0.** Đo: **21** liên kết vào tầm nhìn thay vì 60, `Stalled` **0,2 · 0,3 ·
+0,3ms**. Trông như đã khỏi, và đó mới là chỗ nguy. 21 chunk qua 6 kết nối là 3 lượt đầy rồi một
+lượt lẻ 3 cái, nên pool đầy từ mili giây 20 tới 478 rồi mới còn 3 chỗ trống — mà phép đo này bấm
+ở mili giây 615, **sau** cửa sổ ấy. Bấm sớm hơn 200ms thì triệu chứng quay lại: một sự cố chắc
+chắn vừa thành một sự cố phụ thuộc thời điểm bấm, khó tái hiện hơn nhiều.
+
+**Chỉ đặt trần đồng thời, vẫn `import()` cho cả 60 liên kết.** Đo: `Stalled` **0,5 · 0,6 ·
+0,6ms**, đỉnh ở server 3 — chữa được chỗ tranh chấp thật. Nhưng 60 chunk qua trần 2 là 30 lượt ×
+152,6 = **4.578ms** mới rút hết; đo được sau 950ms mới phát nổi **14** cái, nên dòng người dùng
+bấm sau đó vẫn chưa tải trước. Trần là điều kiện thứ ba, không phải điều kiện duy nhất.
+
+### Đánh đổi
+
+- Toàn bộ chẩn đoán đứng trên `http/1.1`. Trên `h2` thì 60 lượt tải trước không lấy mất gì của
+  request người dùng (0,3–0,4ms) — nhưng tới server thành **60 request đồng thời**: chỗ vỡ dời
+  sang gateway.
+- `pointerEnter` không có trên thiết bị cảm ứng; ở đó phải quay về tầm nhìn với trần chặt hơn,
+  hoặc bỏ hẳn.
+- 12,6–24,2ms là số đo được, không phải bảo đảm. Chặn trên đúng của `<link rel="prefetch">` là
+  một lượt đi về đầy đủ — **152,6ms** ở đây — và đó mới là con số để thiết kế.
+
+### Câu đào sâu
+
+- "60 request tải trước nhưng chỉ 177KB — vì sao vẫn giết được một request 42ms?" Chỗ hay gãy:
+  quy ra băng thông. Đại lượng đúng là giây-kết-nối: 60 × 152,6 = 9.156ms chia 6 chỗ ra 1.526ms
+  pool đầy. Byte không tham gia phép tính nào.
+- "Cùng 60 cái, cùng trần 6, vì sao `<link rel=prefetch>` chỉ tốn 19ms còn `import()` tốn 934ms?"
+  Chỗ hay gãy: nghĩ vấn đề là **số lượng**. Vấn đề là **ưu tiên** — VeryLow so với High quyết
+  định request người dùng đứng trước hay sau hàng đợi. Cột Priority phân định, đếm request thì
+  không.
+- "Hạ `rootMargin` xuống 0, đo ra 0,3ms — sửa xong chưa?" Chỗ hay gãy: nhận kết quả âm làm bằng
+  chứng. 21 chunk vẫn lấp đủ 6 chỗ từ mili giây 20 tới 478, phép đo chỉ bấm sau cửa sổ đó. Muốn
+  kết luận thì phải bấm **trong** cửa sổ, hoặc chỉ ra cơ chế dương nào đã biến mất.
+
+### Nối với
+
+- `CDH-03-01` — cùng trần 6 kết nối, cùng luật đọc `Stalled` chứ không đọc TTFB. Ở đó sáu vòng
+  long-poll giữ chỗ 30 giây, ở đây 60 lượt tải trước giữ chỗ 1,5 giây.
+- `CDH-04-03` — tách chunk nhiều rồi đụng đúng trần ấy, cùng đỉnh 6 đo ở phía server. Cộng hai
+  câu lại thì 21 chunk route nhân tải trước hàng loạt là một ngân sách bị tiêu hai lần.
+- `CDH-03-10` — bản vá của câu này là điều kiện của câu kia: bật `h2` thì `Stalled` về 0,3ms
+  nhưng server nhận đủ 60 request đồng thời, đo ở bước 1 **Cách chứng minh**.
+- `CDH-04-04` — ảnh LCP nằm trong đúng sáu chỗ ấy, nên tải trước hàng loạt lúc trang đang tải
+  đẩy nó xuống cuối hàng đợi; khác ở thứ tranh nhau: bên đó băng thông, bên này chỗ trong pool.
+- Câu 57 và Câu 88 trong giáo án.
