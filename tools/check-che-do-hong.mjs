@@ -241,34 +241,39 @@ if (process.argv.includes('--links')) {
 
 if (process.argv.includes('--stats')) {
   /**
-   * Mật độ: ký tự chia cho số đơn vị nội dung (bước chứng minh + bẫy + câu đào sâu).
-   * Con số thô, phụ thuộc cách mỗi mảng đánh số bước — đọc theo thứ hạng trong cùng
-   * một mảng thì có nghĩa, so tuyệt đối giữa hai mảng thì không. Câu nào vừa nhiều
-   * ký tự vừa cao mật độ là chỗ đáng đọc lại tìm chữ độn.
+   * Tách độ dài theo loại: văn xuôi · mã trong fence · dòng bảng.
+   *
+   * Thay cho phép đo "mật độ" từng có ở đây (ký tự chia số đơn vị nội dung). Phép
+   * đo ấy đã bị gỡ vì nó nói dối hai đường: mẫu dò cái bẫy trả 0 cho 7/9 câu mảng 4
+   * và 11/11 câu mảng 3 (các mảng viết bẫy thành `**Chữ đậm.**` chứ không đánh số),
+   * còn những dòng bị gấp xuống đầu dòng bắt đầu bằng số — `6.` cắt từ "6.241" —
+   * thì bị đếm thành một đơn vị. Hai lỗi ấy dựng ra hai cụm giả và suýt dẫn tới
+   * kết luận sai rằng một nửa mảng 4 bị độn chữ.
+   *
+   * Phép tách này chỉ dựa vào fence và ký tự `|` đầu dòng, hai thứ dò chắc chắn.
+   * Nó không phán câu nào độn chữ — nó chỉ ra phần dài nằm ở đâu, để người đọc tự
+   * phán. Một câu dài vì bảng số đo khác hẳn một câu dài vì văn xuôi.
    */
-  const mucCua = (body, ten) => {
-    const a = body.indexOf('### ' + ten);
-    if (a < 0) return '';
-    const b = body.indexOf('\n### ', a + 1);
-    return body.slice(a, b < 0 ? body.length : b);
-  };
-  const matDo = q => {
-    const b = q.body.join('\n');
-    const buoc = (mucCua(b, 'Cách chứng minh').match(/^\*\*\d+\./gm) ?? []).length;
-    const bay = (mucCua(b, 'Vì sao cách sửa hiển nhiên lại sai')
-      .match(/^\s*(?:\*\*)?\d+\.|^\s*[-*]\s+\S/gm) ?? []).length;
-    const dao = (mucCua(b, 'Câu đào sâu').match(/^\s*[-*]\s+\S/gm) ?? []).length;
-    const dv = buoc + bay + dao;
-    return dv ? Math.round(b.length / dv) : null;
+  const tach = q => {
+    let van = 0, ma = 0, bang = 0, fence = false;
+    for (const l of q.body) {
+      if (/^\s*(```|~~~)/.test(l)) { fence = !fence; ma += l.length + 1; continue; }
+      if (fence) ma += l.length + 1;
+      else if (/^\s*\|/.test(l)) bang += l.length + 1;
+      else van += l.length + 1;
+    }
+    return { van, ma, bang };
   };
 
-  console.log('\nSố ký tự mỗi câu (và mật độ: chữ mỗi đơn vị nội dung):');
+  console.log('\nSố ký tự mỗi câu — tổng · văn xuôi · mã · bảng:');
   let min = Infinity, max = -Infinity;
   for (const [id, q] of all) {
     const chars = q.body.join('\n').length;
-    const md = matDo(q);
+    const t = tach(q);
     console.log(`  ${id}: ${String(chars.toLocaleString()).padStart(6)}`
-      + (md ? `   ${String(md).padStart(5)} chữ/đơn vị` : '   (không dò được đơn vị)'));
+      + `  ${String(t.van.toLocaleString()).padStart(6)}`
+      + `  ${String(t.ma.toLocaleString()).padStart(5)}`
+      + `  ${String(t.bang.toLocaleString()).padStart(5)}`);
     min = Math.min(min, chars);
     max = Math.max(max, chars);
   }
