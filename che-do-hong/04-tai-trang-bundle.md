@@ -1220,8 +1220,6 @@ unmount mỗi lần đổi state, nên mất state của cây con — đúng th�
   timer, socket hoặc store, không phải từ `click()`.
 - Bảng `lazy` ở phạm vi module không nhận khoá tính lúc chạy. Cần đường import động thật thì phải
   có một `Map` cache ở phạm vi module, và chính cái `Map` ấy là thứ phải xoá khi deploy.
-- `lazy` ở phạm vi module giữ object ấy suốt đời app — vài trăm byte, và chunk vẫn chỉ tải khi
-  tab được mở lần đầu.
 
 ### Câu đào sâu
 
@@ -1244,6 +1242,10 @@ unmount mỗi lần đổi state, nên mất state của cây con — đúng th�
   tải thật và nhiều hơn cần thiết, ở đây chunk tải đúng một lần và chỗ hỏng nằm hẳn trong React.
 - `CDH-01-07` — `memo` không cứu được re-render; ở đây `useMemo` cũng không, và vì cùng một lý do:
   bọc cache quanh một giá trị không sửa được chuyện danh tính của nó là thứ điều khiển cây.
+- `CDH-04-08` — cùng luật "danh tính theo đường dẫn đã phân giải", ở hai tầng. Ở đây trình duyệt
+  khoá module map theo URL nên `import()` lần hai không phát request; ở đó bundler khoá theo đường
+  dẫn trong `node_modules` nên hai bản `chart.js` thành hai bản ghi module, và trạng thái phạm vi
+  module tách đôi theo.
 - `CDH-03-06` — chế độ hỏng kế tiếp nếu chuyển sang `Map` cache ở phạm vi module cho đường import
   động.
 - Câu 88 và Câu 31 trong giáo án.
@@ -1453,6 +1455,10 @@ bấm sau đó vẫn chưa tải trước. Trần là điều kiện thứ ba, k
   câu lại thì 21 chunk route nhân tải trước hàng loạt là một ngân sách bị tiêu hai lần.
 - `CDH-03-10` — bản vá của câu này là điều kiện của câu kia: bật `h2` thì `Stalled` về 0,3ms
   nhưng server nhận đủ 60 request đồng thời, đo ở bước 1 **Cách chứng minh**.
+- `CDH-04-09` — cùng câu hỏi "byte tới lúc nào", hai hướng ngược nhau: ở đây byte được kéo về
+  trước khi ai cần và lấy mất chỗ trong pool, ở đó byte bị đẩy ra khỏi entry và câu hỏi thành "khi
+  cần thì nó tới kịp không". Bước 3 "Cách sửa" của câu đó khởi động request sớm được đúng vì chỉ
+  có một request, không phải 60.
 - `CDH-04-04` — ảnh LCP nằm trong đúng sáu chỗ ấy, nên tải trước hàng loạt lúc trang đang tải
   đẩy nó xuống cuối hàng đợi; khác ở thứ tranh nhau: bên đó băng thông, bên này chỗ trong pool.
 - Câu 57 và Câu 88 trong giáo án.
@@ -1663,6 +1669,9 @@ có giữ trạng thái ở phạm vi module không".
   tree-shaking, ở đây trạng thái tạo ra lúc nạp module bị nhân đôi.
 - `CDH-04-03` — chỗ đối chiếu khi một thư viện xuất hiện nhiều lần mà `npm ls` chỉ có một bản: ở đó
   là tách chunk nhân bản phụ thuộc dùng chung, không phải cây `node_modules`.
+- `CDH-04-06` — cùng một luật danh tính ở tầng trình duyệt: ở đó module map khoá theo URL nên chunk
+  chỉ tải một lần dù `lazy()` sinh danh tính mới mỗi render. Hai tầng, một câu hỏi — "cái gì quyết
+  định đây là một module hay hai".
 - Câu 87 trong giáo án.
 
 ---
@@ -1741,7 +1750,8 @@ Ba chỗ đọc kỹ.
 bundle" không đứng được bằng byte.
 
 **Thời gian chênh 3,6 lần.** V8 phải compile 1,77MB **nguồn JavaScript** rồi chạy nó để dựng 10.395
-object; `JSON.parse` có bộ phân tích riêng chỉ hiểu ngữ pháp JSON. Hai nhóm không chồng lấn.
+object; `JSON.parse` có bộ phân tích riêng chỉ hiểu ngữ pháp JSON. Hai nhóm **số đo** không chồng
+lấn.
 
 **Heap thì ngược.** Literal giữ 1.389.904 byte, `JSON.parse` giữ 2.157.620 — literal **rẻ hơn
 767.716 byte**, lặp tới từng byte qua ba lượt. Cơ chế đo bằng hai bộ cùng cỡ, một bộ giá trị chuỗi
@@ -1835,8 +1845,6 @@ lượt mỗi bản, mốc là lúc `<select>` đủ 165 ô:
 | 4G 100ms · 1,5MB/s | 1544 / 1549 / 1552ms | 1719 / 1686 / 1687ms | 1577 / 1587 / 1593ms |
 | 3G 300ms · 200KB/s | 10324 / 10318 / 10332ms | 11064 / 11052 / 11066ms | 10747 / 10737 / 10744ms |
 
-Ba hàng đo trên máy chủ không nén; đoạn dưới tính lại cùng ba bản dựng ấy sau `gzip -9`.
-
 Truy ngược 418ms ở hàng 3G — ba bản dựng này rút còn một route, nên entry gộp nặng 1.931.330 byte:
 bản tách tải 160.558 byte mã cộng 1.855.977 byte JSON, **85.205 byte nhiều hơn**, đúng phần nháy
 quanh khoá mà minify đã bỏ. 85.205 chia 200.000 byte/giây ra 426ms, khớp 418ms đo được — trên máy
@@ -1844,8 +1852,8 @@ chủ **không nén**, và điều kiện ấy đổi cả dấu của kết lu�
 gộp 255.679 byte, bản tách 52.080 byte mã cộng 201.623 byte JSON bằng 253.703 — bản tách **nhẹ
 hơn 1.976 byte**, tức ~10ms theo chiều ngược lại ở 200.000 byte/giây. Với máy chủ có nén thì 418ms
 không còn; vế "chậm đi" chỉ giữ được ở bản `useEffect`, nơi request chỉ bắt đầu sau khi entry chạy
-xong, và phần nối tiếp ấy không phụ thuộc nén. 1.727 byte ở mục trên là chênh của **cặp khác** —
-bundle chứa literal so với chính file JSON — đừng mượn nó cho cặp này.
+xong. 1.727 byte ở mục trên là chênh của **cặp khác** — bundle chứa literal so với chính file
+JSON.
 
 Cái được nằm ở mọi màn hình khác, vốn đang trả **58,5ms** luồng chính cho dữ liệu chúng không đụng
 tới. Đó mới là lý lẽ chính vì nó không đổi theo nén: gzip không làm V8 bớt phải compile 1,77MB
@@ -1876,8 +1884,10 @@ phiên. Trên máy để bàn là món hời; trên điện thoại 2GB mở s�
   Tên gắn phiên bản chỉ cứu được khi mã và tên file cùng đổi trong một release.
 - Service worker cache-first cho `/danh-muc-*.json` làm lần vào sau gần như tức thì, đổi lại danh
   mục có thể cũ hơn máy chủ mà không ai hay.
-- Cổng CI theo byte entry chặn cả lần tăng chính đáng, và đội sẽ học thêm dòng miễn trừ thay vì
-  đọc con số.
+- Cổng CI phải đếm byte của **một file nguồn trong entry**, không phải tổng output: sau bản vá
+  entry còn 153.156 byte, nên một file nguồn 1,77MB quay lại là vượt ngay, còn một tính năng thêm
+  20KB thì không chạm ngưỡng. Đặt theo tổng output thì ngược — nó kêu ở mọi lần thêm tính năng, và
+  đội học cách thêm dòng miễn trừ.
 
 ### Câu đào sâu
 
@@ -1903,6 +1913,9 @@ phiên. Trên máy để bàn là món hời; trên điện thoại 2GB mở s�
   module vô hiệu hoá tree-shaking, ở đây truy cập động vào object literal cũng vô hiệu hoá nó.
 - `CDH-04-03` — chỗ đối chiếu khi đã quyết tách: ở đó tách 12 route làm tổng byte mỗi phiên tăng, ở
   đây tách không đổi byte mà dời một khối 58,5ms sang lúc người dùng bấm.
+- `CDH-04-07` — mặt kia của "byte tới lúc nào": ở đó 60 lượt tải trước kéo byte về sớm và chiếm
+  hết 6 chỗ kết nối. Khởi động `fetch` danh mục ở `<head>` chỉ an toàn khi trang không đồng thời
+  làm việc ấy — một request thì đứng đầu hàng đợi, 61 request thì không.
 - `CDH-03-06` — phục vụ danh mục qua service worker cache-first thì cơ chế lệch phiên bản ở câu đó
   áp nguyên vào file JSON này.
 - Câu 93 trong giáo án.
