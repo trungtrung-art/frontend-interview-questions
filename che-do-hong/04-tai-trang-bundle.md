@@ -1485,8 +1485,8 @@ với app lên `node_modules/chart.js` rồi cài bản còn lại **lồng vào
 `node_modules/@kho/luoi/node_modules/chart.js`.
 
 Bundler định danh module bằng **đường dẫn đã phân giải**, không bằng tên gói. Hai đường dẫn là hai
-bản ghi module, nên thân mỗi file chạy **hai lần** và mọi biến ở phạm vi module có **hai bản riêng**.
-Đó là chỗ tách ra thành hai chế độ hỏng khác hẳn nhau:
+bản ghi module, nên thân mỗi file chạy **hai lần** và mọi biến ở phạm vi module có **hai bản
+riêng**. Đó là chỗ tách ra thành hai chế độ hỏng khác hẳn nhau:
 
 - `chart.js` giữ một `registry` singleton. `@kho/luoi` gọi `Chart.register(BarController, …)` trên
   bản 3.9.1, `@kho/bieu-do` gọi `Chart.register(LineController, …)` trên bản 4.4.1. Đo trong chính
@@ -1590,12 +1590,14 @@ bộ test của chính nó trên đó. Thêm cổng chặn trong CI: chạy đo�
 
 **Thêm `overrides` ép cả cây về một phiên bản.** Byte thì đúng — 473.524 xuống 303.719, trang chạy
 lại. Rủi ro là `@kho/luoi` chưa bao giờ được test trên `react-redux` 8, và **lúc nào hỏng thì phụ
-thuộc vào cách nó viết câu `import`**. `connectAdvanced` có ở bản 7, bị bỏ ở bản 8; đo bốn ô:
+thuộc vào cách nó viết câu `import`**. `connectAdvanced` có ở bản 7, bị bỏ ở bản 8; đo bốn ô trên
+một biến thể `@kho/luoi` gọi `connectAdvanced` — ở "Tình huống" nó gọi `useSelector`, và cái đó
+thì bản 8 vẫn có:
 
 | cách `@kho/luoi` gọi | entry CJS (`--platform=node`) | entry ESM (`--platform=browser`) |
 |---|---|---|
 | `import { connectAdvanced } from 'react-redux'` | build xong, chạy mới ném `TypeError: (0 , import_react_redux.connectAdvanced) is not a function` | **build hỏng ngay**: `✘ [ERROR] No matching export in "node_modules/react-redux/es/index.js" for import "connectAdvanced"` |
-| `import * as RR` rồi `RR.connectAdvanced(…)` | build xong, chạy mới ném `TypeError: RR.connectAdvanced is not a function` | build xong, chạy mới ném `TypeError: (void 0) is not a function` |
+| `import * as ReactRedux` rồi `ReactRedux.connectAdvanced(…)` | build xong, chạy mới ném `TypeError: ReactRedux.connectAdvanced is not a function` | build xong, chạy mới ném `TypeError: (void 0) is not a function` |
 
 Ba trong bốn ô nổ lúc chạy, nhưng ô còn lại — import có tên, entry ESM — là **cấu hình thường gặp
 nhất của một build cho trình duyệt**, và nó bắt lỗi ngay lúc build. Nói gọn "overrides thì lỗi chỉ
@@ -1618,19 +1620,22 @@ có giữ trạng thái ở phạm vi module không".
 - `overrides` **không** với tới phụ thuộc kiểu `file:` trỏ vào thư mục — đo được bản 7.2.9 vẫn nằm
   nguyên trong `node_modules` của gói được link. Monorepo dùng link nội bộ thì `overrides` xanh mà
   cây vẫn trùng.
-- Khai `"overrides": { "react-redux": "8.1.3" }` trong khi dependency trực tiếp ghi `^8.0.0` thì npm
-  báo `EOVERRIDE … conflicts with direct dependency`; phải dùng dạng `"$react-redux"` hoặc ghim luôn.
+- Khai `"overrides": { "react-redux": "8.1.3" }` trong khi dependency trực tiếp ghi `^8.0.0` thì
+  npm báo `EOVERRIDE … conflicts with direct dependency`; phải dùng dạng `"$react-redux"` hoặc ghim
+  luôn.
 - Cổng CI chặn mọi gói trùng sẽ chặn cả bản trùng vô hại — `react-is` trùng ba bản ở đây tốn 2.132
   byte và không hỏng gì.
 
 ### Câu đào sâu
 
 - "Gộp về một bản thì tiết kiệm đúng bằng kích thước bản thừa chứ?" Chỗ hay gãy: lấy thẳng con số
-  analyzer hiện cho bản thừa. Đo được 178.288 byte biến mất, nhưng bản 4.4.1 còn lại phình thêm
-  9.323 byte vì nay phải gánh cả `BarController`, nên tiết kiệm thật là 169.805.
+  analyzer hiện cho bản thừa. Đo được 178.288 byte biến mất (173.735 + 2.421 + 2.132 của ba bản
+  lồng), nhưng bản 4.4.1 còn lại phình thêm 9.323 byte vì nay phải gánh cả `BarController`: 178.288
+  trừ 9.323 ra 168.965, cộng 840 byte của bốn dòng nhỏ còn lại trong bảng (−11 · +163 · −5 · +693)
+  mới ra tiết kiệm thật **169.805**.
 - "Thư viện trùng lặp mà không giữ trạng thái thì sao?" Chỗ hay gãy: cho rằng trùng lặp nào cũng là
-  sự cố. `react-is` trùng ba bản, tốn 2.132 byte, không triệu chứng — nó chẳng có gì ở phạm vi module
-  để tách đôi.
+  sự cố. `react-is` trùng ba bản, tốn 2.132 byte, không triệu chứng — nó chẳng có gì ở phạm vi
+  module để tách đôi.
 - "Bundler dựa vào đâu để nói hai file là hai module?" Chỗ hay gãy: nghĩ nó so theo tên gói hoặc số
   phiên bản. Nó so theo đường dẫn đã phân giải, nên hai bản **cùng phiên bản** ở hai đường dẫn cũng
   tách đôi trạng thái y hệt — mà analyzer khi đó hiện đúng một số, nhìn qua không thấy gì.
