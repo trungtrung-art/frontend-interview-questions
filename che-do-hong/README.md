@@ -13,10 +13,10 @@ nhân quả đúng.
 | [01-react-render.md](./01-react-render.md) | React render và cập nhật | 12 |
 | [02-bo-nho.md](./02-bo-nho.md) | Bộ nhớ | 9 |
 | [03-mang-bat-dong-bo.md](./03-mang-bat-dong-bo.md) | Mạng và bất đồng bộ | 11 |
-| [04-tai-trang-bundle.md](./04-tai-trang-bundle.md) | Tải trang và bundle | 5 |
+| [04-tai-trang-bundle.md](./04-tai-trang-bundle.md) | Tải trang và bundle | 9 |
 
 Ba mảng còn lại — pipeline dựng hình, realtime và nhiều tab, build và deploy — sẽ thêm
-theo từng đợt. Mảng 4 đang viết dở.
+theo từng đợt.
 
 ## Mở Chrome Task Manager
 
