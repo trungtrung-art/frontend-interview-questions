@@ -1431,3 +1431,206 @@ bấm sau đó vẫn chưa tải trước. Trần là điều kiện thứ ba, k
 - `CDH-04-04` — ảnh LCP nằm trong đúng sáu chỗ ấy, nên tải trước hàng loạt lúc trang đang tải
   đẩy nó xuống cuối hàng đợi; khác ở thứ tranh nhau: bên đó băng thông, bên này chỗ trong pool.
 - Câu 57 và Câu 88 trong giáo án.
+
+---
+
+## CDH-04-08: Analyzer hiện `chart.js` hai lần và 173.735 byte thừa, nhưng thứ làm trắng trang là bản `react-redux` trùng lặp nặng 2.421 byte
+
+### Tình huống
+
+Bảng điều khiển kho, React 18.3.1, esbuild 0.25.12, build
+`--bundle --minify --format=esm --platform=browser` với `NODE_ENV=production`. Hai thư viện nội bộ:
+
+```jsonc
+// @kho/luoi@3.2.0 — lưới đơn hàng, có widget biểu đồ cột
+"dependencies": { "react-redux": "^7.2.0", "chart.js": "^3.9.0" }
+
+// @kho/bieu-do@1.0.4 — biểu đồ doanh thu
+"dependencies": { "react-redux": "^8.0.0", "chart.js": "^4.0.0" }
+```
+
+`package.json` của app ghim `"chart.js": "4.4.1"` và `"react-redux": "8.1.3"`.
+
+Analyzer đọc metafile của esbuild cho ra ba gói nằm ở nhiều đường dẫn: `chart.js` (4.4.1 ở gốc,
+3.9.1 lồng trong `@kho/luoi`), `react-redux` (8.1.3 và 7.2.9), `react-is` (ba bản). Bundle
+**473.524** byte.
+
+Ticket gửi lên không nói gì về byte:
+
+- "Biểu đồ cột trong lưới đơn hàng trống, console báo `"bar" is not a registered controller.`"
+- "Trang đơn hàng trắng hẳn, console báo `Cannot read properties of null (reading 'store')`."
+
+### Câu hỏi
+
+Vì sao hai dải `^3.9.0` và `^4.0.0` làm bundler coi đó là **hai module khác nhau**, trong khi cả hai
+chỉ viết `import { Chart } from 'chart.js'`? Trong 169.805 byte thừa, bản `react-redux` trùng lặp
+chiếm 2.421 byte — vì sao chính nó làm trắng trang, còn 173.735 byte của `chart.js` chỉ hỏng một
+widget? Và vì sao `overrides` sửa được cả hai con số mà vẫn có thể làm hỏng app kiểu khác?
+
+### Thực sự đang xảy ra gì
+
+`^3.9.0` và `^4.0.0` **không giao nhau**, nên không có phiên bản nào thoả cả hai. npm cài bản hợp
+với app lên `node_modules/chart.js` rồi cài bản còn lại **lồng vào**
+`node_modules/@kho/luoi/node_modules/chart.js`.
+
+Bundler định danh module bằng **đường dẫn đã phân giải**, không bằng tên gói. Hai đường dẫn là hai
+bản ghi module, nên thân mỗi file chạy **hai lần** và mọi biến ở phạm vi module có **hai bản riêng**.
+Đó là chỗ tách ra thành hai chế độ hỏng khác hẳn nhau:
+
+- `chart.js` giữ một `registry` singleton. `@kho/luoi` gọi `Chart.register(BarController, …)` trên
+  bản 3.9.1, `@kho/bieu-do` gọi `Chart.register(LineController, …)` trên bản 4.4.1. Đo trong chính
+  bundle đã build: registry bản trong `@kho/luoi` là `["bar"]`, registry bản ở gốc là `["line"]`, và
+  `Chart.registry.getController("bar")` gọi từ bản gốc ném `"bar" is not a registered controller.`
+  còn `"line"` trả về `LineController`. Hỏng đúng một loại biểu đồ.
+- `react-redux` giữ `ReactReduxContext = React.createContext(null)` ở phạm vi module. `Provider` đến
+  từ bản 8.1.3, `useSelector` trong `@kho/luoi` đọc **context object khác** của bản 7.2.9 nên nhận
+  giá trị mặc định `null`. Render ném ngay, cả cây con chết theo.
+
+Phần byte, lấy `bytesInOutput` trong metafile gộp theo gói. A là bundle còn trùng lặp, B là bundle
+sau khi gộp về một bản; ba lượt build cho **cùng một con số byte** ở cả hai cột:
+
+| nhóm | A | B | A − B |
+|---|---|---|---|
+| `chart.js` 3.9.1 — bản lồng trong `@kho/luoi` | 173.735 | 0 | **+173.735** |
+| `chart.js` 4.4.1 — bản ở gốc | 130.236 | 139.559 | −9.323 |
+| `react-redux` 7.2.9 — bản lồng | 2.421 | 0 | **+2.421** |
+| `react-redux` 8.1.3 — bản ở gốc | 2.760 | 2.771 | −11 |
+| `react-is` — ba bản ở A, hai bản ở B | 6.424 | 4.292 | +2.132 |
+| `react-dom` | 130.539 | 130.376 | +163 |
+| `react` · `scheduler` · `redux` · `@kurkle/color` · `hoist-non-react-statics` · `use-sync-external-store` | 22.854 | 22.854 | 0 |
+| mã app và `@kho/*` | 680 | 685 | −5 |
+| phần esbuild tự sinh, không thuộc file nguồn nào | 3.875 | 3.182 | +693 |
+| **tổng file** | **473.524** | **303.719** | **+169.805** |
+
+Ba con số −11, +163 và −5 là minifier đổi tên định danh khi số module thay đổi — nhỏ hơn mức phân
+giải của phép đo này, đừng đặt tên cơ chế cho chúng.
+
+Hai chỗ dễ đọc sai. Bản 3.9.1 tốn 173.735 byte còn bản 4.4.1 tốn 130.236 — hai major thì hai kích
+thước, đừng nhân đôi con số analyzer hiện cho một bản. Và gộp lại **không** tiết kiệm trọn 173.735:
+bản 4.4.1 còn lại phải gánh thêm `BarController` với `BarElement` nên phình 9.323 byte. Tiết kiệm
+thật là 169.805 byte, hay 57.254 byte sau `gzip -9` (158.866 so với 101.612).
+
+### Cách chứng minh
+
+**1. Hỏi npm trước, đừng đọc `package.json`.** `npm why chart.js` in ra ai yêu cầu dải nào:
+
+```
+chart.js@3.9.1
+node_modules/@kho/luoi/node_modules/chart.js
+  chart.js@"^3.9.0" from @kho/luoi@3.2.0
+```
+
+**2. Tìm dấu vết phiên bản trong chính file đã build.** Bằng chứng nằm trong sản phẩm, không trong
+cấu hình:
+
+```bash
+grep -o 'Chart\.js v[0-9.]*' dist/bundle.js | sort | uniq -c
+#    1 Chart.js v3.9.1
+#    1 Chart.js v4.4.1
+```
+
+Bundle đã gộp chỉ còn một dòng `1 Chart.js v4.4.1`.
+
+**3. Liệt kê mọi gói xuất hiện ở nhiều đường dẫn, từ metafile.** Bắt cả gói trùng không ai ngờ:
+
+```js
+const m = require('./dist/meta.json'), d = {};
+for (const k of Object.keys(Object.values(m.outputs)[0].inputs)) {
+  const i = k.lastIndexOf('node_modules/'); if (i < 0) continue;
+  const s = k.slice(i + 13).split('/');
+  (d[s[0][0] === '@' ? s[0] + '/' + s[1] : s[0]] ??= new Set()).add(k.slice(0, i));
+}
+for (const [ten, noi] of Object.entries(d)) if (noi.size > 1) console.log(noi.size, ten, [...noi]);
+// 3 react-is · 2 react-redux · 2 chart.js
+```
+
+**4. Hỏi từng bản xem nó giữ trạng thái gì.** Byte không nói được bản nào hỏng, trạng thái thì có:
+in registry của từng bản rồi gọi thử `getController('bar')`. Phép đo này tách "trùng lặp tốn tiền"
+khỏi "trùng lặp làm hỏng tính năng".
+
+**5. Build một lượt ở `NODE_ENV=development` để lấy thông báo có tên.** Cùng bundle, cùng lỗi: bản
+production ném `Cannot read properties of null (reading 'store')`, bản development ném
+`could not find react-redux context value; please ensure the component is wrapped in a <Provider>`
+— câu sau chỉ thẳng vào context bị tách.
+
+### Cách sửa
+
+Thư viện giữ trạng thái ở phạm vi module — context, singleton, registry, bộ đếm id — phải được khai
+là **`peerDependencies`** trong thư viện bọc, không phải `dependencies`. Sửa `@kho/luoi`:
+
+```jsonc
+"peerDependencies": { "react": ">=17", "react-redux": "^7.2.0", "chart.js": "^3.9.0" }
+```
+
+Cài lại thì npm **từ chối** thay vì lặng lẽ cài lồng:
+
+```
+npm error code ERESOLVE
+npm error Found: chart.js@4.4.1
+npm error peer chart.js@"^3.9.0" from @kho/luoi@3.2.0
+```
+
+Xung đột chuyển từ "một dòng trong analyzer ba tuần sau" thành "lệnh cài hỏng ngay bây giờ". Sau đó
+mới gỡ xung đột thật: nâng `@kho/luoi` lên bản dựng trên `chart.js` ^4 và `react-redux` ^8, rồi chạy
+bộ test của chính nó trên đó. Thêm cổng chặn trong CI: chạy đoạn ở bước 3 sau khi build, thoát khác
+0 khi có gói nằm ở nhiều đường dẫn, kèm danh sách miễn trừ ghi rõ lý do từng dòng.
+
+### Vì sao cách sửa hiển nhiên lại sai
+
+**Thêm `overrides` ép cả cây về một phiên bản.** Byte thì đúng — 473.524 xuống 303.719, trang chạy
+lại. Rủi ro là `@kho/luoi` chưa bao giờ được test trên `react-redux` 8, và **lúc nào hỏng thì phụ
+thuộc vào cách nó viết câu `import`**. `connectAdvanced` có ở bản 7, bị bỏ ở bản 8; đo bốn ô:
+
+| cách `@kho/luoi` gọi | entry CJS (`--platform=node`) | entry ESM (`--platform=browser`) |
+|---|---|---|
+| `import { connectAdvanced } from 'react-redux'` | build xong, chạy mới ném `TypeError: (0 , import_react_redux.connectAdvanced) is not a function` | **build hỏng ngay**: `✘ [ERROR] No matching export in "node_modules/react-redux/es/index.js" for import "connectAdvanced"` |
+| `import * as RR` rồi `RR.connectAdvanced(…)` | build xong, chạy mới ném `TypeError: RR.connectAdvanced is not a function` | build xong, chạy mới ném `TypeError: (void 0) is not a function` |
+
+Ba trong bốn ô nổ lúc chạy, nhưng ô còn lại — import có tên, entry ESM — là **cấu hình thường gặp
+nhất của một build cho trình duyệt**, và nó bắt lỗi ngay lúc build. Nói gọn "overrides thì lỗi chỉ
+nổ lúc chạy" là sai một phần tư trường hợp, đúng cái phần tư an toàn nhất. Ô tệ nhất là ô dưới bên
+phải: esbuild biết export không tồn tại nên gập thành `void 0`, và lỗi lúc chạy **không còn tên gì**
+để tra.
+
+**Ưu tiên gỡ bản trùng lớn trước.** `chart.js` chiếm 173.735 byte và hỏng một widget; `react-redux`
+chiếm 2.421 byte và làm trắng cả trang. Xếp hạng theo byte là xếp sai trục — trục đúng là "bản này
+có giữ trạng thái ở phạm vi module không".
+
+**Trông chờ gzip nuốt bản trùng.** Hai major khác nhau không phải văn bản lặp: `gzip -9` vẫn chênh
+57.254 byte, tỉ lệ nén của phần thừa (0,337) không khác tỉ lệ nén cả file (0,335).
+
+### Đánh đổi
+
+- `peerDependencies` đẩy xung đột ra lúc cài, nhưng `npm install --legacy-peer-deps` đi vòng qua
+  được: đo thấy nó cài xong, chỉ để lại dấu `invalid: "^3.9.0"` trong `npm ls`. Cờ đó hay nằm sẵn
+  trong script CI từ sự cố cũ.
+- `overrides` **không** với tới phụ thuộc kiểu `file:` trỏ vào thư mục — đo được bản 7.2.9 vẫn nằm
+  nguyên trong `node_modules` của gói được link. Monorepo dùng link nội bộ thì `overrides` xanh mà
+  cây vẫn trùng.
+- Khai `"overrides": { "react-redux": "8.1.3" }` trong khi dependency trực tiếp ghi `^8.0.0` thì npm
+  báo `EOVERRIDE … conflicts with direct dependency`; phải dùng dạng `"$react-redux"` hoặc ghim luôn.
+- Cổng CI chặn mọi gói trùng sẽ chặn cả bản trùng vô hại — `react-is` trùng ba bản ở đây tốn 2.132
+  byte và không hỏng gì.
+
+### Câu đào sâu
+
+- "Gộp về một bản thì tiết kiệm đúng bằng kích thước bản thừa chứ?" Chỗ hay gãy: lấy thẳng con số
+  analyzer hiện cho bản thừa. Đo được 178.288 byte biến mất, nhưng bản 4.4.1 còn lại phình thêm
+  9.323 byte vì nay phải gánh cả `BarController`, nên tiết kiệm thật là 169.805.
+- "Thư viện trùng lặp mà không giữ trạng thái thì sao?" Chỗ hay gãy: cho rằng trùng lặp nào cũng là
+  sự cố. `react-is` trùng ba bản, tốn 2.132 byte, không triệu chứng — nó chẳng có gì ở phạm vi module
+  để tách đôi.
+- "Bundler dựa vào đâu để nói hai file là hai module?" Chỗ hay gãy: nghĩ nó so theo tên gói hoặc số
+  phiên bản. Nó so theo đường dẫn đã phân giải, nên hai bản **cùng phiên bản** ở hai đường dẫn cũng
+  tách đôi trạng thái y hệt — mà analyzer khi đó hiện đúng một số, nhìn qua không thấy gì.
+- "Cờ `platform` của bundler liên quan gì tới lỗi phiên bản?" Chỗ hay gãy: coi đó là chuyện của môi
+  trường chạy. Cùng một mã nguồn, `--platform=node` lấy trường `main` (CJS) nên lỗi thiếu export chỉ
+  lộ lúc chạy; `--platform=browser` lấy trường `module` (ESM) nên esbuild bắt được ngay lúc build.
+
+### Nối với
+
+- `CDH-04-01` — cùng gốc "mã chạy ở phạm vi module": ở đó một lời gọi factory lúc nạp module chặn
+  tree-shaking, ở đây trạng thái tạo ra lúc nạp module bị nhân đôi.
+- `CDH-04-03` — chỗ đối chiếu khi một thư viện xuất hiện nhiều lần mà `npm ls` chỉ có một bản: ở đó
+  là tách chunk nhân bản phụ thuộc dùng chung, không phải cây `node_modules`.
+- Câu 87 trong giáo án.
