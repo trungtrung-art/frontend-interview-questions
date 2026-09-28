@@ -1119,11 +1119,11 @@ còn **> 10**. Đã trôi chạm 110ms thì 120 − 110 = 10, nhánh hoãn bị 
 Hai nhịp cập nhật đi từ hai bộ số khác nhau mà cho cùng một tỉ lệ chiếm CPU, 97% và 89%. Cửa sổ
 là thật.
 
-Dòng áp chót là chỗ người dùng nhìn thấy. Bản tin cách nhau 100ms, cửa sổ 109,7ms — "đã trôi"
-đếm từ event time của cập nhật mới nhất, nên bản tin sau đặt lại mốc trước khi nó kịp chạm 110ms
-và boundary **không bao giờ commit** nội dung mới. Con thấy đúng một giá trị trong 30 bản tin; ngắt socket thì cửa sổ cuối chạy hết và con nhảy
-tới bản tin thứ 30. Không unmount, không mất state: đo `mount 1 / unmount 0` và ô nhập của con giữ
-nguyên chữ người dùng đã gõ suốt cả kịch bản.
+Dòng áp chót là chỗ người dùng nhìn thấy. Bản tin cách nhau 100ms, cửa sổ 109,7ms — "đã trôi" đếm
+từ event time của cập nhật mới nhất, nên bản tin sau đặt lại mốc trước khi nó kịp chạm 110ms và
+boundary **không bao giờ commit** nội dung mới. Con thấy đúng một giá trị trong 30 bản tin; ngắt
+socket thì cửa sổ cuối chạy hết và con nhảy tới bản tin thứ 30. Không unmount, không mất state: đo
+`mount 1 / unmount 0` và ô nhập của con giữ nguyên chữ người dùng đã gõ suốt cả kịch bản.
 
 Vì sao bấm nút thì không hỏng: `setState` trong `onClick` đi `SyncLane`, React buộc phải commit
 đồng bộ nên nó commit fallback luôn thay vì đi nhánh hoãn. Đo 8 lần bấm: cha render thêm **8**
@@ -1148,15 +1148,15 @@ nhật" — hai điều kiện đều cần, thiếu một thì không tái hi�
 render: số vòng tụt từ ~6.800 xuống 428–433, mà cửa sổ vẫn 109,5ms trong cả ba lượt. Chặn theo
 thời gian. Nếu chặn theo số vòng thì thời gian phải giãn ra ~15 lần.
 
-**5. Đối chiếu CPU với tổng thời gian cửa sổ.** `Performance.getMetrics` cho `TaskDuration`. 742ms so
-với 768ms tính ra từ cửa sổ, và 2.778ms so với 3.110ms ở nhịp còn lại. Hai đường độc lập gặp
-nhau.
+**5. Đối chiếu CPU với tổng thời gian cửa sổ.** `Performance.getMetrics` cho
+`TaskDuration`. 742ms so với 768ms tính ra từ cửa sổ, và 2.778ms so với 3.110ms ở nhịp còn
+lại. Hai đường độc lập gặp nhau.
 
 **6. Ở câu này, đừng tin long task, fps hay trễ lịch.** Đo được 0 long task, 61,3 fps và
 `setTimeout(0)` trễ 4,0ms — **giống hệt** bản đối chứng, trong cùng phép đo mà cha render 112.644
-lần trong 1,5 giây. Mỗi vòng khởi động lại đi qua một ranh giới task nên không vòng nào chạm
-50ms, và trình duyệt vẫn xen được rAF với timer vào giữa. Ba kết quả âm ấy không phải bằng chứng trang lành — nó
-là lý do chế độ hỏng này sống được nhiều tháng.
+lần trong 1,5 giây. Mỗi vòng khởi động lại đi qua một ranh giới task nên không vòng nào chạm 50ms,
+và trình duyệt vẫn xen được rAF với timer vào giữa. Ba kết quả âm ấy không phải bằng chứng trang
+lành — nó là lý do chế độ hỏng này sống được nhiều tháng.
 
 ### Cách sửa
 
@@ -1290,8 +1290,9 @@ nào mất 930ms, vậy 930ms ấy nằm ở đại lượng nào của tab Timi
 
 ### Thực sự đang xảy ra gì
 
-Di chuột không phát request nào. `rootMargin` 2.000px làm cả 60 liên kết vào tầm nhìn cùng lúc,
-nên 60 `import()` vào hàng đợi trong 1,2ms. Ba dòng được rê chuột chỉ là thứ người sửa nhớ mình đã làm.
+Di chuột không phát request nào. `rootMargin` 2.000px làm cả 60 liên kết vào tầm nhìn
+cùng lúc, nên 60 `import()` vào hàng đợi trong 1,2ms. Ba dòng được rê chuột chỉ là thứ
+người sửa nhớ mình đã làm.
 
 Chi phí không phải byte — 177.000 byte qua loopback là vài mili giây. Chi phí là
 **giây-kết-nối**. Một lượt đi về của chunk đo được **152,6ms** (150ms server + 2,6ms đường
@@ -1367,11 +1368,14 @@ Tải trước **có điều kiện**, và điều kiện phải gọi tên đư
 type Mang = { saveData?: boolean; effectiveType?: string };
 const dangBay = { n: 0 };
 const hangCho: (() => void)[] = [];
+const daNhan = new Set<string>();
 
 export function LienKet({ toi, chunk, children }: Props) {
   const taiTruoc = useCallback(() => {
     const m = (navigator as Navigator & { connection?: Mang }).connection;
     if (m?.saveData || /2g/.test(m?.effectiveType ?? '')) return;   // điều kiện mạng
+    if (daNhan.has(chunk)) return;                                  // rê qua lại không cộng dồn
+    daNhan.add(chunk);
     const chay = () => {
       dangBay.n++;
       const l = document.createElement('link');
@@ -1424,6 +1428,9 @@ bấm sau đó vẫn chưa tải trước. Trần là điều kiện thứ ba, k
   hoặc bỏ hẳn.
 - 12,6–24,2ms là số đo được, không phải bảo đảm. Chặn trên đúng của `<link rel="prefetch">` là
   một lượt đi về đầy đủ — **152,6ms** ở đây — và đó mới là con số để thiết kế.
+- Hàng đợi trong bản vá đứng trên `onload`/`onerror` của thẻ `<link>`. Trình duyệt nào không bắn
+  hai sự kiện ấy cho `rel=prefetch` thì `dangBay.n` không bao giờ giảm và hàng đợi tắc sau hai
+  lượt đầu; cần thì kèm một hẹn giờ nhả chỗ.
 
 ### Câu đào sâu
 
@@ -1797,7 +1804,8 @@ xuống 153.156 byte**.
 let dangCho = null;                                    // danh-muc.js
 export function taiDanhMuc() {
   dangCho ??= fetch('/danh-muc-2026.09.json')
-    .then(r => { if (!r.ok) throw new Error(`danh mục ${r.status}`); return r.json(); });
+    .then(r => { if (!r.ok) throw new Error(`danh mục ${r.status}`); return r.json(); })
+    .catch(e => { dangCho = null; throw e; });          // nhả ô nhớ, đừng giữ lần hỏng
   return dangCho;
 }
 ```
@@ -1882,6 +1890,10 @@ phiên. Trên máy để bàn là món hời; trên điện thoại 2GB mở s�
 - "Vì sao analyzer báo file JSON nhỏ hơn chính nó trên đĩa?" Chỗ hay gãy: nghĩ bundler chép nguyên
   văn. Nó biến JSON thành mã JS rồi minify bỏ nháy quanh khoá — 84.982 byte, và đúng phần ấy quay
   lại thành 418ms khi dữ liệu được tải rời không nén.
+- "`dangCho ??= fetch(...)` nhớ được gì?" Chỗ hay gãy: chỉ nghĩ tới lần gọi thành công. `??=` nhớ
+  cả promise bị **từ chối**, nên một 404 hay một timeout khoá màn hình địa chỉ suốt phiên: mọi lần
+  gọi lại `taiDanhMuc()` nhận đúng promise hỏng ấy và không request nào được phát nữa. Ô nhớ phải
+  được nhả trong `.catch` rồi ném tiếp — thử lại là quyền của chỗ gọi, không phải của ô nhớ.
 - "Tách thành chunk lazy thì 58,5ms đi đâu?" Chỗ hay gãy: coi tách chunk là xoá chi phí. Nó dời chi
   phí sang lúc bấm, sang một chỉ số đo lúc tương tác.
 
