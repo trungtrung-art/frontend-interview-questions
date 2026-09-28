@@ -1037,3 +1037,206 @@ suốt quãng chờ — ở bản hỏng là hơn 6 giây.
 - `CDH-03-06` — cùng chủ đề khoá cache quyết định request có đi tới server hay không; ở đó service
   worker trả, ở đây disk cache trả.
 - Câu 57 và Câu 85 trong giáo án.
+
+## CDH-04-06: Tab lazy đứng nguyên số liệu cũ suốt 3 giây, Network chỉ có đúng một request cho chunk, và `startTransition` biến 110ms thành vĩnh viễn
+
+### Tình huống
+
+Dashboard theo dõi, React 18.3.1, esbuild `--splitting`. Bảng điều khiển có ba tab, tab chi tiết
+tách chunk riêng:
+
+```tsx
+function BangDieuKhien({ nguon }: { nguon: NguonSoLieu }) {
+  const [tab, setTab] = useState('tong-quan');
+  const [soLieu, setSoLieu] = useState(nguon.hienTai());
+  const TabChiTiet = lazy(() => import('./tab-chi-tiet'));
+
+  useEffect(() => nguon.dangKy(setSoLieu), [nguon]);   // socket đẩy ~10 bản tin/giây
+
+  return (
+    <>
+      <Header soLieu={soLieu} />
+      {tab === 'chi-tiet'
+        ? <Suspense fallback={<DangTai />}><TabChiTiet soLieu={soLieu} /></Suspense>
+        : <TabTongQuan soLieu={soLieu} />}
+    </>
+  );
+}
+```
+
+Bản build: bundle chính **135.528** byte, chunk chung **7.376** byte, chunk `tab-chi-tiet`
+**31.112** byte.
+
+Người dùng báo: mở tab chi tiết thì số liệu trong tab **đứng im**, còn `Header` cùng trang vẫn
+chạy. Ngắt socket thì tab nhảy thẳng tới bản tin mới nhất. Máy nóng, quạt chạy.
+
+Người sửa mở Network trước, nghi chunk 31.112 byte bị tải lại mỗi bản tin. Network có **đúng
+một** request cho chunk ấy, từ lúc mở tab tới lúc đóng trang; đếm ba lượt vẫn là 1. Thân module
+chunk ấy chạy **1** lần. Long task ≥50ms: **0** cái. Khung hình **61,3** fps, `setTimeout(0)` trễ
+trung vị **4,0ms** — bằng đúng bản không hỏng.
+
+### Câu hỏi
+
+Không request nào lặp, không long task, không tụt khung, mà tab vẫn đứng — vậy cái gì đứng? Vì
+sao bấm nút trên trang thì tab cập nhật ngay, còn bản tin từ socket thì không? Và vì sao bọc cập
+nhật vào `startTransition` lại làm cả trang ngừng cập nhật hẳn?
+
+### Thực sự đang xảy ra gì
+
+`lazy()` trả về một object mới mỗi lần gọi, `_status = -1`. Gọi trong thân render nghĩa là mỗi
+lần `BangDieuKhien` render lại, `TabChiTiet` là một object khác chưa khởi tạo. React render nó →
+`lazyInitializer` gọi `import()` → module đã nằm trong module map của trình duyệt nên promise
+resolve ở microtask kế tiếp, nhưng **vẫn là promise** → boundary treo.
+
+Chỗ quyết định nằm ngay sau đó. Boundary đã có nội dung sống trên màn và cập nhật này không gấp,
+nên React đi nhánh `RootSuspendedWithDelay`: hoãn commit fallback thêm `jnd(đã trôi) - đã trôi`
+ms. `jnd` trả **120** cho mọi giá trị dưới 120.
+
+Trước khi hẹn giờ ấy nổ thì promise của `import()` resolve, `pingSuspendedRoot` chạy, và ở đó:
+
+```js
+if (workInProgressRootExitStatus === RootSuspendedWithDelay || /* … */ false) {
+  prepareFreshStack(root, NoLanes);   // Restart from the root.
+}
+```
+
+Khởi động lại **từ gốc**. `BangDieuKhien` render lại, sinh một `TabChiTiet` mới, treo lại, ping
+lại, khởi động lại. Vòng này chỉ dừng khi hẹn giờ 120ms nổ và commit.
+
+| đại lượng | đo được | nhân ra từ |
+|---|---|---|
+| cửa sổ khởi động lại, mỗi lần đổi state | 109,5 · 109,7 · 109,8ms | `jnd` = 120 trừ ~10ms đã trôi tới lần treo đầu |
+| số lần cha render trong một cửa sổ | 6.241–7.333 | 109,7ms chia ~16µs mỗi vòng |
+| cùng thế, mỗi render đắt thêm 0,2ms | 428 · 428 · 433 lần, **vẫn 109,5ms** | cửa sổ chặn theo thời gian, không theo số vòng |
+| 7 lần đổi state cách nhau 400ms | 50.916 render · CPU task **742ms** | 7 × 109,7 = 768ms bão → 742/768 = 97% CPU |
+| 30 lần đổi state cách nhau 100ms | 264.717 render · CPU task **2.778ms** | bão nối liền 3.000 + 110 = 3.110ms → 89% CPU |
+| giá trị prop con hiển thị được | 8/8 ở nhịp 400ms · **1/30** ở nhịp 100ms | 100ms < 109,7ms |
+| request cho chunk 31.112 byte | 1, ở mọi biến thể và mọi kịch bản | module map khoá theo URL đã phân giải |
+
+Hai nhịp cập nhật đi từ hai bộ số khác nhau mà cho cùng một tỉ lệ chiếm CPU, 97% và 89%. Cửa sổ
+là thật.
+
+Dòng áp chót là chỗ người dùng nhìn thấy. Bản tin cách nhau 100ms, cửa sổ 109,7ms — bản tin sau
+tới trước khi hẹn giờ nổ và đặt lại cả chu trình, nên boundary **không bao giờ commit** nội dung
+mới. Con thấy đúng một giá trị trong 30 bản tin; ngắt socket thì cửa sổ cuối chạy hết và con nhảy
+tới bản tin thứ 30. Không unmount, không mất state: đo `mount 1 / unmount 0` và ô nhập của con giữ
+nguyên chữ người dùng đã gõ suốt cả kịch bản.
+
+Vì sao bấm nút thì không hỏng: `setState` trong `onClick` đi `SyncLane`, React buộc phải commit
+đồng bộ nên nó commit fallback luôn thay vì đi nhánh hoãn. Đo 8 lần bấm: cha render thêm **8**
+lần. Cùng bản build, gọi `setState` trong `setTimeout` — ngoài hệ sự kiện, `DefaultLane` —
+**50.916**.
+
+### Cách chứng minh
+
+**1. Đếm request cho chunk, rồi đếm số lần thân module chunk chạy** — một biến đếm ở đầu file
+module lazy là đủ. Hai số này phân định "tải lại chunk" với "dựng lại component": cả hai ra **1**,
+nên mọi giả thuyết về byte và về cache bị loại ngay từ bước đầu. `import()` lần thứ hai cùng một
+URL trả về từ module map, không có request nào.
+
+**2. Đếm số lần thân component cha chạy** bằng một biến đếm trong thân render. 7 lần đổi state ra
+50.916 là xong — không cần Profiler, không cần flame chart.
+
+**3. Đổi đường kích hoạt, giữ nguyên build.** Cùng một bundle, đổi state từ `onClick` rồi từ
+`setTimeout`: 8 so với 50.916. Bước này phân định "lazy trong thân render" với "lane của cập
+nhật" — hai điều kiện đều cần, thiếu một thì không tái hiện được.
+
+**4. Làm mỗi render đắt lên để biết cửa sổ chặn theo cái gì.** Thêm 0,2ms công việc vào thân
+render: số vòng tụt từ ~6.800 xuống 428–433, mà cửa sổ vẫn 109,5ms trong cả ba lượt. Chặn theo
+thời gian. Nếu chặn theo số vòng thì thời gian phải giãn ra ~15 lần.
+
+**5. Đối chiếu CPU với thời gian cơn bão.** `Performance.getMetrics` cho `TaskDuration`. 742ms so
+với 768ms tính ra từ cửa sổ, và 2.778ms so với 3.110ms ở nhịp còn lại. Hai đường độc lập gặp
+nhau.
+
+**6. Ở câu này, đừng tin long task, fps hay trễ lịch.** Đo được 0 long task, 61,3 fps và
+`setTimeout(0)` trễ 4,0ms — **giống hệt** bản đối chứng, trong cùng phép đo mà cha render 112.644
+lần trong 1,5 giây. Mỗi vòng khởi động lại đi qua một ranh giới task nên không vòng nào chạm 50ms, và trình
+duyệt vẫn xen được rAF với timer vào giữa. Ba kết quả âm ấy không phải bằng chứng trang lành — nó
+là lý do chế độ hỏng này sống được nhiều tháng.
+
+### Cách sửa
+
+Đưa `lazy()` ra phạm vi module. Một dòng, đổi chỗ.
+
+```tsx
+const TabChiTiet = lazy(() => import('./tab-chi-tiet'));
+
+export function BangDieuKhien({ nguon }: { nguon: NguonSoLieu }) {
+  // … phần còn lại không đổi
+}
+```
+
+Đo lại đúng kịch bản: 7 lần đổi state → cha render thêm **7** lần, CPU task **0,029s** thay vì
+0,742s (bớt 25,6 lần), đủ 8/8 giá trị. Nhịp 100ms: 30 lần đổi state → 30 render, 0,054s, đủ 30/30.
+
+Nếu đường import phụ thuộc biến, giữ bảng tra ở phạm vi module:
+
+```tsx
+const TAB = {
+  'chi-tiet': lazy(() => import('./tab-chi-tiet')),
+  'lich-su': lazy(() => import('./tab-lich-su')),
+} as const;
+```
+
+Luật chung: đừng **tạo** component trong thân render. `lazy`, `memo`, `forwardRef`,
+`styled(...)`, một `function` viết lồng — tất cả sinh danh tính mới mỗi render, và `lazy` là cái
+duy nhất trong nhóm vừa sinh danh tính mới vừa treo boundary.
+
+### Vì sao cách sửa hiển nhiên lại sai
+
+**Bọc cập nhật vào `startTransition`.** Đây là bản vá được khuyên đúng cho triệu chứng "Suspense
+thay nội dung sống bằng spinner", và nó làm hỏng nặng hơn hẳn. Với transition, React không hẹn
+giờ nữa — nó hoãn **vô hạn** để chờ dữ liệu, còn ping vẫn khởi động lại từ gốc. Đo: **đúng một**
+lần đổi state rồi để yên 12 giây cho **1.144.735** lần render và vẫn đang chạy, CPU task 2,85s
+trong 3,5s, và cả cha lẫn con đứng ở giá trị cũ mãi mãi. Không có transition thì cùng phép đo cho
+6.241 render rồi dừng, cả cha lẫn con cập nhật xong.
+
+**Bọc `useMemo` quanh `lazy()`.** Với `[]` thì đúng: fallback render 1 lần thay vì 11 qua 10 lần
+đổi state. Nhưng nó không phải hợp đồng — `useMemo` là gợi ý, React được phép bỏ cache — và nó vỡ
+ngay khi có ai thêm một dependency. Đo với `[boLoc]`: **9.008** lần render fallback mỗi lần đổi
+state, đúng cùng bậc với 8.824 của bản gọi thẳng trong thân render. Cùng một cơn bão, chỉ chuyển
+điều kiện kích hoạt từ "mỗi lần render" sang "mỗi lần dependency đổi".
+
+**Bọc `React.memo` cho tab chi tiết.** Không chạm được vào chỗ hỏng: vòng lặp nằm ở thân
+`BangDieuKhien`, và trong cơn bão thì con còn không được render — cái render là fallback.
+
+**Thêm `key` vào `Suspense` cho nó dựng lại dứt điểm.** Đổi chế độ hỏng chứ không xoá: con **thật
+sự** unmount mỗi lần đổi state, nên mất state của cây con — đúng thứ bản hiện tại tình cờ không
+mất.
+
+### Đánh đổi
+
+- Cửa sổ 120ms là hằng số nội bộ của React 18, không phải hợp đồng công bố. 109,7ms dùng để nhận
+  ra chế độ hỏng, không dùng để thiết kế bản vá.
+- Hai điều kiện phải gặp nhau mới hỏng: `lazy` trong thân render, **và** cập nhật đến từ ngoài hệ
+  sự kiện. Nên bấm tay qua giao diện sẽ không tái hiện được. Kịch bản kiểm phải đẩy state từ
+  timer, socket hoặc store, không phải từ `click()`.
+- Bảng `lazy` ở phạm vi module không nhận khoá tính lúc chạy. Cần đường import động thật thì phải
+  có một `Map` cache ở phạm vi module, và chính cái `Map` ấy là thứ phải xoá khi deploy.
+- `lazy` ở phạm vi module giữ object ấy suốt đời app — vài trăm byte, và chunk vẫn chỉ tải khi
+  tab được mở lần đầu.
+
+### Câu đào sâu
+
+- "Network chỉ một request, long task 0, fps 61,3 — ba dụng cụ đều sạch. Phát hiện bằng gì?" Chỗ
+  hay gãy: coi ba kết quả âm ấy là bằng chứng trang lành. Đại lượng phát hiện được là số lần thân
+  component chạy — phải tự đặt biến đếm, hoặc xem cột render count của React Profiler. Đường thứ
+  hai là `TaskDuration` của `Performance.getMetrics`: 2,778s trong 3,5s thì không lời giải thích
+  lành nào đứng được.
+- "Vì sao bấm nút không tái hiện được, mà socket thì có?" Chỗ hay gãy: kết luận "hiện tượng thất
+  thường". Nó tất định: `onClick` cho `SyncLane`, React phải commit đồng bộ nên commit fallback
+  ngay và không vào nhánh hoãn; `setTimeout`, promise, socket, store bên ngoài đều cho
+  `DefaultLane`, và chỉ nhánh hoãn mới sinh vòng khởi động lại. 8 so với 50.916, cùng một bundle.
+- "Bọc `startTransition` thì đỡ hay nặng thêm?" Chỗ hay gãy: suy từ mục đích của API. Đo thì
+  ngược hẳn — nó bỏ luôn cái hẹn giờ vốn đang chấm dứt cơn bão, nên 110ms thành vĩnh viễn.
+
+### Nối với
+
+- `CDH-04-03` — cùng đứng trên `import()` động và chunk tách rời, ngược chiều nhau: ở đó chunk
+  tải thật và nhiều hơn cần thiết, ở đây chunk tải đúng một lần và chỗ hỏng nằm hẳn trong React.
+- `CDH-01-07` — `memo` không cứu được re-render; ở đây `useMemo` cũng không, và vì cùng một lý do:
+  bọc cache quanh một giá trị không sửa được chuyện danh tính của nó là thứ điều khiển cây.
+- `CDH-03-06` — chế độ hỏng kế tiếp nếu chuyển sang `Map` cache ở phạm vi module cho đường import
+  động.
+- Câu 88 và Câu 31 trong giáo án.
