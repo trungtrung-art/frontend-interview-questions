@@ -1101,24 +1101,27 @@ if (workInProgressRootExitStatus === RootSuspendedWithDelay || /* … */ false) 
 ```
 
 Khởi động lại **từ gốc**. `BangDieuKhien` render lại, sinh một `TabChiTiet` mới, treo lại, ping
-lại, khởi động lại. Vòng này chỉ dừng khi hẹn giờ 120ms nổ và commit.
+lại, khởi động lại. Hẹn giờ không phải thứ kết thúc vòng này: `prepareFreshStack` **huỷ**
+`root.timeoutHandle` ở đầu mỗi lượt (`// … cancel the timeout.`), nên nó không bao giờ nổ. Vòng
+dừng ở ngưỡng bên cạnh: React chỉ đi nhánh hoãn khi `_msUntilTimeout = jnd(đã trôi) − đã trôi`
+còn **> 10**. Đã trôi chạm 110ms thì 120 − 110 = 10, nhánh hoãn bị bỏ và React `commitRoot` thẳng.
 
 | đại lượng | đo được | nhân ra từ |
 |---|---|---|
-| cửa sổ khởi động lại, mỗi lần đổi state | 109,5 · 109,7 · 109,8ms | `jnd` = 120 trừ ~10ms đã trôi tới lần treo đầu |
+| cửa sổ khởi động lại, mỗi lần đổi state | 109,5 · 109,7 · 109,8ms | ngưỡng `_msUntilTimeout > 10`: `jnd` trả 120, nên 120 − đã trôi tụt xuống 10 ở mốc 110ms |
 | số lần cha render trong một cửa sổ | 6.241–7.333 | 109,7ms chia ~16µs mỗi vòng |
 | cùng thế, mỗi render đắt thêm 0,2ms | 428 · 428 · 433 lần, **vẫn 109,5ms** | cửa sổ chặn theo thời gian, không theo số vòng |
-| 7 lần đổi state cách nhau 400ms | 50.916 render · CPU task **742ms** | 7 × 109,7 = 768ms bão → 742/768 = 97% CPU |
-| 30 lần đổi state cách nhau 100ms | 264.717 render · CPU task **2.778ms** | bão nối liền 3.000 + 110 = 3.110ms → 89% CPU |
+| 7 lần đổi state cách nhau 400ms | 50.916 render · CPU task **742ms** | 7 × 109,7 = 768ms cửa sổ → 742/768 = 97% CPU |
+| 30 lần đổi state cách nhau 100ms | 264.717 render · CPU task **2.778ms** | cửa sổ nối liền 3.000 + 110 = 3.110ms → 89% CPU |
 | giá trị prop con hiển thị được | 8/8 ở nhịp 400ms · **1/30** ở nhịp 100ms | 100ms < 109,7ms |
 | request cho chunk 31.112 byte | 1, ở mọi biến thể và mọi kịch bản | module map khoá theo URL đã phân giải |
 
 Hai nhịp cập nhật đi từ hai bộ số khác nhau mà cho cùng một tỉ lệ chiếm CPU, 97% và 89%. Cửa sổ
 là thật.
 
-Dòng áp chót là chỗ người dùng nhìn thấy. Bản tin cách nhau 100ms, cửa sổ 109,7ms — bản tin sau
-tới trước khi hẹn giờ nổ và đặt lại cả chu trình, nên boundary **không bao giờ commit** nội dung
-mới. Con thấy đúng một giá trị trong 30 bản tin; ngắt socket thì cửa sổ cuối chạy hết và con nhảy
+Dòng áp chót là chỗ người dùng nhìn thấy. Bản tin cách nhau 100ms, cửa sổ 109,7ms — "đã trôi"
+đếm từ event time của cập nhật mới nhất, nên bản tin sau đặt lại mốc trước khi nó kịp chạm 110ms
+và boundary **không bao giờ commit** nội dung mới. Con thấy đúng một giá trị trong 30 bản tin; ngắt socket thì cửa sổ cuối chạy hết và con nhảy
 tới bản tin thứ 30. Không unmount, không mất state: đo `mount 1 / unmount 0` và ô nhập của con giữ
 nguyên chữ người dùng đã gõ suốt cả kịch bản.
 
@@ -1145,14 +1148,14 @@ nhật" — hai điều kiện đều cần, thiếu một thì không tái hi�
 render: số vòng tụt từ ~6.800 xuống 428–433, mà cửa sổ vẫn 109,5ms trong cả ba lượt. Chặn theo
 thời gian. Nếu chặn theo số vòng thì thời gian phải giãn ra ~15 lần.
 
-**5. Đối chiếu CPU với thời gian cơn bão.** `Performance.getMetrics` cho `TaskDuration`. 742ms so
+**5. Đối chiếu CPU với tổng thời gian cửa sổ.** `Performance.getMetrics` cho `TaskDuration`. 742ms so
 với 768ms tính ra từ cửa sổ, và 2.778ms so với 3.110ms ở nhịp còn lại. Hai đường độc lập gặp
 nhau.
 
 **6. Ở câu này, đừng tin long task, fps hay trễ lịch.** Đo được 0 long task, 61,3 fps và
 `setTimeout(0)` trễ 4,0ms — **giống hệt** bản đối chứng, trong cùng phép đo mà cha render 112.644
-lần trong 1,5 giây. Mỗi vòng khởi động lại đi qua một ranh giới task nên không vòng nào chạm 50ms, và trình
-duyệt vẫn xen được rAF với timer vào giữa. Ba kết quả âm ấy không phải bằng chứng trang lành — nó
+lần trong 1,5 giây. Mỗi vòng khởi động lại đi qua một ranh giới task nên không vòng nào chạm
+50ms, và trình duyệt vẫn xen được rAF với timer vào giữa. Ba kết quả âm ấy không phải bằng chứng trang lành — nó
 là lý do chế độ hỏng này sống được nhiều tháng.
 
 ### Cách sửa
@@ -1195,20 +1198,23 @@ trong 3,5s, và cả cha lẫn con đứng ở giá trị cũ mãi mãi. Không 
 **Bọc `useMemo` quanh `lazy()`.** Với `[]` thì đúng: fallback render 1 lần thay vì 11 qua 10 lần
 đổi state. Nhưng nó không phải hợp đồng — `useMemo` là gợi ý, React được phép bỏ cache — và nó vỡ
 ngay khi có ai thêm một dependency. Đo với `[boLoc]`: **9.008** lần render fallback mỗi lần đổi
-state, đúng cùng bậc với 8.824 của bản gọi thẳng trong thân render. Cùng một cơn bão, chỉ chuyển
+state, đúng cùng bậc với 8.824 của bản gọi thẳng trong thân render. Cùng một vòng lặp, chỉ chuyển
 điều kiện kích hoạt từ "mỗi lần render" sang "mỗi lần dependency đổi".
 
 **Bọc `React.memo` cho tab chi tiết.** Không chạm được vào chỗ hỏng: vòng lặp nằm ở thân
-`BangDieuKhien`, và trong cơn bão thì con còn không được render — cái render là fallback.
+`BangDieuKhien`, và trong cửa sổ ấy thì con còn không được render — cái render là fallback.
 
-**Thêm `key` vào `Suspense` cho nó dựng lại dứt điểm.** Đổi chế độ hỏng chứ không xoá: con **thật
-sự** unmount mỗi lần đổi state, nên mất state của cây con — đúng thứ bản hiện tại tình cờ không
-mất.
+**Thêm `key` vào `Suspense` cho nó dựng lại dứt điểm.** Khoá hằng thì không đổi gì; chỉ khi khoá
+lấy từ dữ liệu đang đổi nó mới cắn, và khi ấy nó đổi chế độ hỏng chứ không xoá: con **thật sự**
+unmount mỗi lần đổi state, nên mất state của cây con — đúng thứ bản hiện tại tình cờ không mất.
 
 ### Đánh đổi
 
 - Cửa sổ 120ms là hằng số nội bộ của React 18, không phải hợp đồng công bố. 109,7ms dùng để nhận
-  ra chế độ hỏng, không dùng để thiết kế bản vá.
+  ra chế độ hỏng, không dùng để thiết kế bản vá. Hằng số đổi thì **triệu chứng** đổi theo: vòng
+  lặp ngắn hơn nhịp cập nhật thì con chỉ trễ chứ không đứng, nên cả "1/30 ở nhịp 100ms" lẫn "đứng
+  nguyên 3 giây" ở tiêu đề đều treo vào 120. Dấu hiệu bền là **số lần thân component chạy** —
+  50.916 cho 7 lần đổi state thì hằng số nào cũng là hỏng.
 - Hai điều kiện phải gặp nhau mới hỏng: `lazy` trong thân render, **và** cập nhật đến từ ngoài hệ
   sự kiện. Nên bấm tay qua giao diện sẽ không tái hiện được. Kịch bản kiểm phải đẩy state từ
   timer, socket hoặc store, không phải từ `click()`.
@@ -1229,7 +1235,8 @@ mất.
   ngay và không vào nhánh hoãn; `setTimeout`, promise, socket, store bên ngoài đều cho
   `DefaultLane`, và chỉ nhánh hoãn mới sinh vòng khởi động lại. 8 so với 50.916, cùng một bundle.
 - "Bọc `startTransition` thì đỡ hay nặng thêm?" Chỗ hay gãy: suy từ mục đích của API. Đo thì
-  ngược hẳn — nó bỏ luôn cái hẹn giờ vốn đang chấm dứt cơn bão, nên 110ms thành vĩnh viễn.
+  ngược hẳn — `includesOnlyTransitions` cho React thoát trước cả nhánh hẹn giờ, nên cái ngưỡng
+  10ms vốn đang chấm dứt vòng lặp không còn được xét, và 110ms thành vĩnh viễn.
 
 ### Nối với
 
