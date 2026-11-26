@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import MiniSearch from 'minisearch';
-import type { AreaOut, GlossaryOut, QuestionOut, RenderedLang } from '../../shared/content-types';
+import { laDeBai, type AreaOut, type GlossaryOut, type QuestionOut, type RenderedLang } from '../../shared/content-types';
 import { SEARCH_OPTIONS, type SearchDoc } from '../../shared/search-options';
 import { renderBlock } from './render';
 import { parseEvidence } from './rules/evidence';
@@ -32,8 +32,14 @@ function htmlToText(html: string): string {
     .trim();
 }
 
-function plainText(l: RenderedLang): string {
-  return htmlToText(l.sections.map((s) => s.html.replace(/<pre class="mermaid">[\s\S]*?<\/pre>/g, ' ')).join(' '));
+/** Văn bản của phần đề bài (deBai = true) hoặc phần đáp án (deBai = false), bỏ sơ đồ. */
+function sectionText(l: RenderedLang, deBai: boolean): string {
+  return htmlToText(
+    l.sections
+      .filter((s) => laDeBai(s.key) === deBai)
+      .map((s) => s.html.replace(/<pre class="mermaid">[\s\S]*?<\/pre>/g, ' '))
+      .join(' '),
+  );
 }
 
 /** Chỉ gọi sau khi validateQuestions() không trả lỗi nào. */
@@ -91,10 +97,12 @@ export function generate(parsedQuestions: ParsedQuestion[], ctx: RuleContext): C
       id: q.id,
       mang: q.mang,
       tieuDeVi: htmlToText(q.vi.tieuDe),
-      noiDungVi: plainText(q.vi),
       tieuDeEn: htmlToText(q.en.tieuDe),
-      noiDungEn: plainText(q.en),
+      deBaiVi: sectionText(q.vi, true),
+      deBaiEn: sectionText(q.en, true),
       tags: q.tags.join(' '),
+      dapAnVi: sectionText(q.vi, false),
+      dapAnEn: sectionText(q.en, false),
     })),
   );
 

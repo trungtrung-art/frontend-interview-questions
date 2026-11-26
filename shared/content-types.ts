@@ -67,3 +67,10 @@ export interface AreaOut {
   tang: Tang;
   thuTu: number;
 }
+
+/** Các mục được hiện trước khi bấm "Hiện đáp án" và được tìm mặc định. */
+export const SECTIONS_DE_BAI: readonly SectionKey[] = ['tinh-huong', 'cau-hoi'];
+
+export function laDeBai(key: SectionKey): boolean {
+  return SECTIONS_DE_BAI.includes(key);
+}

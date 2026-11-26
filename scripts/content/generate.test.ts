@@ -1,6 +1,6 @@
 import MiniSearch from 'minisearch';
 import { describe, expect, it } from 'vitest';
-import { SEARCH_OPTIONS } from '../../shared/search-options';
+import { FIELDS_DE_BAI, FIELDS_TAT_CA, SEARCH_OPTIONS } from '../../shared/search-options';
 import { byCodePoint, generate } from './generate';
 import { ctx, parsed } from './test-helpers';
 
@@ -58,5 +58,17 @@ describe('generate', () => {
     const mini = MiniSearch.loadJSON(bundle.searchIndex, SEARCH_OPTIONS);
     expect(mini.search('tieu de mau').map((r) => r.id)).toEqual(['mau-01']);
     expect(mini.search('measure').map((r) => r.id)).toEqual(['mau-01']);
+  });
+
+  it('tách trường đề bài và đáp án: mặc định của app không lộ đáp án', () => {
+    const mini = MiniSearch.loadJSON(bundle.searchIndex, SEARCH_OPTIONS);
+    const deBai = { fields: [...FIELDS_DE_BAI] };
+    const tatCa = { fields: [...FIELDS_TAT_CA] };
+    // "useMemo" chỉ có trong mục Bẫy (phần đáp án)
+    expect(mini.search('usememo', deBai)).toEqual([]);
+    expect(mini.search('usememo', tatCa).map((r) => r.id)).toEqual(['mau-01']);
+    // "Bạn làm gì?" nằm trong mục Câu hỏi, "Sample title" là tiêu đề tiếng Anh
+    expect(mini.search('ban lam gi', deBai).map((r) => r.id)).toEqual(['mau-01']);
+    expect(mini.search('sample', deBai).map((r) => r.id)).toEqual(['mau-01']);
   });
 });
