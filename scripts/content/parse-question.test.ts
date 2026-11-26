@@ -58,3 +58,26 @@ describe('parseQuestion', () => {
     expect(question.frontmatter.id).toBe('mau-01');
   });
 });
+
+describe('parseQuestion: bổ sung', () => {
+  it('quên đóng khối :::en thì báo khối bị bỏ quên và vẫn mở khối kế tiếp', () => {
+    const md = validMd().replace(/:::\n(\n*:::bang-chung)/, '$1');
+    const { question, errors } = parseQuestion(VALID_FILE, md);
+    expect(errors.map((e) => e.message)).toContainEqual(
+      expect.stringMatching(/^Khối :::en \(mở ở dòng \d+\) chưa đóng bằng ::: trước khi mở :::bang-chung$/),
+    );
+    expect(errors.every((e) => e.rule === 'cu-phap')).toBe(true);
+    expect(question.blocks['bang-chung']).toBeDefined();
+  });
+
+  it('fence ~~~ chứa ::: không làm đóng khối', () => {
+    const md = validMd().replace('Đo trước.', 'Đo trước.\n~~~text\n:::\n~~~');
+    expect(parseQuestion(VALID_FILE, md).errors).toEqual([]);
+  });
+
+  it('văn bản NFD được chuẩn hoá về NFC', () => {
+    const nfd = parseQuestion(VALID_FILE, validMd().normalize('NFD'));
+    expect(nfd.errors).toEqual([]);
+    expect(nfd.question.blocks.vi?.content).toBe(parseQuestion(VALID_FILE, validMd()).question.blocks.vi?.content);
+  });
+});

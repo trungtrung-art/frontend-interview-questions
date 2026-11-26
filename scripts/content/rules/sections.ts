@@ -29,6 +29,19 @@ export const sectionsRule: Rule = (q) => {
       }
     }
 
+    const h1Head = hs.find((h) => h.level === 1);
+    const firstH2 = hs.find((h) => h.level === 2);
+    const from = h1Head ? h1Head.end : 0;
+    const stray = /\S/.exec(b.content.slice(from, firstH2 ? firstH2.index : b.content.length));
+    if (stray) {
+      errors.push({
+        file: q.file,
+        line: lineAt(b.content, from + stray.index, b.startLine),
+        rule: 'muc',
+        message: `Khối ${lang} có nội dung trước mục ## đầu tiên — nội dung này sẽ bị bỏ khi render`,
+      });
+    }
+
     const actual = hs.filter((h) => h.level === 2).map((h) => h.text);
     const expected = HEADINGS[lang];
     if (actual.join('\n') !== expected.join('\n')) {

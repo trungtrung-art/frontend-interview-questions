@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+z.config(z.locales.vi());
+
 export const TangSchema = z.enum(['sau', 'vung', 'khai-niem']);
 
 export const FrontmatterSchema = z.object({
@@ -56,5 +58,5 @@ export type Evidence = z.infer<typeof EvidenceSchema>;
 
 /** Gộp các lỗi zod thành một dòng dễ đọc. */
 export function formatIssues(err: z.ZodError): string {
-  return err.issues.map((i) => `${i.path.join('.') || '(gốc)'}: ${i.message}`).join('; ');
+  return err.issues.map((i) => `${i.path.length ? `${i.path.join('.')}: ` : ''}${i.message}`).join('; ');
 }

@@ -176,12 +176,13 @@ Bước này viết bằng TypeScript và chạy bằng `npm run content`. Lện
 **Kiểm tra.** Có lỗi là dừng build. Thông báo lỗi ghi rõ file, dòng và lý do.
 
 1. Frontmatter hợp lệ: `id` khớp tên file và là duy nhất; `mang` có trong `mang.yaml`; `tang` hợp lệ.
-2. Có đủ hai khối `vi` và `en`. Mỗi khối có đủ 8 mục, đúng thứ tự. Số sơ đồ Mermaid ở hai khối bằng nhau, và mỗi khối có ít nhất một sơ đồ.
+2. Có đủ hai khối `vi` và `en`. Mỗi khối có đủ 8 mục, đúng thứ tự. Số sơ đồ Mermaid ở hai khối bằng nhau, và mỗi khối có ít nhất một sơ đồ. Không được có nội dung giữa tiêu đề # và mục ## đầu tiên.
 3. Mọi `[[thuật ngữ]]` đều có trong `tu-vung.yaml`.
 4. Mọi `{eN}` đều trỏ tới một bằng chứng có thật, và mọi bằng chứng đều được dùng ít nhất một lần.
 5. Bằng chứng `chay` phải có thư mục repro tồn tại, với README đủ ba mục. Bằng chứng `nguon` phải có `url` dạng `https://`.
 6. Mọi id trong `lien-quan` đều tồn tại.
-7. **Quy tắc con số:** câu nào có số kèm đơn vị (ms, s, giây, phút, milliseconds, seconds, minutes, KB/MB/GB, KiB/MiB/GiB, %, phần trăm, percent, req/s, fps — không phân biệt hoa thường) thì phải có `{eN}` trong cùng câu. Câu được ngắt tại `.` `!` `?` (khi theo sau là khoảng trắng) hoặc xuống dòng, nên hãy đặt `{eN}` trước dấu chấm và trước các chữ viết tắt như v.v., e.g. Ngoại lệ là frontmatter và các khối code (gồm cả sơ đồ Mermaid). Quy tắc này là heuristic: nó chặn loại khẳng định dễ bịa nhất là số liệu, chứ không bắt được mọi khẳng định.
+7. **Quy tắc con số:** câu nào có số kèm đơn vị (ms, s, giây, phút, milliseconds, seconds, minutes, KB/MB/GB, KiB/MiB/GiB, %, phần trăm, percent, req/s, fps — không phân biệt hoa thường) thì phải có `{eN}` trong cùng câu. Câu được ngắt tại `.` `!` `?` (khi theo sau là khoảng trắng) hoặc xuống dòng, nên hãy đặt `{eN}` trước dấu chấm và trước các chữ viết tắt như v.v., e.g. Ngoại lệ là frontmatter, dòng tiêu đề (#, ##) và các khối code (gồm cả sơ đồ Mermaid). Quy tắc này là heuristic: nó chặn loại khẳng định dễ bịa nhất là số liệu, chứ không bắt được mọi khẳng định.
+8. Thẻ HTML trong văn xuôi (ngoài code) bị cấm — viết trong backtick.
 
 Kiểm tra link chết bằng request mạng **không** nằm trong build. Việc này chạy thành job CI riêng
 mỗi tuần và chỉ cảnh báo, không chặn build.

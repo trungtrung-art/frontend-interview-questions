@@ -3,14 +3,15 @@ import { ctx, parsed, validMd } from './test-helpers';
 import { evidenceRule } from './rules/evidence';
 import { frontmatterRule } from './rules/frontmatter';
 import { numbersRule } from './rules/numbers';
+import { rawHtmlRule } from './rules/raw-html';
 import { relatedRule } from './rules/related';
 import { sectionsRule } from './rules/sections';
 import { termsRule } from './rules/terms';
 import { RULES, validateQuestions } from './validate';
 
 describe('validateQuestions', () => {
-  it('RULES gồm đủ sáu quy tắc', () => {
-    for (const r of [frontmatterRule, sectionsRule, termsRule, evidenceRule, relatedRule, numbersRule]) {
+  it('RULES gồm đủ bảy quy tắc', () => {
+    for (const r of [frontmatterRule, sectionsRule, termsRule, evidenceRule, relatedRule, numbersRule, rawHtmlRule]) {
       expect(RULES).toContain(r);
     }
   });

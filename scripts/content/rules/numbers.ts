@@ -26,7 +26,7 @@ export const numbersRule: Rule = (q) => {
     for (const m of text.matchAll(NUM_UNIT)) {
       const i = m.index!;
       const lineStart = text.lastIndexOf('\n', i) + 1;
-      if (text.startsWith('#', lineStart)) continue;
+      if (/^#{1,6}[ \t]/.test(text.slice(lineStart, lineStart + 7))) continue;
       const [s, e] = sentenceBounds(text, i, i + m[0].length);
       if (new RegExp(EV_REF_RE.source).test(text.slice(s, e))) continue;
       errors.push({

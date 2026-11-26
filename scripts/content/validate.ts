@@ -1,12 +1,13 @@
 import { evidenceRule } from './rules/evidence';
 import { frontmatterRule } from './rules/frontmatter';
 import { numbersRule } from './rules/numbers';
+import { rawHtmlRule } from './rules/raw-html';
 import { relatedRule } from './rules/related';
 import { sectionsRule } from './rules/sections';
 import { termsRule } from './rules/terms';
 import type { ParsedQuestion, Rule, RuleContext, ValidationError } from './types';
 
-export const RULES: Rule[] = [frontmatterRule, sectionsRule, termsRule, evidenceRule, relatedRule, numbersRule];
+export const RULES: Rule[] = [frontmatterRule, sectionsRule, termsRule, evidenceRule, relatedRule, numbersRule, rawHtmlRule];
 
 export function validateQuestions(questions: ParsedQuestion[], ctx: RuleContext): ValidationError[] {
   const errors: ValidationError[] = [];

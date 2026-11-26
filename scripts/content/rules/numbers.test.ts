@@ -59,3 +59,9 @@ describe('numbersRule', () => {
     expect(run(withProse('Có 2 sao.'))).toEqual([]);
   });
 });
+
+describe('numbersRule: dòng bắt đầu bằng #', () => {
+  it('#1 không phải heading nên vẫn bị kiểm tra', () => {
+    expect(run(withProse('#1 nguyên nhân là 300ms.'))).toHaveLength(1);
+  });
+});

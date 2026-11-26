@@ -43,3 +43,17 @@ describe('sectionsRule', () => {
     expect(errors[0].message).toContain('đúng một tiêu đề #');
   });
 });
+
+describe('sectionsRule: nội dung trước mục đầu', () => {
+  it('báo đoạn nằm giữa # và ## đầu tiên', () => {
+    const errors = run(validMd().replace('# Tiêu đề mẫu\n', '# Tiêu đề mẫu\nĐoạn mở đầu.\n'));
+    expect(errors).toEqual([
+      {
+        file: 'cau-hoi/hieu-nang/mau-01.md',
+        line: 12,
+        rule: 'muc',
+        message: 'Khối vi có nội dung trước mục ## đầu tiên — nội dung này sẽ bị bỏ khi render',
+      },
+    ]);
+  });
+});

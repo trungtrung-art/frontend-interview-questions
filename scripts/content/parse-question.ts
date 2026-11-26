@@ -3,12 +3,13 @@ import type { BlockName, ParsedQuestion, ValidationError } from './types';
 
 const OPEN = /^:::(vi|en|bang-chung)\s*$/;
 const CLOSE = /^:::\s*$/;
+const FENCE_OPEN = /^[ \t]*(`{3,}|~{3,})/;
 
 export function parseQuestion(
   file: string,
   input: string,
 ): { question: ParsedQuestion; errors: ValidationError[] } {
-  const raw = input.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n');
+  const raw = input.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n').normalize('NFC');
   const lines = raw.split('\n');
   const errors: ValidationError[] = [];
   const err = (line: number, message: string) => errors.push({ file, line, rule: 'cu-phap', message });
@@ -35,14 +36,30 @@ export function parseQuestion(
 
   const blocks: ParsedQuestion['blocks'] = {};
   let current: { name: BlockName; openLine: number; buf: string[] } | null = null;
-  let inFence = false;
+  let fence = '';
 
   for (; i < lines.length; i++) {
     const line = lines[i];
     const lineNo = i + 1;
     if (current) {
-      if (/^```/.test(line)) inFence = !inFence;
-      if (!inFence && CLOSE.test(line)) {
+      if (fence) {
+        const c = fence[0] === '`' ? '`' : '~';
+        if (new RegExp(`^[ \\t]*${c}{${fence.length},}[ \\t]*$`).test(line)) fence = '';
+      } else {
+        const f = FENCE_OPEN.exec(line);
+        if (f) fence = f[1];
+      }
+      const open = fence ? null : OPEN.exec(line);
+      if (open) {
+        err(
+          lineNo,
+          `Khối :::${current.name} (mở ở dòng ${current.openLine}) chưa đóng bằng ::: trước khi mở :::${open[1]}`,
+        );
+        blocks[current.name] = { content: current.buf.join('\n'), startLine: current.openLine + 1 };
+        const name = open[1] as BlockName;
+        if (blocks[name]) err(lineNo, `Khối :::${name} xuất hiện hai lần`);
+        current = { name, openLine: lineNo, buf: [] };
+      } else if (!fence && CLOSE.test(line)) {
         blocks[current.name] = { content: current.buf.join('\n'), startLine: current.openLine + 1 };
         current = null;
       } else {
@@ -55,7 +72,7 @@ export function parseQuestion(
       const name = m[1] as BlockName;
       if (blocks[name]) err(lineNo, `Khối :::${name} xuất hiện hai lần`);
       current = { name, openLine: lineNo, buf: [] };
-      inFence = false;
+      fence = '';
     } else if (line.trim() !== '') {
       err(lineNo, 'Nội dung nằm ngoài khối :::vi, :::en, :::bang-chung');
     }
