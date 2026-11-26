@@ -205,7 +205,7 @@ Lý do dùng hash routing: bản một file mở bằng `file://` không dùng �
 | `#/mang/:mang` | Danh sách câu của mảng, lọc theo tầng và trạng thái (chưa học / đến hạn / chắc) |
 | `#/cau/:id` | Đọc câu, ẩn và hiện đáp án, tự chấm, xem bằng chứng, câu liên quan |
 | `#/tu-vung` | Danh sách thuật ngữ và chế độ flashcard |
-| `#/tim?q=` | Tìm kiếm toàn văn cả hai ngôn ngữ |
+| `#/tim?q=` | Tìm kiếm cả hai ngôn ngữ. Mặc định chỉ tìm trong đề bài (tiêu đề, "Tình huống", "Câu hỏi", tags) để không lộ đáp án; có nút "Tìm cả trong đáp án" để mở rộng ra mọi mục. Trạng thái nút nằm trên URL (`&dapAn=1`) |
 | `#/cai-dat` | Ngôn ngữ, sáng/tối, xuất và nhập sao lưu |
 
 ### 6.2 Hành vi chính
