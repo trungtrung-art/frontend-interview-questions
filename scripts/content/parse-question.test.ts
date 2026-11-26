@@ -45,10 +45,10 @@ describe('parseQuestion', () => {
   });
 
   it('bỏ BOM UTF-8 ở đầu file', () => {
-    const { question, errors } = parseQuestion(VALID_FILE, '﻿' + validMd());
+    const { question, errors } = parseQuestion(VALID_FILE, '\uFEFF' + validMd());
     expect(errors).toEqual([]);
     expect(question.frontmatter.id).toBe('mau-01');
-    expect(question.raw.startsWith('﻿')).toBe(false);
+    expect(question.raw.startsWith('\uFEFF')).toBe(false);
   });
 
   it('chấp nhận --- có khoảng trắng cuối dòng', () => {

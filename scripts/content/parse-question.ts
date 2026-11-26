@@ -8,7 +8,7 @@ export function parseQuestion(
   file: string,
   input: string,
 ): { question: ParsedQuestion; errors: ValidationError[] } {
-  const raw = input.replace(/^﻿/, '').replace(/\r\n/g, '\n');
+  const raw = input.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n');
   const lines = raw.split('\n');
   const errors: ValidationError[] = [];
   const err = (line: number, message: string) => errors.push({ file, line, rule: 'cu-phap', message });
