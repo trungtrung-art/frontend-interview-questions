@@ -44,14 +44,18 @@ export function SettingsPage() {
       setThongBao({ loi: true, text: tr('saoLuu.chuaChon') });
       return;
     }
-    // Kiểm tra trước, chỉ ghi kho khi file hợp lệ (spec 6.5)
-    const kq = docSaoLuu(await docText(file));
-    if (!kq.ok) {
-      setThongBao({ loi: true, text: tr('saoLuu.loi', { lyDo: moTaLoi(kq, tr) }) });
-      return;
+    try {
+      // Kiểm tra trước, chỉ ghi kho khi file hợp lệ (spec 6.5)
+      const kq = docSaoLuu(await docText(file));
+      if (!kq.ok) {
+        setThongBao({ loi: true, text: tr('saoLuu.loi', { lyDo: moTaLoi(kq, tr) }) });
+        return;
+      }
+      await thayToanBo(apDungSaoLuu(snapshot(), kq.saoLuu, cheDo));
+      setThongBao({ loi: false, text: tr('saoLuu.daNhap') });
+    } catch {
+      setThongBao({ loi: true, text: tr('saoLuu.loi.doc') });
     }
-    await thayToanBo(apDungSaoLuu(snapshot(), kq.saoLuu, cheDo));
-    setThongBao({ loi: false, text: tr('saoLuu.daNhap') });
   };
 
   return (
@@ -105,7 +109,10 @@ export function SettingsPage() {
         <p>
           <label>
             {tr('saoLuu.chonFile')}{' '}
-            <input type="file" accept="application/json,.json" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+            <input type="file" accept="application/json,.json" onChange={(e) => {
+                setFile(e.target.files?.[0] ?? null);
+                setThongBao(null);
+              }} />
           </label>
         </p>
         <fieldset>

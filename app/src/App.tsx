@@ -4,7 +4,7 @@ import { StorageBanner } from './components/StorageBanner';
 import { TopBar } from './components/TopBar';
 import type { ContentData } from './data/make-content';
 import { toHash, useRoute, type Route } from './lib/router';
-import { ContentProvider } from './state/content';
+import { ContentProvider, useContent } from './state/content';
 import { ProgressProvider, useProgress } from './state/progress';
 import { useI18n } from './state/use-i18n';
 import type { ProgressStore } from './storage/store';
@@ -47,14 +47,87 @@ function Page({ route }: { route: Route }) {
   }
 }
 
+function textOf(html: string): string {
+  return new DOMParser().parseFromString(html, 'text/html').body.textContent ?? '';
+}
+
+/** Trang nào thì focus chuyển lại: đổi bộ lọc hay ô tìm (cùng trang) không tính. */
+function pageKey(r: Route): string {
+  return r.name === 'mang' ? `mang:${r.mang}` : r.name === 'cau' ? `cau:${r.id}` : r.name;
+}
+
 function Shell() {
   const route = useRoute();
+  const { areaById, questionById } = useContent();
+  const { lang } = useI18n();
   const { persistent } = useProgress();
   const { tr } = useI18n();
   const [menuOpen, setMenuOpen] = useState(false);
   const mainRef = useRef<HTMLElement>(null);
+  const menuRef = useRef<HTMLButtonElement>(null);
+  const truocRef = useRef<string | null>(null);
+  const key = pageKey(route);
 
   useEffect(() => setMenuOpen(false), [route]);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      setMenuOpen(false);
+      menuRef.current?.focus();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [menuOpen]);
+
+  const tenTrang =
+    route.name === 'hom-nay'
+      ? tr('homNay.tieuDe')
+      : route.name === 'mang'
+        ? (areaById.get(route.mang)?.[lang] ?? tr('mang.khongThay'))
+        : route.name === 'cau'
+          ? questionById.has(route.id)
+            ? textOf(questionById.get(route.id)![lang].tieuDe)
+            : tr('cau.khongThay')
+          : route.name === 'tu-vung'
+            ? tr('tuVung.tieuDe')
+            : route.name === 'tim'
+              ? tr('tim.tieuDe')
+              : route.name === 'cai-dat'
+                ? tr('caiDat.tieuDe')
+                : tr('chung.khongThay');
+  useEffect(() => {
+    document.title = `${tenTrang} · ${tr('app.ten')}`;
+  }, [tenTrang, tr]);
+
+  // Đổi trang (không phải lần tải đầu): chuyển focus sang h1. Trang lazy có thể chưa render xong nên chờ h1 xuất hiện.
+  useEffect(() => {
+    const truoc = truocRef.current;
+    truocRef.current = key;
+    const main = mainRef.current;
+    if (truoc === null || truoc === key || !main) return;
+    const thu = () => {
+      const h1 = main.querySelector('h1');
+      if (!h1) return false;
+      h1.tabIndex = -1;
+      h1.focus();
+      return true;
+    };
+    if (thu()) return;
+    const mo = new MutationObserver(() => {
+      if (thu()) mo.disconnect();
+    });
+    mo.observe(main, { childList: true, subtree: true });
+    const hetGio = setTimeout(() => {
+      mo.disconnect();
+      main.focus();
+    }, 1500);
+    return () => {
+      mo.disconnect();
+      clearTimeout(hetGio);
+    };
+  }, [key]);
 
   return (
     <>
@@ -63,9 +136,9 @@ function Shell() {
         {tr('nav.boQua')}
       </button>
       {!persistent && <StorageBanner />}
-      <TopBar menuOpen={menuOpen} onToggleMenu={() => setMenuOpen((o) => !o)} />
+      <TopBar menuOpen={menuOpen} onToggleMenu={() => setMenuOpen((o) => !o)} menuRef={menuRef} />
       <div className="layout">
-        <Sidebar open={menuOpen} />
+        <Sidebar open={menuOpen} onNavigate={() => setMenuOpen(false)} />
         <main ref={mainRef} tabIndex={-1}>
           <Suspense fallback={<p role="status">{tr('chung.dangTai')}</p>}>
             <Page route={route} />

@@ -80,4 +80,75 @@ describe('App', () => {
     });
     await waitFor(() => expect(menu).toHaveAttribute('aria-expanded', 'false'));
   });
+
+  it('aria-current="page" trên liên kết của trang hiện tại (thanh trên và thanh bên)', async () => {
+    renderApp('#/cai-dat');
+    const top = await screen.findByRole('navigation', { name: 'Điều hướng chính' });
+    expect(within(top).getByRole('link', { name: 'Cài đặt' })).toHaveAttribute('aria-current', 'page');
+    expect(within(top).getByRole('link', { name: 'Hôm nay' })).not.toHaveAttribute('aria-current');
+    act(() => {
+      window.location.hash = '#/mang/hieu-nang';
+    });
+    const nav = screen.getByRole('navigation', { name: 'Các mảng' });
+    await waitFor(() => expect(within(nav).getByRole('link', { name: 'Hiệu năng' })).toHaveAttribute('aria-current', 'page'));
+    expect(within(nav).getByRole('link', { name: 'Backend cho frontend dev' })).not.toHaveAttribute('aria-current');
+    // đang ở một câu: mảng chứa câu đó là current
+    const mang = fixtureContent().areaById.get(fixtureContent().questionById.get('fx-01')!.mang)!;
+    act(() => {
+      window.location.hash = '#/cau/fx-01';
+    });
+    await waitFor(() => expect(within(nav).getByRole('link', { name: mang.vi })).toHaveAttribute('aria-current', 'page'));
+  });
+
+  it('menu: Escape đóng và trả focus về nút Menu', async () => {
+    const user = renderApp('#/');
+    const menu = await screen.findByRole('button', { name: 'Menu' });
+    await user.click(menu);
+    expect(menu).toHaveAttribute('aria-expanded', 'true');
+    await user.keyboard('{Escape}');
+    expect(menu).toHaveAttribute('aria-expanded', 'false');
+    expect(menu).toHaveFocus();
+  });
+
+  it('menu: bấm liên kết tới đúng trang hiện tại cũng đóng menu', async () => {
+    const user = renderApp('#/mang/hieu-nang');
+    const menu = await screen.findByRole('button', { name: 'Menu' });
+    await user.click(menu);
+    expect(menu).toHaveAttribute('aria-expanded', 'true');
+    await user.click(within(screen.getByRole('navigation', { name: 'Các mảng' })).getByRole('link', { name: 'Hiệu năng' }));
+    expect(menu).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('đổi trang: document.title theo trang và ngôn ngữ', async () => {
+    const user = renderApp('#/cai-dat');
+    await waitFor(() => expect(document.title).toBe('Cài đặt · Ôn phỏng vấn Senior Frontend'));
+    act(() => {
+      window.location.hash = '#/cau/fx-01';
+    });
+    await waitFor(() => expect(document.title).toBe('Gõ vào ô tìm kiếm thấy khựng · Ôn phỏng vấn Senior Frontend'));
+    await user.click(screen.getByRole('button', { name: 'Đổi ngôn ngữ sang EN' }));
+    await waitFor(() => expect(document.title).toMatch(/ · Senior Frontend Interview Prep$/));
+  });
+
+  it('đổi trang: focus chuyển sang h1 (không làm vậy lúc tải đầu)', async () => {
+    renderApp('#/');
+    const h1 = await screen.findByRole('heading', { level: 1, name: 'Hôm nay' });
+    expect(h1).not.toHaveFocus();
+    act(() => {
+      window.location.hash = '#/cai-dat';
+    });
+    const h2 = await screen.findByRole('heading', { level: 1, name: 'Cài đặt' });
+    await waitFor(() => expect(h2).toHaveFocus());
+    expect(h2).toHaveAttribute('tabindex', '-1');
+  });
+
+  it('gõ trong ô tìm của trang Tìm không bị cướp focus; hai ô tìm có tên khác nhau', async () => {
+    const user = renderApp('#/tim');
+    const box = await screen.findByRole('searchbox', { name: 'Tìm câu hỏi' });
+    expect(screen.getByRole('search', { name: 'Tìm nhanh' })).toBeInTheDocument();
+    expect(screen.getByRole('search', { name: 'Tìm câu hỏi' })).toBeInTheDocument();
+    expect(within(screen.getByRole('banner')).getByRole('searchbox', { name: 'Tìm nhanh' })).toBeInTheDocument();
+    await user.type(box, 'kaf');
+    expect(box).toHaveFocus();
+  });
 });

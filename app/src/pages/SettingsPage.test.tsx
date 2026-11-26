@@ -91,6 +91,25 @@ describe('SettingsPage', () => {
     expect(Object.keys((await store.load()).tienDo).sort()).toEqual(['fx-01', 'fx-02']);
   });
 
+  it('ghi kho lỗi khi nhập: báo lỗi, tiến độ hiện tại không đổi, không có rejection', async () => {
+    const store = createMemoryStore({ tienDo: { 'fx-01': THE } });
+    vi.spyOn(store, 'replaceAll').mockRejectedValue(new Error('hỏng'));
+    const { user } = renderWithApp(<SettingsPage />, { store });
+    await user.upload(await screen.findByLabelText('File sao lưu'), fileSaoLuu({ 'fx-02': THE }));
+    await user.click(screen.getByRole('button', { name: 'Nhập' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Không đọc hoặc ghi được dữ liệu. Tiến độ hiện tại không đổi.');
+    expect((await store.load()).tienDo).toEqual({ 'fx-01': THE });
+    expect(screen.queryByText('Đã nhập sao lưu.')).toBeNull();
+  });
+
+  it('chọn file mới thì xoá thông báo cũ', async () => {
+    const { user } = renderWithApp(<SettingsPage />);
+    await user.click(await screen.findByRole('button', { name: 'Nhập' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Hãy chọn một file.');
+    await user.upload(screen.getByLabelText('File sao lưu'), fileSaoLuu({ 'fx-02': THE }));
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
   it('chưa chọn file', async () => {
     const { user } = renderWithApp(<SettingsPage />);
     await user.click(await screen.findByRole('button', { name: 'Nhập' }));

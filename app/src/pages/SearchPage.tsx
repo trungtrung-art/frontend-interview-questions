@@ -24,7 +24,7 @@ export function SearchPage({ q, dapAn }: { q: string; dapAn: boolean }) {
   return (
     <section>
       <h1>{tr('tim.tieuDe')}</h1>
-      <form role="search" onSubmit={(e) => e.preventDefault()}>
+      <form role="search" aria-label={tr('tim.nhan')} onSubmit={(e) => e.preventDefault()}>
         <p>
           <label htmlFor="tim-q">{tr('tim.nhan')}</label>{' '}
           <input
