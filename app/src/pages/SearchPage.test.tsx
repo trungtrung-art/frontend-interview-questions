@@ -1,0 +1,41 @@
+import { screen, waitFor } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import { useRoute } from '../lib/router';
+import { renderWithApp } from '../test/render';
+import { SearchPage } from './SearchPage';
+
+/** Đọc q và dapAn từ URL như App thật. */
+function Routed() {
+  const r = useRoute();
+  return r.name === 'tim' ? <SearchPage q={r.q} dapAn={r.dapAn} /> : null;
+}
+
+describe('SearchPage', () => {
+  it('mặc định không tìm trong đáp án; bật nút thì tìm cả đáp án và ghi dapAn=1 lên URL', async () => {
+    window.location.hash = '#/tim?q=debounce';
+    const { user } = renderWithApp(<Routed />);
+    expect(await screen.findByText('Không có kết quả')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('checkbox', { name: 'Tìm cả trong đáp án' }));
+    await waitFor(() => expect(window.location.hash).toBe('#/tim?q=debounce&dapAn=1'));
+    expect(await screen.findByRole('link', { name: 'Gõ vào ô tìm kiếm thấy khựng' })).toHaveAttribute('href', '#/cau/fx-01');
+    expect(screen.getByRole('checkbox', { name: 'Tìm cả trong đáp án' })).toBeChecked();
+  });
+
+  it('gõ từ khóa thì cập nhật kết quả và URL', async () => {
+    window.location.hash = '#/tim';
+    const { user } = renderWithApp(<Routed />);
+    expect(await screen.findByText('Nhập từ khóa để tìm')).toBeInTheDocument();
+    await user.type(screen.getByRole('searchbox', { name: 'Tìm câu hỏi' }), 'kafka');
+    expect(await screen.findByText('1 kết quả')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Khi nào cần Kafka thay vì một hàng đợi đơn giản' })).toBeInTheDocument();
+    await waitFor(() => expect(window.location.hash).toBe('#/tim?q=kafka'));
+  });
+
+  it('mở thẳng URL có dapAn=1: nút đã bật, có kết quả trong đáp án', async () => {
+    window.location.hash = '#/tim?q=debounce&dapAn=1';
+    renderWithApp(<Routed />);
+    expect(await screen.findByRole('checkbox', { name: 'Tìm cả trong đáp án' })).toBeChecked();
+    expect(screen.getByText('1 kết quả')).toBeInTheDocument();
+  });
+});
