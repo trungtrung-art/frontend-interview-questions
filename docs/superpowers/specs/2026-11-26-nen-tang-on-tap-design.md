@@ -181,7 +181,7 @@ Bước này viết bằng TypeScript và chạy bằng `npm run content`. Lện
 4. Mọi `{eN}` đều trỏ tới một bằng chứng có thật, và mọi bằng chứng đều được dùng ít nhất một lần.
 5. Bằng chứng `chay` phải có thư mục repro tồn tại, với README đủ ba mục. Bằng chứng `nguon` phải có `url` dạng `https://`.
 6. Mọi id trong `lien-quan` đều tồn tại.
-7. **Quy tắc con số:** câu nào có số kèm đơn vị (ms, s, KB, MB, GB, %, req/s, fps) thì phải có `{eN}` trong cùng câu. Ngoại lệ là frontmatter và các khối code (gồm cả sơ đồ Mermaid). Quy tắc này là heuristic: nó chặn loại khẳng định dễ bịa nhất là số liệu, chứ không bắt được mọi khẳng định.
+7. **Quy tắc con số:** câu nào có số kèm đơn vị (ms, s, giây, phút, milliseconds, seconds, minutes, KB/MB/GB, KiB/MiB/GiB, %, phần trăm, percent, req/s, fps — không phân biệt hoa thường) thì phải có `{eN}` trong cùng câu. Câu được ngắt tại `.` `!` `?` (khi theo sau là khoảng trắng) hoặc xuống dòng, nên hãy đặt `{eN}` trước dấu chấm và trước các chữ viết tắt như v.v., e.g. Ngoại lệ là frontmatter và các khối code (gồm cả sơ đồ Mermaid). Quy tắc này là heuristic: nó chặn loại khẳng định dễ bịa nhất là số liệu, chứ không bắt được mọi khẳng định.
 
 Kiểm tra link chết bằng request mạng **không** nằm trong build. Việc này chạy thành job CI riêng
 mỗi tuần và chỉ cảnh báo, không chặn build.

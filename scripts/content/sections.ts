@@ -1,5 +1,5 @@
 import type { SectionKey } from '../../shared/content-types';
-import { maskCode } from './prose';
+import { maskCode, splitCode } from './prose';
 import type { Lang } from './types';
 
 export const SECTION_KEYS = [
@@ -47,14 +47,17 @@ export interface Heading {
 
 /** Mọi heading markdown nằm ngoài code. */
 export function findHeadings(md: string): Heading[] {
-  return [...maskCode(md).matchAll(/^(#{1,6})[ \t]+(.+?)[ \t]*$/gm)].map((m) => ({
-    level: m[1].length,
-    text: m[2],
-    index: m.index!,
-    end: m.index! + m[0].length,
-  }));
+  return [...maskCode(md).matchAll(/^(#{1,6})[ \t]+(.+?)[ \t]*$/gm)].map((m) => {
+    const textStart = m.index! + m[0].indexOf(m[2], m[1].length);
+    return {
+      level: m[1].length,
+      text: md.slice(textStart, textStart + m[2].length),
+      index: m.index!,
+      end: m.index! + m[0].length,
+    };
+  });
 }
 
 export function countMermaid(md: string): number {
-  return (md.match(/^```mermaid[ \t]*$/gm) ?? []).length;
+  return splitCode(md).filter((s) => s.isCode && /^[ \t]*(`{3,}|~{3,})mermaid[ \t]*$/.test(s.text.split('\n')[0])).length;
 }

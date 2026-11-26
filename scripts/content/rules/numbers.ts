@@ -2,7 +2,7 @@ import { EV_REF_RE } from '../markers';
 import { lineAt, maskCode } from '../prose';
 import type { Rule, ValidationError } from '../types';
 
-const NUM_UNIT = /\d+(?:[.,]\d+)?\s?(?:ms|s|KB|MB|GB|req\/s|fps|%)(?![\p{L}\p{N}])/gu;
+const NUM_UNIT = /\d+(?:[.,]\d+)?\s?(?:milliseconds?|mili giây|seconds?|giây|phút|minutes?|percent|phần trăm|KiB|MiB|GiB|KB|MB|GB|req\/s|fps|ms|s|%)(?![\p{L}\p{N}])/giu;
 const BOUNDARY = /[.!?](?=\s)|\n/g;
 
 /** Khoảng [đầu, cuối) của câu chứa đoạn [from, to). */

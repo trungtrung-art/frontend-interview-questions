@@ -3,11 +3,12 @@ import { join } from 'node:path';
 import { parse as parseYaml } from 'yaml';
 import { EV_REF_RE } from '../markers';
 import { lineAt, maskCode } from '../prose';
+import { findHeadings } from '../sections';
 import { EvidenceSchema, formatIssues, type Evidence } from '../schemas';
 import type { ParsedQuestion, Rule, ValidationError } from '../types';
 
 const RULE = 'bang-chung';
-const README_SECTIONS = ['## Mục đích', '## Lệnh chạy', '## Kết quả kỳ vọng'];
+const README_SECTIONS = ['Mục đích', 'Lệnh chạy', 'Kết quả kỳ vọng'];
 
 export function parseEvidence(q: ParsedQuestion): { items: Evidence[]; errors: ValidationError[] } {
   const items: Evidence[] = [];
@@ -76,8 +77,9 @@ export const evidenceRule: Rule = (q, ctx) => {
         errors.push({ file: q.file, rule: RULE, message: `Bằng chứng ${ev.id}: không tìm thấy ${shown}` });
       } else {
         const text = readFileSync(readme, 'utf8');
-        for (const s of README_SECTIONS.filter((s) => !text.includes(s))) {
-          errors.push({ file: q.file, rule: RULE, message: `Bằng chứng ${ev.id}: ${shown} thiếu mục ${s}` });
+        const headings = findHeadings(text);
+        for (const s of README_SECTIONS.filter((s) => !headings.some((h) => h.level === 2 && h.text === s))) {
+          errors.push({ file: q.file, rule: RULE, message: `Bằng chứng ${ev.id}: ${shown} thiếu mục ## ${s}` });
         }
       }
     }

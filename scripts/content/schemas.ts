@@ -36,7 +36,10 @@ export const EvidenceSchema = z
   .object({
     id: z.string().regex(/^e\d+$/, 'id bằng chứng phải có dạng e1, e2…'),
     loai: z.enum(['chay', 'nguon', 'chua-kiem']),
-    repro: z.string().optional(),
+    repro: z
+      .string()
+      .regex(/^repro\/[a-z0-9]+(?:-[a-z0-9]+)*\/?$/, 'repro phải có dạng repro/<id>/')
+      .optional(),
     url: z.string().optional(),
     'ghi-chu': z.string().optional(),
   })

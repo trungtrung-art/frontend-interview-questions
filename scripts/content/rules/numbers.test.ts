@@ -47,4 +47,15 @@ describe('numbersRule', () => {
   it('bằng chứng ở dòng sau không tính', () => {
     expect(run(withProse('Tốn 200ms\n{e1}.'))).toHaveLength(1);
   });
+
+  it.each(['Mất 3 giây.', 'It takes 200 milliseconds.', 'Giảm 30 phần trăm.', 'Bundle 50kB.', '60 FPS.'])(
+    'bắt đơn vị viết chữ: %s',
+    (s) => {
+      expect(run(withProse(s))).toHaveLength(1);
+    },
+  );
+
+  it('không nhầm "sao" là đơn vị', () => {
+    expect(run(withProse('Có 2 sao.'))).toEqual([]);
+  });
 });

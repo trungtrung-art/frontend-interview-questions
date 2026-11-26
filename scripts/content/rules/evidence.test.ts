@@ -54,6 +54,15 @@ describe('evidenceRule', () => {
     );
   });
 
+  it('README chỉ nhắc tên mục trong văn xuôi thì vẫn thiếu cả ba mục', () => {
+    const text = messages(validMd().replace(NGUON, '  loai: chay\n  repro: repro/chi-nhac-ten/'));
+    for (const s of ['Mục đích', 'Lệnh chạy', 'Kết quả kỳ vọng']) expect(text).toContain('thiếu mục ## ' + s);
+  });
+
+  it('repro phải có dạng repro/<id>/', () => {
+    expect(messages(validMd().replace(NGUON, '  loai: chay\n  repro: ../ngoai/'))).toContain('repro/<id>/');
+  });
+
   it('thiếu khối bang-chung', () => {
     expect(messages(validMd().replace(/:::bang-chung[\s\S]*$/, ''))).toContain('Thiếu khối :::bang-chung');
   });
