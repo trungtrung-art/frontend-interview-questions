@@ -11,6 +11,9 @@
     "dev": "npm run content && vite",
     "build": "npm run content && vite build",
     "build:offline": "npm run content && vite build --mode offline",
+    "build:fixture": "npm run content:fixture && vite build --mode fixture && vite build --mode fixture-offline",
+    "preview:fixture": "vite preview --mode fixture --port 4173 --strictPort",
+    "test:e2e": "npm run build:fixture && playwright test",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },
@@ -25,6 +28,8 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.65.1",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/jest-dom": "^7.0.1",
     "@testing-library/react": "^16.3.3",
