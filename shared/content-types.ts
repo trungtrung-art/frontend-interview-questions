@@ -15,11 +15,13 @@ export type SectionKey =
 
 export interface RenderedSection {
   key: SectionKey;
+  /** HTML inline (đã render), có thể chứa <code>. */
   tieuDe: string;
   html: string;
 }
 
 export interface RenderedLang {
+  /** HTML inline (đã render), có thể chứa <code>. */
   tieuDe: string;
   sections: RenderedSection[];
 }

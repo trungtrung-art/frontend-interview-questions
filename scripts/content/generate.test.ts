@@ -1,7 +1,7 @@
 import MiniSearch from 'minisearch';
 import { describe, expect, it } from 'vitest';
 import { SEARCH_OPTIONS } from '../../shared/search-options';
-import { generate } from './generate';
+import { byCodePoint, generate } from './generate';
 import { ctx, parsed } from './test-helpers';
 
 describe('generate', () => {
@@ -14,6 +14,22 @@ describe('generate', () => {
     expect(q.vi.tieuDe).toBe('Tiêu đề mẫu');
     expect(q.en.tieuDe).toBe('Sample title');
     expect(q.bangChung).toEqual([{ id: 'e1', loai: 'nguon', url: 'https://web.dev/articles/inp' }]);
+  });
+
+  it('sắp xếp ổn định theo code point, bất kể thứ tự vào', () => {
+    const two = parsed(
+      parsed().raw.replace('id: mau-01', 'id: mau-02').replace('lien-quan: [mau-02]', 'lien-quan: [mau-01]'),
+      'cau-hoi/hieu-nang/mau-02.md',
+    );
+    const out = generate([two, parsed()], ctx());
+    expect(out.questions.map((q) => q.id)).toEqual(['mau-01', 'mau-02']);
+    expect(out.glossary[0].cauHoi).toEqual(['mau-01', 'mau-02']);
+    expect(['b', 'a', 'B'].sort(byCodePoint)).toEqual(['B', 'a', 'b']);
+  });
+
+  it('chỉ mục không chứa thực thể HTML hay nội dung sơ đồ', () => {
+    const mini = MiniSearch.loadJSON(bundle.searchIndex, SEARCH_OPTIONS);
+    expect(mini.search('gt')).toEqual([]);
   });
 
   it('mã băm đổi khi nội dung đổi', () => {

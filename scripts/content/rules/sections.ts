@@ -1,3 +1,4 @@
+import { lineAt } from '../prose';
 import { countMermaid, findHeadings, HEADINGS } from '../sections';
 import type { Lang, Rule, ValidationError } from '../types';
 
@@ -16,6 +17,17 @@ export const sectionsRule: Rule = (q) => {
     const hs = findHeadings(b.content);
     const h1 = hs.filter((h) => h.level === 1).length;
     if (h1 !== 1) err(`Khối ${lang} phải có đúng một tiêu đề # (đang có ${h1})`);
+
+    for (const h of hs.filter((x) => x.level <= 2)) {
+      if (/\{e\d+\}|\[\[[^[\]]+\]\]/.test(h.text)) {
+        errors.push({
+          file: q.file,
+          line: lineAt(b.content, h.index, b.startLine),
+          rule: 'muc',
+          message: `Tiêu đề "${h.text}" không được chứa {eN} hoặc [[thuật ngữ]]`,
+        });
+      }
+    }
 
     const actual = hs.filter((h) => h.level === 2).map((h) => h.text);
     const expected = HEADINGS[lang];

@@ -1,8 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import { ctx, parsed, validMd } from './test-helpers';
-import { validateQuestions } from './validate';
+import { evidenceRule } from './rules/evidence';
+import { frontmatterRule } from './rules/frontmatter';
+import { numbersRule } from './rules/numbers';
+import { relatedRule } from './rules/related';
+import { sectionsRule } from './rules/sections';
+import { termsRule } from './rules/terms';
+import { RULES, validateQuestions } from './validate';
 
 describe('validateQuestions', () => {
+  it('RULES gồm đủ sáu quy tắc', () => {
+    for (const r of [frontmatterRule, sectionsRule, termsRule, evidenceRule, relatedRule, numbersRule]) {
+      expect(RULES).toContain(r);
+    }
+  });
+
   it('fixture hợp lệ không có lỗi', () => {
     expect(validateQuestions([parsed()], ctx())).toEqual([]);
   });

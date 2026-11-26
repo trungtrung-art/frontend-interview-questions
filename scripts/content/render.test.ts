@@ -16,6 +16,11 @@ describe('renderBlock', () => {
     expect(vi.sections[0].tieuDe).toBe('Tình huống');
   });
 
+  it('tiêu đề render inline, inline code thành <code>', () => {
+    const r = renderBlock('# Vì sao `useMemo` chậm\n## Tình huống\nx\n', 'vi', []);
+    expect(r.tieuDe).toBe('Vì sao <code>useMemo</code> chậm');
+  });
+
   it('đổi thuật ngữ thành abbr', () => {
     expect(vi.sections[0].html).toContain('<abbr class="term" data-term="INP">INP</abbr>');
   });

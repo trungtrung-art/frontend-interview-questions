@@ -1,16 +1,11 @@
 import { Marked } from 'marked';
-import type { LoaiBangChung, RenderedLang, RenderedSection } from '../../shared/content-types';
+import { EV_ICON, EV_LABEL } from '../../shared/evidence-labels';
+import type { RenderedLang, RenderedSection } from '../../shared/content-types';
 import { EV_REF_RE, TERM_RE } from './markers';
 import { mapProse } from './prose';
 import type { Evidence } from './schemas';
 import { findHeadings, SECTION_KEYS } from './sections';
 import type { Lang } from './types';
-
-const EV_ICON: Record<LoaiBangChung, string> = { chay: '🧪', nguon: '📖', 'chua-kiem': '💭' };
-const EV_LABEL: Record<Lang, Record<LoaiBangChung, string>> = {
-  vi: { chay: 'đã chạy', nguon: 'có nguồn', 'chua-kiem': 'chưa kiểm' },
-  en: { chay: 'reproduced', nguon: 'sourced', 'chua-kiem': 'unverified' },
-};
 
 export function escapeHtml(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -52,9 +47,9 @@ export function renderBlock(md: string, lang: Lang, evidence: Evidence[]): Rende
     const body = md.slice(h.end, end).trim();
     return {
       key: SECTION_KEYS[i],
-      tieuDe: h.text,
+      tieuDe: marked.parseInline(h.text, { async: false }) as string,
       html: marked.parse(inlineMarkers(body, lang, evidence), { async: false }) as string,
     };
   });
-  return { tieuDe: h1?.text ?? '', sections };
+  return { tieuDe: h1 ? (marked.parseInline(h1.text, { async: false }) as string) : '', sections };
 }

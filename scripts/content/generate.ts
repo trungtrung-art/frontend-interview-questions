@@ -16,12 +16,24 @@ export interface ContentBundle {
   searchIndex: string;
 }
 
-function plainText(l: RenderedLang): string {
-  return l.sections
-    .map((s) => s.html.replace(/<[^>]+>/g, ' '))
-    .join(' ')
+export function byCodePoint(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+function htmlToText(html: string): string {
+  return html
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&amp;/g, '&')
     .replace(/\s+/g, ' ')
     .trim();
+}
+
+function plainText(l: RenderedLang): string {
+  return htmlToText(l.sections.map((s) => s.html.replace(/<pre class="mermaid">[\s\S]*?<\/pre>/g, ' ')).join(' '));
 }
 
 /** Chỉ gọi sau khi validateQuestions() không trả lỗi nào. */
@@ -49,7 +61,7 @@ export function generate(parsedQuestions: ParsedQuestion[], ctx: RuleContext): C
         })),
       };
     })
-    .sort((a, b) => a.id.localeCompare(b.id));
+    .sort((a, b) => byCodePoint(a.id, b.id));
 
   const usage = new Map<string, Set<string>>();
   for (const q of parsedQuestions) {
@@ -71,16 +83,16 @@ export function generate(parsedQuestions: ParsedQuestion[], ctx: RuleContext): C
       ...(g['vi-du'] && { viDu: g['vi-du'] }),
       cauHoi: [...(usage.get(term) ?? [])].sort(),
     }))
-    .sort((a, b) => a.term.localeCompare(b.term));
+    .sort((a, b) => byCodePoint(a.term, b.term));
 
   const mini = new MiniSearch<SearchDoc>(SEARCH_OPTIONS);
   mini.addAll(
     questions.map((q) => ({
       id: q.id,
       mang: q.mang,
-      tieuDeVi: q.vi.tieuDe,
+      tieuDeVi: htmlToText(q.vi.tieuDe),
       noiDungVi: plainText(q.vi),
-      tieuDeEn: q.en.tieuDe,
+      tieuDeEn: htmlToText(q.en.tieuDe),
       noiDungEn: plainText(q.en),
       tags: q.tags.join(' '),
     })),

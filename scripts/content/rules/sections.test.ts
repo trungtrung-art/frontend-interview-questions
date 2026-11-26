@@ -9,6 +9,12 @@ describe('sectionsRule', () => {
     expect(run(validMd())).toEqual([]);
   });
 
+  it('cấm {eN} hoặc [[thuật ngữ]] trong tiêu đề', () => {
+    const errors = run(validMd().replace('# Tiêu đề mẫu', '# Tiêu đề [[INP]] mẫu'));
+    expect(errors.map((e) => e.message)).toContain('Tiêu đề "Tiêu đề [[INP]] mẫu" không được chứa {eN} hoặc [[thuật ngữ]]');
+    expect(errors[0]).toMatchObject({ rule: 'muc' });
+  });
+
   it('thiếu một mục ở khối vi', () => {
     const errors = run(validMd().replace('## Đánh đổi\nTốn công.\n', ''));
     expect(errors).toHaveLength(1);
