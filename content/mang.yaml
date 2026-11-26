@@ -1,0 +1,15 @@
+# 14 mảng kiến thức. tang = độ sâu mặc định: sau | vung | khai-niem
+- { id: js-runtime,       vi: JavaScript và runtime,        en: JavaScript & runtime,            nhom: loi-frontend,   tang: sau,       thu-tu: 1 }
+- { id: trinh-duyet,      vi: Trình duyệt và nền tảng web,  en: Browser & web platform,          nhom: loi-frontend,   tang: sau,       thu-tu: 2 }
+- { id: html-css-a11y,    vi: "HTML, CSS, Accessibility",   en: "HTML, CSS & accessibility",     nhom: loi-frontend,   tang: sau,       thu-tu: 3 }
+- { id: react,            vi: React và framework,           en: React & frameworks,              nhom: loi-frontend,   tang: sau,       thu-tu: 4 }
+- { id: hieu-nang,        vi: Hiệu năng,                    en: Performance,                     nhom: loi-frontend,   tang: sau,       thu-tu: 5 }
+- { id: testing,          vi: Testing và chất lượng,        en: Testing & quality,               nhom: loi-frontend,   tang: sau,       thu-tu: 6 }
+- { id: fe-system-design, vi: Frontend system design,       en: Frontend system design,          nhom: loi-frontend,   tang: sau,       thu-tu: 7 }
+- { id: mang-bao-mat,     vi: Mạng và bảo mật web,          en: Networking & web security,       nhom: ngoai-frontend, tang: sau,       thu-tu: 8 }
+- { id: backend,          vi: Backend cho frontend dev,     en: Backend for frontend developers, nhom: ngoai-frontend, tang: vung,      thu-tu: 9 }
+- { id: ha-tang,          vi: "Build, deploy, hạ tầng",     en: "Build, deploy & infrastructure", nhom: ngoai-frontend, tang: khai-niem, thu-tu: 10 }
+- { id: fullstack-design, vi: System design full-stack,     en: Full-stack system design,        nhom: ngoai-frontend, tang: vung,      thu-tu: 11 }
+- { id: ai-workflow,      vi: Làm việc cùng AI,             en: Working with AI,                 nhom: ai-senior,      tang: sau,       thu-tu: 12 }
+- { id: ai-features,      vi: Xây tính năng AI,             en: Building AI features,            nhom: ai-senior,      tang: sau,       thu-tu: 13 }
+- { id: behavioral,       vi: Senior và behavioral,         en: Senior & behavioral,             nhom: ai-senior,      tang: sau,       thu-tu: 14 }
