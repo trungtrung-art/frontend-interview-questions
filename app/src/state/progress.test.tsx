@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { createMemoryStore } from '../storage/memory';
 import { renderWithApp } from '../test/render';
@@ -73,5 +73,25 @@ describe('ProgressProvider', () => {
     } finally {
       process.off('unhandledRejection', onUnhandled);
     }
+  });
+
+  it('homNay làm mới khi tab hiện lại sau nửa đêm', async () => {
+    let clock = new Date(2026, 10, 26, 23, 50);
+    renderWithApp(<Probe />, { now: () => clock });
+    expect(await screen.findByText('hom-nay:2026-11-26')).toBeInTheDocument();
+    clock = new Date(2026, 10, 27, 0, 5);
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' });
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    expect(await screen.findByText('hom-nay:2026-11-27')).toBeInTheDocument();
+    delete (document as { visibilityState?: unknown }).visibilityState;
+  });
+
+  it('store.load lỗi: vẫn hiện app, persistent false', async () => {
+    const store = { ...createMemoryStore(), persistent: true, load: () => Promise.reject(new Error('boom')) };
+    renderWithApp(<Probe />, { store });
+    expect(await screen.findByText('persistent:false')).toBeInTheDocument();
+    expect(screen.queryByRole('status')).toBeNull();
   });
 });

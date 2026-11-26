@@ -1,5 +1,5 @@
 import { fireEvent, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { GlossaryOut } from '../../../shared/content-types';
 import { attachTerms } from './terms';
 
@@ -69,6 +69,35 @@ describe('attachTerms', () => {
     expect(abbr.hasAttribute('aria-describedby')).toBe(false);
     expect(abbr.hasAttribute('tabindex')).toBe(false);
     fireEvent.focus(abbr);
+    expect(screen.queryByRole('tooltip')).toBeNull();
+  });
+
+  it('WCAG 1.4.13: tooltip giữ nguyên khi chuột sang tooltip, ẩn khi rời tooltip', () => {
+    vi.useFakeTimers();
+    try {
+      const root = mount('<p><abbr class="term" data-term="INP">INP</abbr></p>');
+      attachTerms(root, TERMS, 'vi');
+      const abbr = root.querySelector('abbr')!;
+      fireEvent.mouseEnter(abbr);
+      fireEvent.mouseLeave(abbr);
+      const tip = screen.getByRole('tooltip');
+      fireEvent.mouseEnter(tip);
+      vi.advanceTimersByTime(500);
+      expect(screen.getByRole('tooltip')).toBeInTheDocument();
+      fireEvent.mouseLeave(tip);
+      vi.advanceTimersByTime(200);
+      expect(screen.queryByRole('tooltip')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('WCAG 1.4.13: Escape trên document đóng tooltip mở bằng chuột', () => {
+    const root = mount('<p><abbr class="term" data-term="INP">INP</abbr></p>');
+    attachTerms(root, TERMS, 'vi');
+    fireEvent.mouseEnter(root.querySelector('abbr')!);
+    expect(screen.getByRole('tooltip')).toBeInTheDocument();
+    fireEvent.keyDown(document.body, { key: 'Escape' });
     expect(screen.queryByRole('tooltip')).toBeNull();
   });
 });

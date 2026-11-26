@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ngayDiaPhuong } from '../lib/dates';
 import { t } from '../lib/i18n';
+import { createMemoryStore } from '../storage/memory';
 import { lenLich } from '../lib/scheduler';
 import type { CaiDat, Diem, Snapshot, TheOn } from '../lib/types';
 import type { KhoOn, ProgressStore } from '../storage/store';
@@ -37,6 +38,8 @@ export function ProgressProvider({
   const [data, setData] = useState<Snapshot | null>(null);
   /** true sau khi một lần ghi kho thất bại: điểm vẫn giữ trong bộ nhớ nhưng không được lưu. */
   const [ghiLoi, setGhiLoi] = useState(false);
+  /** Tăng khi cần tính lại "hôm nay" (tab hiện lại, lấy focus, qua nửa đêm). */
+  const [tick, setTick] = useState(0);
   /** Bản mới nhất, đọc được ngay trong callback (state của React chỉ đổi ở lần render sau). */
   const latest = useRef<Snapshot | null>(null);
 
@@ -47,13 +50,46 @@ export function ProgressProvider({
 
   useEffect(() => {
     let alive = true;
-    void store.load().then((s) => {
-      if (alive) commit(s);
-    });
+    store.load().then(
+      (s) => {
+        if (alive) commit(s);
+      },
+      async () => {
+        // Không đọc được kho: vẫn cho dùng app với dữ liệu trống và báo là không được lưu.
+        const trong = await createMemoryStore().load();
+        if (!alive) return;
+        setGhiLoi(true);
+        commit(trong);
+      },
+    );
     return () => {
       alive = false;
     };
   }, [store, commit]);
+
+  useEffect(() => {
+    const bump = () => setTick((n) => n + 1);
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') bump();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('focus', bump);
+    let timer: ReturnType<typeof setTimeout>;
+    const schedule = () => {
+      const d = now();
+      const nuaDem = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime();
+      timer = setTimeout(() => {
+        bump();
+        schedule();
+      }, Math.max(1000, nuaDem - d.getTime() + 1000));
+    };
+    schedule();
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('focus', bump);
+      clearTimeout(timer);
+    };
+  }, [now]);
 
   const ngonNgu = data?.caiDat.ngonNgu;
   const giaoDien = data?.caiDat.giaoDien;
@@ -127,7 +163,7 @@ export function ProgressProvider({
         thayToanBo,
         snapshot,
       },
-    [data, store, ghiLoi, now, chamCau, chamThe, doiCaiDat, thayToanBo, snapshot],
+    [data, store, ghiLoi, tick, now, chamCau, chamThe, doiCaiDat, thayToanBo, snapshot],
   );
 
   if (!value) return <p role="status">{t('vi', 'chung.dangTai')}</p>;
