@@ -85,3 +85,20 @@ describe('openStore', () => {
     expect(Object.keys((await s.load()).tienDo)).toEqual(['a']);
   });
 });
+
+describe('openStore: IndexedDB treo', () => {
+  afterEach(() => {
+    vi.doUnmock('./idb');
+    vi.resetModules();
+  });
+
+  it('quá thời gian chờ → kho bộ nhớ với persistent = false, vẫn ghi đọc được', async () => {
+    vi.resetModules();
+    vi.doMock('./idb', () => ({ createIdbStore: () => new Promise(() => {}) }));
+    const { openStore: openTreo } = await import('./open');
+    const s = await openTreo(50);
+    expect(s.persistent).toBe(false);
+    await s.put('tien-do', 'a', the('2026-11-27'));
+    expect(Object.keys((await s.load()).tienDo)).toEqual(['a']);
+  });
+});

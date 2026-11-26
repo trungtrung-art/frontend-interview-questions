@@ -72,6 +72,13 @@ describe('apDungSaoLuu', () => {
     expect(apDungSaoLuu(hienTai, nhap, 'ghi-de')).toEqual({ tienDo: nhap.tienDo, theTuVung: nhap.theTuVung, caiDat: nhap.caiDat });
   });
 
+  it('ghi đè xóa khóa cũ không có trong file', () => {
+    const cu: Snapshot = { ...hienTai, tienDo: { ...hienTai.tienDo, zzz: the('2026-11-01T00:00:00.000Z') } };
+    const out = apDungSaoLuu(cu, nhap, 'ghi-de');
+    expect(out.tienDo).not.toHaveProperty('zzz');
+    expect(Object.keys(out.tienDo).sort()).toEqual(['a', 'b', 'c']);
+  });
+
   it('ghi đè bằng file không có cài đặt thì giữ cài đặt hiện tại', () => {
     const { caiDat: _bo, ...khongCaiDat } = nhap;
     expect(apDungSaoLuu(hienTai, khongCaiDat, 'ghi-de').caiDat).toEqual(CAI_DAT_MAC_DINH);
