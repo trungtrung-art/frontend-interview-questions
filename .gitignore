@@ -2,3 +2,9 @@
 node_modules/
 generated/
 .playwright-mcp/
+dist/
+dist-offline/
+dist-fixture/
+dist-fixture-offline/
+test-results/
+playwright-report/
