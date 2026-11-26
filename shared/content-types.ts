@@ -1,0 +1,67 @@
+/** Kiểu dữ liệu JSON mà pipeline sinh ra và web app đọc. */
+
+export type Tang = 'sau' | 'vung' | 'khai-niem';
+export type LoaiBangChung = 'chay' | 'nguon' | 'chua-kiem';
+export type Nhom = 'loi-frontend' | 'ngoai-frontend' | 'ai-senior';
+export type SectionKey =
+  | 'tinh-huong'
+  | 'cau-hoi'
+  | 'so-do'
+  | 'cach-xu-ly'
+  | 'bay'
+  | 'danh-doi'
+  | 'dao-sau'
+  | 'tra-loi-mau';
+
+export interface RenderedSection {
+  key: SectionKey;
+  tieuDe: string;
+  html: string;
+}
+
+export interface RenderedLang {
+  tieuDe: string;
+  sections: RenderedSection[];
+}
+
+export interface EvidenceOut {
+  id: string;
+  loai: LoaiBangChung;
+  repro?: string;
+  url?: string;
+  ghiChu?: string;
+}
+
+export interface QuestionOut {
+  id: string;
+  mang: string;
+  tang: Tang;
+  tags: string[];
+  lienQuan: string[];
+  capNhat: string;
+  /** 12 ký tự hex đầu của sha256 nội dung file — đổi khi câu được sửa. */
+  maBam: string;
+  vi: RenderedLang;
+  en: RenderedLang;
+  bangChung: EvidenceOut[];
+}
+
+export interface GlossaryOut {
+  term: string;
+  dayDu?: string;
+  vi: string;
+  en: string;
+  phatAm: string;
+  viDu?: string;
+  /** id các câu hỏi có dùng thuật ngữ này. */
+  cauHoi: string[];
+}
+
+export interface AreaOut {
+  id: string;
+  vi: string;
+  en: string;
+  nhom: Nhom;
+  tang: Tang;
+  thuTu: number;
+}
