@@ -43,4 +43,18 @@ describe('parseQuestion', () => {
     expect(errors).toEqual([]);
     expect(question.blocks.vi?.content).toContain('## Trả lời mẫu 60 giây');
   });
+
+  it('bỏ BOM UTF-8 ở đầu file', () => {
+    const { question, errors } = parseQuestion(VALID_FILE, '﻿' + validMd());
+    expect(errors).toEqual([]);
+    expect(question.frontmatter.id).toBe('mau-01');
+    expect(question.raw.startsWith('﻿')).toBe(false);
+  });
+
+  it('chấp nhận --- có khoảng trắng cuối dòng', () => {
+    const md = validMd().replace('\n---\n\n:::vi', '\n--- \n\n:::vi');
+    const { question, errors } = parseQuestion(VALID_FILE, md);
+    expect(errors).toEqual([]);
+    expect(question.frontmatter.id).toBe('mau-01');
+  });
 });

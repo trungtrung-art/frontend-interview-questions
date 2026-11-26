@@ -8,15 +8,15 @@ export function parseQuestion(
   file: string,
   input: string,
 ): { question: ParsedQuestion; errors: ValidationError[] } {
-  const raw = input.replace(/\r\n/g, '\n');
+  const raw = input.replace(/^﻿/, '').replace(/\r\n/g, '\n');
   const lines = raw.split('\n');
   const errors: ValidationError[] = [];
   const err = (line: number, message: string) => errors.push({ file, line, rule: 'cu-phap', message });
 
   let frontmatter: Record<string, unknown> = {};
   let i = 0;
-  if (lines[0] === '---') {
-    const end = lines.indexOf('---', 1);
+  if (lines[0].trimEnd() === '---') {
+    const end = lines.findIndex((l, idx) => idx > 0 && l.trimEnd() === '---');
     if (end === -1) {
       err(1, 'Frontmatter mở bằng --- nhưng không có --- đóng');
       i = lines.length;
