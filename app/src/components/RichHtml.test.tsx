@@ -1,4 +1,4 @@
-import { fireEvent, screen } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import type { EvidenceOut } from '../../../shared/content-types';
 import { renderWithApp } from '../test/render';
@@ -14,6 +14,7 @@ describe('RichHtml', () => {
   it('chèn HTML, gắn tooltip (từ glossary), popover bằng chứng và vẽ sơ đồ', async () => {
     renderWithApp(<RichHtml html={HTML} evidence={EV} />);
     const abbr = await screen.findByText('INP');
+    await waitFor(() => expect(abbr).toHaveAttribute('aria-describedby'));
     fireEvent.focus(abbr);
     expect(screen.getByRole('tooltip')).toHaveTextContent('Interaction to Next Paint');
 

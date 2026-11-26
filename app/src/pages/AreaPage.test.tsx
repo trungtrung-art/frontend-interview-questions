@@ -37,4 +37,20 @@ describe('AreaPage', () => {
     renderWithApp(<AreaPage route={{ name: 'mang', mang: 'khong-co' }} />);
     expect(await screen.findByRole('heading', { name: 'Không tìm thấy mảng này.' })).toBeInTheDocument();
   });
+
+  it('lọc dang-hoc: chỉ hiện câu đang học', async () => {
+    const store = createMemoryStore({
+      tienDo: { 'fx-01': { soLanOn: 1, diemGanNhat: 2, khoangNgay: 3, hanOn: '2026-12-20', lichSu: [] } },
+    });
+    renderWithApp(<AreaPage route={{ name: 'mang', mang: 'hieu-nang', trangThai: 'dang-hoc' }} />, { store });
+    expect(await screen.findByRole('link', { name: 'Gõ vào ô tìm kiếm thấy khựng' })).toBeInTheDocument();
+  });
+
+  it('lọc dang-hoc: câu đã chắc không hiện', async () => {
+    const store = createMemoryStore({
+      tienDo: { 'fx-01': { soLanOn: 1, diemGanNhat: 3, khoangNgay: 7, hanOn: '2026-12-20', lichSu: [] } },
+    });
+    renderWithApp(<AreaPage route={{ name: 'mang', mang: 'hieu-nang', trangThai: 'dang-hoc' }} />, { store });
+    expect(await screen.findByText('Không có câu nào khớp bộ lọc.')).toBeInTheDocument();
+  });
 });

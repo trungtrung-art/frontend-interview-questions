@@ -19,7 +19,7 @@ const SaoLuuSchema = z.object({
   xuatLuc: z.iso.datetime(),
   tienDo: z.record(z.string(), TheOnSchema),
   theTuVung: z.record(z.string(), TheOnSchema),
-  caiDat: z.object({ ngonNgu: z.enum(['vi', 'en']), giaoDien: z.enum(['he-thong', 'sang', 'toi']) }).optional(),
+  caiDat: z.object({ ngonNgu: z.enum(['vi', 'en']), giaoDien: z.enum(['he-thong', 'sang', 'toi']), phimTat: z.boolean().default(true) }).optional(),
 });
 
 export type SaoLuu = z.infer<typeof SaoLuuSchema>;

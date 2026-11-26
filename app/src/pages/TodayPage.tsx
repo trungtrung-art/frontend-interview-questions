@@ -41,19 +41,23 @@ export function TodayPage() {
         </>
       )}
 
-      <h2>{tr('homNay.trongMang')}</h2>
-      <ul className="area-progress">
-        {rows.map((r) => {
-          const ten = areaById.get(r.mang)![lang];
-          return (
-            <li key={r.mang}>
-              <a href={toHash({ name: 'mang', mang: r.mang })}>{ten}</a>
-              <progress max={Math.max(1, r.tong)} value={r.daHoc} aria-label={ten} />
-              <span>{tr('mang.daHoc', { a: r.daHoc, b: r.tong })}</span>
-            </li>
-          );
-        })}
-      </ul>
+      {questions.length > 0 && (
+        <>
+          <h2>{tr('homNay.trongMang')}</h2>
+          <ul className="area-progress">
+            {rows.map((r) => {
+              const ten = areaById.get(r.mang)![lang];
+              return (
+                <li key={r.mang}>
+                  <a href={toHash({ name: 'mang', mang: r.mang })}>{ten}</a>
+                  <progress max={Math.max(1, r.tong)} value={r.daHoc} aria-label={ten} />
+                  <span>{tr('mang.daHoc', { a: r.daHoc, b: r.tong })}</span>
+                </li>
+              );
+            })}
+          </ul>
+        </>
+      )}
     </section>
   );
 }

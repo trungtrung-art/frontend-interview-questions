@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import type { EvidenceOut } from '../../../shared/content-types';
 import { attachEvidence } from '../render/evidence';
 import { renderMermaid } from '../render/mermaid';
@@ -15,7 +15,8 @@ export function RichHtml({ html, evidence }: { html: string; evidence: readonly 
   const { termByName } = useContent();
   const { lang, tr } = useI18n();
 
-  useEffect(() => {
+  // Layout effect: gắn tooltip/popover ngay trong commit, trước khi ai đó tương tác.
+  useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
     const offTerms = attachTerms(el, termByName, lang);

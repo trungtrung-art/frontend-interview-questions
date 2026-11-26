@@ -47,5 +47,7 @@ describe('TodayPage', () => {
     });
     renderWithApp(<TodayPage />, { content });
     expect(await screen.findByText('Chưa có câu hỏi nào.')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Tiến độ theo mảng' })).toBeNull();
+    expect(screen.queryByRole('progressbar')).toBeNull();
   });
 });

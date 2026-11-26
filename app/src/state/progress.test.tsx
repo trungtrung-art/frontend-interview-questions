@@ -50,7 +50,7 @@ describe('ProgressProvider', () => {
     expect(await screen.findByText('Today')).toBeInTheDocument();
     expect(document.documentElement.lang).toBe('en');
     expect(document.documentElement.dataset.theme).toBe('toi');
-    await waitFor(async () => expect((await store.load()).caiDat).toEqual({ ngonNgu: 'en', giaoDien: 'toi' }));
+    await waitFor(async () => expect((await store.load()).caiDat).toEqual({ ngonNgu: 'en', giaoDien: 'toi', phimTat: true }));
   });
 
   it('ghi kho thất bại: giữ điểm trong bộ nhớ, persistent chuyển false, không có unhandled rejection', async () => {

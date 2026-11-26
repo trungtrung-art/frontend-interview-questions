@@ -17,6 +17,12 @@ const hienTai: Snapshot = {
 };
 
 describe('taoSaoLuu + docSaoLuu', () => {
+  it('sao lưu cũ không có phimTat vẫn hợp lệ và nhận phimTat = true', () => {
+    const cu = { phienBan: PHIEN_BAN, xuatLuc: '2026-11-26T03:00:00.000Z', tienDo: {}, theTuVung: {}, caiDat: { ngonNgu: 'en', giaoDien: 'toi' } };
+    const r = docSaoLuu(JSON.stringify(cu));
+    expect(r.ok && r.saoLuu.caiDat).toEqual({ ngonNgu: 'en', giaoDien: 'toi', phimTat: true });
+  });
+
   it('khứ hồi qua JSON', () => {
     const s = taoSaoLuu(hienTai, new Date('2026-11-26T03:00:00.000Z'));
     expect(s).toEqual({ phienBan: PHIEN_BAN, xuatLuc: '2026-11-26T03:00:00.000Z', ...hienTai });
@@ -56,7 +62,7 @@ describe('apDungSaoLuu', () => {
       c: the('2026-11-22T00:00:00.000Z', '2026-12-03'), // chỉ có trong file
     },
     theTuVung: { INP: the('2026-11-20T00:00:00.000Z', '2026-12-09') }, // bằng nhau
-    caiDat: { ngonNgu: 'en', giaoDien: 'toi' },
+    caiDat: { ngonNgu: 'en', giaoDien: 'toi', phimTat: true },
   };
 
   it('gộp: mỗi khóa giữ bản có lần ôn cuối mới hơn, bằng nhau thì giữ bản hiện có, giữ cài đặt hiện tại', () => {

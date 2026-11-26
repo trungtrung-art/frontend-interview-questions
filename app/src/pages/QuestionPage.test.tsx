@@ -70,7 +70,7 @@ describe('QuestionPage', () => {
   });
 
   it('chuyển sang tiếng Anh: nội dung và nút đều đổi', async () => {
-    const store = createMemoryStore({ caiDat: { ngonNgu: 'en', giaoDien: 'he-thong' } });
+    const store = createMemoryStore({ caiDat: { ngonNgu: 'en', giaoDien: 'he-thong', phimTat: true } });
     const { user } = renderWithApp(<QuestionPage id="fx-01" />, { store });
     expect(await screen.findByRole('heading', { level: 1, name: 'Typing in the search box feels janky' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Scenario' })).toBeInTheDocument();
@@ -81,7 +81,9 @@ describe('QuestionPage', () => {
 
   it('focus vào thuật ngữ thì hiện nghĩa', async () => {
     renderWithApp(<QuestionPage id="fx-01" />);
-    fireEvent.focus(await screen.findByText('INP'));
+    const abbr = await screen.findByText('INP');
+    await waitFor(() => expect(abbr).toHaveAttribute('aria-describedby'));
+    fireEvent.focus(abbr);
     expect(screen.getByRole('tooltip')).toHaveTextContent('Interaction to Next Paint');
   });
 
@@ -99,5 +101,52 @@ describe('QuestionPage', () => {
     await user.click(screen.getByRole('button', { name: 'Hiện đáp án' }));
     await user.click(screen.getByRole('button', { name: 'Chưa' }));
     expect(await screen.findByRole('link', { name: 'Câu tiếp theo' })).toHaveAttribute('href', '#/cau/fx-02');
+  });
+
+  it('phím 1 trước khi hiện đáp án: không chấm, kho không đổi', async () => {
+    const { store, user } = renderWithApp(<QuestionPage id="fx-01" />);
+    await screen.findByRole('button', { name: 'Hiện đáp án' });
+    await user.keyboard('1');
+    expect(screen.queryByText(/Ôn lại vào/)).toBeNull();
+    expect((await store.load()).tienDo).toEqual({});
+  });
+
+  it('sau khi hiện, phím 3 khi đang gõ trong ô nhập thì không chấm', async () => {
+    const { store, user } = renderWithApp(
+      <>
+        <input aria-label="ghi chú" />
+        <QuestionPage id="fx-01" />
+      </>,
+    );
+    await user.click(await screen.findByRole('button', { name: 'Hiện đáp án' }));
+    await user.click(screen.getByRole('textbox', { name: 'ghi chú' }));
+    await user.keyboard('3');
+    expect(screen.queryByText(/Ôn lại vào/)).toBeNull();
+    expect((await store.load()).tienDo).toEqual({});
+  });
+
+  it('focus: sau Space là tiêu đề mục đầu tiên được hiện; sau khi chấm không rơi về body', async () => {
+    const { user } = renderWithApp(<QuestionPage id="fx-01" />);
+    await screen.findByRole('button', { name: 'Hiện đáp án' });
+    const live = screen.getByRole('status');
+    expect(live).toHaveTextContent('');
+    await user.keyboard(' ');
+    await screen.findByRole('heading', { name: 'Cách xử lý' });
+    const dangFocus = document.activeElement as HTMLElement;
+    expect(dangFocus.tagName).toBe('H2');
+    expect(dangFocus).toHaveAttribute('tabindex', '-1');
+    expect(['Tình huống', 'Câu hỏi']).not.toContain(dangFocus.textContent);
+    await user.keyboard('3');
+    expect(await screen.findByText(/Ôn lại vào/)).toBeInTheDocument();
+    expect(screen.getByRole('status')).toBe(live);
+    expect(document.activeElement).not.toBe(document.body);
+  });
+
+  it('phimTat = false: Space không hiện đáp án', async () => {
+    const store = createMemoryStore({ caiDat: { ngonNgu: 'vi', giaoDien: 'he-thong', phimTat: false } });
+    const { user } = renderWithApp(<QuestionPage id="fx-01" />, { store });
+    await screen.findByRole('button', { name: 'Hiện đáp án' });
+    await user.keyboard(' ');
+    expect(screen.queryByRole('heading', { name: 'Cách xử lý' })).toBeNull();
   });
 });

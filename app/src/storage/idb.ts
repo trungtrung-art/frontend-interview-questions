@@ -34,7 +34,7 @@ export async function createIdbStore(name: string = DB_NAME): Promise<ProgressSt
         readAll(db, 'the-tu-vung'),
         db.get('cai-dat', KHOA_CAI_DAT),
       ]);
-      return { tienDo, theTuVung, caiDat: caiDat ?? CAI_DAT_MAC_DINH };
+      return { tienDo, theTuVung, caiDat: { ...CAI_DAT_MAC_DINH, ...caiDat } };
     },
     async put(kho, key, value) {
       await db.put(kho, value, key);

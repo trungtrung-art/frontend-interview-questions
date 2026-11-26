@@ -1,7 +1,11 @@
 import { screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import MiniSearch from 'minisearch';
+import { SEARCH_OPTIONS } from '../../../shared/search-options';
+import { makeContent } from '../data/make-content';
 import type { TheOn } from '../lib/types';
 import { createMemoryStore } from '../storage/memory';
+import { fixtureContent } from '../test/fixture';
 import { renderWithApp } from '../test/render';
 import { GlossaryPage } from './GlossaryPage';
 
@@ -48,5 +52,42 @@ describe('GlossaryPage', () => {
     const store = createMemoryStore({ theTuVung: { INP: the('2026-12-10'), SSE: the('2026-12-10') } });
     renderWithApp(<GlossaryPage flashcard />, { store });
     expect(await screen.findByText('Hết thẻ cần ôn hôm nay.')).toBeInTheDocument();
+  });
+
+  it('flashcard: focus sang mặt sau khi lật, về nút Lật thẻ của thẻ kế sau khi chấm', async () => {
+    const { user } = renderWithApp(<GlossaryPage flashcard />);
+    await screen.findByText('INP');
+    await user.keyboard(' ');
+    expect(document.activeElement).toHaveClass('card-back');
+    await user.keyboard('3');
+    await screen.findByText('SSE');
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Lật thẻ' }));
+  });
+
+  it('flashcard: "Còn n thẻ" nằm trong vùng status luôn có sẵn; hết thẻ vẫn là vùng đó, focus không về body', async () => {
+    const { user } = renderWithApp(<GlossaryPage flashcard />);
+    await screen.findByText('INP');
+    const live = screen.getByRole('status');
+    expect(live).toHaveTextContent('Còn 2 thẻ');
+    await user.keyboard(' ');
+    await user.keyboard('3');
+    await screen.findByText('SSE');
+    await user.keyboard(' ');
+    await user.keyboard('1');
+    expect(await screen.findByText('Hết thẻ cần ôn hôm nay.')).toBeInTheDocument();
+    expect(screen.getByRole('status')).toBe(live);
+    expect(document.activeElement).not.toBe(document.body);
+  });
+
+  it('từ vựng rỗng: flashcard báo như danh sách', async () => {
+    const content = makeContent({
+      areas: fixtureContent().areas,
+      questions: [],
+      glossary: [],
+      searchIndex: JSON.stringify(new MiniSearch(SEARCH_OPTIONS)),
+    });
+    renderWithApp(<GlossaryPage flashcard />, { content });
+    expect(await screen.findByText('Chưa có thuật ngữ nào.')).toBeInTheDocument();
+    expect(screen.queryByText('Hết thẻ cần ôn hôm nay.')).toBeNull();
   });
 });

@@ -26,9 +26,11 @@ export type GiaoDien = 'he-thong' | 'sang' | 'toi';
 export interface CaiDat {
   ngonNgu: Lang;
   giaoDien: GiaoDien;
+  /** Cho phép phím tắt một phím (Space, 1/2/3). Tắt được theo WCAG 2.1.4. */
+  phimTat: boolean;
 }
 
-export const CAI_DAT_MAC_DINH: CaiDat = { ngonNgu: 'vi', giaoDien: 'he-thong' };
+export const CAI_DAT_MAC_DINH: CaiDat = { ngonNgu: 'vi', giaoDien: 'he-thong', phimTat: true };
 
 /** Toàn bộ dữ liệu người dùng: ba kho của spec mục 6.4. */
 export interface Snapshot {

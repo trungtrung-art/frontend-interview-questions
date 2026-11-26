@@ -37,14 +37,14 @@ describe.each(impls)('kho %s', (_ten, make) => {
 
   it('putSettings', async () => {
     const s = await make();
-    await s.putSettings({ ngonNgu: 'en', giaoDien: 'toi' });
-    expect((await s.load()).caiDat).toEqual({ ngonNgu: 'en', giaoDien: 'toi' });
+    await s.putSettings({ ngonNgu: 'en', giaoDien: 'toi', phimTat: true });
+    expect((await s.load()).caiDat).toEqual({ ngonNgu: 'en', giaoDien: 'toi', phimTat: true });
   });
 
   it('replaceAll xóa dữ liệu cũ và ghi dữ liệu mới', async () => {
     const s = await make();
     await s.put('tien-do', 'cu', the('2026-11-27'));
-    const moi: Snapshot = { tienDo: { moi: the('2026-12-01') }, theTuVung: {}, caiDat: { ngonNgu: 'en', giaoDien: 'sang' } };
+    const moi: Snapshot = { tienDo: { moi: the('2026-12-01') }, theTuVung: {}, caiDat: { ngonNgu: 'en', giaoDien: 'sang', phimTat: true } };
     await s.replaceAll(moi);
     expect(await s.load()).toEqual(moi);
   });

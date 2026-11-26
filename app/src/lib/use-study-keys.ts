@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { useProgress } from '../state/progress';
 import type { Diem } from './types';
 
 const NHAP = new Set(['INPUT', 'TEXTAREA', 'SELECT']);
@@ -24,8 +25,10 @@ export interface StudyKeys {
  * Bỏ qua khi đang gõ chữ. Space trên nút/link để trình duyệt tự xử lý (bấm nút đó).
  */
 export function useStudyKeys({ revealed, onReveal, onGrade, enabled }: StudyKeys): void {
+  const { phimTat } = useProgress().caiDat;
+  const bat = enabled && phimTat;
   useEffect(() => {
-    if (!enabled) return;
+    if (!bat) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || dangGo(e.target)) return;
       if (e.key === ' ' && !revealed && !NUT.has(tagOf(e.target))) {
@@ -38,5 +41,5 @@ export function useStudyKeys({ revealed, onReveal, onGrade, enabled }: StudyKeys
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [revealed, onReveal, onGrade, enabled]);
+  }, [revealed, onReveal, onGrade, bat]);
 }
