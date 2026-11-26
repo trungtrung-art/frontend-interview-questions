@@ -1,0 +1,51 @@
+import { screen, within } from '@testing-library/react';
+import MiniSearch from 'minisearch';
+import { describe, expect, it } from 'vitest';
+import { SEARCH_OPTIONS } from '../../../shared/search-options';
+import { makeContent } from '../data/make-content';
+import type { TheOn } from '../lib/types';
+import { createMemoryStore } from '../storage/memory';
+import { fixtureContent } from '../test/fixture';
+import { renderWithApp } from '../test/render';
+import { TodayPage } from './TodayPage';
+
+const the = (hanOn: string): TheOn => ({ soLanOn: 1, diemGanNhat: 2, khoangNgay: 3, hanOn, lichSu: [] });
+
+describe('TodayPage', () => {
+  it('chưa ôn gì: 0 câu đến hạn, có link học câu mới', async () => {
+    renderWithApp(<TodayPage />);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Hôm nay' })).toBeInTheDocument();
+    expect(screen.getByText('0 câu đến hạn')).toBeInTheDocument();
+    expect(screen.getByText('Không còn câu nào đến hạn hôm nay.')).toBeInTheDocument();
+    expect(screen.getByText(/3 câu chưa học/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Học câu mới' })).toHaveAttribute('href', '#/cau/fx-01');
+  });
+
+  it('có câu đến hạn: "Bắt đầu ôn" tới câu hạn sớm nhất; tiến độ của câu đã xóa bị bỏ qua', async () => {
+    const store = createMemoryStore({
+      tienDo: { 'fx-03': the('2026-11-25'), 'fx-02': the('2026-11-20'), 'fx-01': the('2026-12-01'), 'da-xoa': the('2026-11-01') },
+    });
+    renderWithApp(<TodayPage />, { store });
+    expect(await screen.findByText('2 câu đến hạn')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Bắt đầu ôn' })).toHaveAttribute('href', '#/cau/fx-02');
+    expect(screen.queryByRole('link', { name: 'Học câu mới' })).toBeNull();
+  });
+
+  it('tiến độ theo mảng', async () => {
+    renderWithApp(<TodayPage />, { store: createMemoryStore({ tienDo: { 'fx-01': the('2026-12-01') } }) });
+    const item = (await screen.findByRole('link', { name: 'Hiệu năng' })).closest('li')!;
+    expect(item).toHaveTextContent('1/1 đã học');
+    expect(within(item).getByRole('progressbar', { name: 'Hiệu năng' })).toHaveAttribute('value', '1');
+  });
+
+  it('nội dung rỗng', async () => {
+    const content = makeContent({
+      areas: fixtureContent().areas,
+      questions: [],
+      glossary: [],
+      searchIndex: JSON.stringify(new MiniSearch(SEARCH_OPTIONS)),
+    });
+    renderWithApp(<TodayPage />, { content });
+    expect(await screen.findByText('Chưa có câu hỏi nào.')).toBeInTheDocument();
+  });
+});

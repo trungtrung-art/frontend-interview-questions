@@ -1,0 +1,40 @@
+import { screen, waitFor } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import { createMemoryStore } from '../storage/memory';
+import { renderWithApp } from '../test/render';
+import { AreaPage } from './AreaPage';
+
+describe('AreaPage', () => {
+  it('liệt kê câu của mảng kèm tầng và trạng thái', async () => {
+    renderWithApp(<AreaPage route={{ name: 'mang', mang: 'hieu-nang' }} />);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Hiệu năng' })).toBeInTheDocument();
+    const link = screen.getByRole('link', { name: 'Gõ vào ô tìm kiếm thấy khựng' });
+    expect(link).toHaveAttribute('href', '#/cau/fx-01');
+    expect(link.closest('li')).toHaveTextContent('Sâu');
+    expect(link.closest('li')).toHaveTextContent('Chưa học');
+  });
+
+  it('lọc theo trạng thái từ route', async () => {
+    const store = createMemoryStore({
+      tienDo: { 'fx-01': { soLanOn: 1, diemGanNhat: 3, khoangNgay: 7, hanOn: '2026-12-20', lichSu: [] } },
+    });
+    renderWithApp(<AreaPage route={{ name: 'mang', mang: 'hieu-nang', trangThai: 'chua-hoc' }} />, { store });
+    expect(await screen.findByText('Không có câu nào khớp bộ lọc.')).toBeInTheDocument();
+  });
+
+  it('lọc theo tầng từ route', async () => {
+    renderWithApp(<AreaPage route={{ name: 'mang', mang: 'backend', tang: 'khai-niem' }} />);
+    expect(await screen.findByRole('link', { name: 'Khi nào cần Kafka thay vì một hàng đợi đơn giản' })).toBeInTheDocument();
+  });
+
+  it('đổi bộ lọc thì cập nhật URL', async () => {
+    const { user } = renderWithApp(<AreaPage route={{ name: 'mang', mang: 'hieu-nang' }} />);
+    await user.selectOptions(await screen.findByLabelText('Tầng'), 'sau');
+    await waitFor(() => expect(window.location.hash).toBe('#/mang/hieu-nang?tang=sau'));
+  });
+
+  it('mảng không tồn tại', async () => {
+    renderWithApp(<AreaPage route={{ name: 'mang', mang: 'khong-co' }} />);
+    expect(await screen.findByRole('heading', { name: 'Không tìm thấy mảng này.' })).toBeInTheDocument();
+  });
+});
