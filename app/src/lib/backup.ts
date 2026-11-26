@@ -44,7 +44,7 @@ export function docSaoLuu(text: string): KetQuaDoc {
   }
   const r = SaoLuuSchema.safeParse(data);
   if (!r.success) {
-    const paths = r.error.issues.slice(0, 3).map((i) => i.path.join('.') || '(gốc)');
+    const paths = r.error.issues.slice(0, 3).map((i) => i.path.join('.') || '/');
     return { ok: false, loi: 'cau-truc', chiTiet: paths.join(', ') };
   }
   return { ok: true, saoLuu: r.data };

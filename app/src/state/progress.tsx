@@ -23,6 +23,11 @@ export interface ProgressValue {
   snapshot(): Snapshot;
 }
 
+/** Trước khi đọc được cài đặt: theo ngôn ngữ trình duyệt. */
+function ngonNguTrinhDuyet(): 'vi' | 'en' {
+  return typeof navigator !== 'undefined' && navigator.language?.toLowerCase().startsWith('vi') ? 'vi' : 'en';
+}
+
 const ProgressContext = createContext<ProgressValue | null>(null);
 const systemNow = () => new Date();
 
@@ -166,7 +171,7 @@ export function ProgressProvider({
     [data, store, ghiLoi, tick, now, chamCau, chamThe, doiCaiDat, thayToanBo, snapshot],
   );
 
-  if (!value) return <p role="status">{t('vi', 'chung.dangTai')}</p>;
+  if (!value) return <p role="status">{t(ngonNguTrinhDuyet(), 'chung.dangTai')}</p>;
   return <ProgressContext.Provider value={value}>{children}</ProgressContext.Provider>;
 }
 

@@ -22,6 +22,7 @@ export default defineConfig(({ mode }) => {
     resolve: {
       alias: { '@data': fromRoot(fixture ? 'generated/fixture-data' : 'generated/data') },
     },
-    build: { outDir: fromRoot(outDir), emptyOutDir: true },
+    // Chunk elk của mermaid ~1,5 MB và chỉ tải khi trang có sơ đồ; nâng ngưỡng để cảnh báo thật không bị lấp.
+    build: { outDir: fromRoot(outDir), emptyOutDir: true, chunkSizeWarningLimit: 2000 },
   };
 });

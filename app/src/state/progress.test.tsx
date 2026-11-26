@@ -1,5 +1,5 @@
 import { act, screen, waitFor } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createMemoryStore } from '../storage/memory';
 import { renderWithApp } from '../test/render';
 import { useProgress } from './progress';
@@ -22,9 +22,19 @@ function Probe() {
 
 describe('ProgressProvider', () => {
   it('hiện "Đang tải…" tới khi nạp xong kho', async () => {
+    vi.spyOn(navigator, 'language', 'get').mockReturnValue('vi-VN');
     renderWithApp(<Probe />);
     expect(screen.getByRole('status')).toHaveTextContent('Đang tải…');
     expect(await screen.findByText('hom-nay:2026-11-26')).toBeInTheDocument();
+    vi.restoreAllMocks();
+  });
+
+  it('trình duyệt tiếng Anh thì chữ đang tải là tiếng Anh', async () => {
+    vi.spyOn(navigator, 'language', 'get').mockReturnValue('en-US');
+    renderWithApp(<Probe />);
+    expect(screen.getByRole('status')).not.toHaveTextContent('Đang tải');
+    expect(await screen.findByText('hom-nay:2026-11-26')).toBeInTheDocument();
+    vi.restoreAllMocks();
   });
 
   it('đọc tiến độ có sẵn trong kho', async () => {
