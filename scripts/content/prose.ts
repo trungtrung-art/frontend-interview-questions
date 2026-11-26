@@ -6,7 +6,7 @@ export interface Segment {
 }
 
 /** Fenced code (```…```) hoặc inline code (`…`). */
-const CODE_RE = /^```[^\n]*\n[\s\S]*?^```[ \t]*$|`[^`\n]+`/gm;
+const CODE_RE = /^[ \t]*(`{3,}|~{3,})[^\n]*\n[\s\S]*?(?:^[ \t]*\1[ \t]*$|(?![\s\S]))|`[^`\n]+`/gm;
 
 export function splitCode(md: string): Segment[] {
   const out: Segment[] = [];

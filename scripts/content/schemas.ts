@@ -9,7 +9,7 @@ export const FrontmatterSchema = z.object({
   tags: z.array(z.string()).default([]),
   'lien-quan': z.array(z.string()).default([]),
   'cap-nhat': z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'cap-nhat phải có dạng YYYY-MM-DD'),
-});
+}).strict();
 export type Frontmatter = z.infer<typeof FrontmatterSchema>;
 
 export const AreaSchema = z.object({
@@ -19,7 +19,7 @@ export const AreaSchema = z.object({
   nhom: z.enum(['loi-frontend', 'ngoai-frontend', 'ai-senior']),
   tang: TangSchema,
   'thu-tu': z.number().int(),
-});
+}).strict();
 export type Area = z.infer<typeof AreaSchema>;
 
 export const GlossaryEntrySchema = z.object({
@@ -28,7 +28,7 @@ export const GlossaryEntrySchema = z.object({
   en: z.string().min(1),
   'phat-am': z.string().min(1),
   'vi-du': z.string().optional(),
-});
+}).strict();
 export type GlossaryEntry = z.infer<typeof GlossaryEntrySchema>;
 export type Glossary = Record<string, GlossaryEntry>;
 
@@ -40,6 +40,7 @@ export const EvidenceSchema = z
     url: z.string().optional(),
     'ghi-chu': z.string().optional(),
   })
+  .strict()
   .superRefine((ev, c) => {
     if (ev.loai === 'chay' && !ev.repro) {
       c.addIssue({ code: 'custom', message: 'bằng chứng loại chay phải có repro' });

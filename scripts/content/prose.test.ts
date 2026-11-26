@@ -37,3 +37,22 @@ describe('lineAt', () => {
     expect(lineAt('a\nb\nc', 0, 10)).toBe(10);
   });
 });
+
+describe('splitCode: các kiểu fence', () => {
+  const cases: [string, string, string][] = [
+    ['fence thụt lề trong list', '- bước 1\n  ```js\n  const t = 300 // ms\n  ```\nsau', 'const t'],
+    ['fence 4 backtick chứa ```', 'a\n````md\n```js\nconst z = 1\n```\n````\nb', 'const z'],
+    ['fence ~~~', 'a\n~~~\nconst w = 2\n~~~\nb', 'const w'],
+    ['fence chưa đóng', 'a\n```js\nconst u = 3\nvẫn là code', 'const u'],
+  ];
+  for (const [name, text, code] of cases) {
+    it(name, () => {
+      const segs = splitCode(text);
+      expect(segs.some((s) => s.isCode && s.text.includes(code))).toBe(true);
+      expect(segs.filter((s) => !s.isCode).some((s) => s.text.includes(code))).toBe(false);
+      const masked = maskCode(text);
+      expect(masked).not.toContain(code);
+      expect(masked.length).toBe(text.length);
+    });
+  }
+});
