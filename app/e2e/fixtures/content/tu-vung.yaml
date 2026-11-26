@@ -1,0 +1,11 @@
+INP:
+  day-du: Interaction to Next Paint
+  vi: Độ trễ từ lúc tương tác tới khi khung hình kế tiếp được vẽ
+  en: Measures responsiveness across all interactions on a page
+  phat-am: /aɪ ɛn ˈpiː/
+  vi-du: "We brought p75 INP down after removing the long task."
+SSE:
+  day-du: Server-Sent Events
+  vi: Luồng sự kiện một chiều từ server tới trình duyệt qua HTTP
+  en: One-way stream of events from server to browser over HTTP
+  phat-am: /ɛs ɛs ˈiː/

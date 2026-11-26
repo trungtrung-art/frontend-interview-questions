@@ -7,6 +7,7 @@
   },
   "scripts": {
     "content": "tsx scripts/content/cli.ts",
+    "content:fixture": "tsx scripts/content/cli.ts --content app/e2e/fixtures/content --out generated/fixture-data",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },

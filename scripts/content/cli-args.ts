@@ -1,0 +1,22 @@
+import { join, resolve } from 'node:path';
+
+export interface CliArgs {
+  contentDir: string;
+  outDir: string;
+}
+
+/** Đọc `--content <dir>` và `--out <dir>` (tương đối so với root). Mặc định: content/ và generated/data/. */
+export function parseCliArgs(argv: string[], root: string): CliArgs {
+  let content = 'content';
+  let out = join('generated', 'data');
+  for (let i = 0; i < argv.length; i++) {
+    const flag = argv[i];
+    if (flag !== '--content' && flag !== '--out') throw new Error(`Tham số không hợp lệ: ${flag}`);
+    const value = argv[i + 1];
+    if (value === undefined || value.startsWith('--')) throw new Error(`Thiếu giá trị cho ${flag}`);
+    if (flag === '--content') content = value;
+    else out = value;
+    i++;
+  }
+  return { contentDir: resolve(root, content), outDir: resolve(root, out) };
+}

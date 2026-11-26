@@ -1,0 +1,4 @@
+# Bộ mảng tối thiểu cho test app (3 trong 14 mảng thật).
+- { id: hieu-nang,   vi: Hiệu năng,                en: Performance,                     nhom: loi-frontend,   tang: sau,  thu-tu: 5 }
+- { id: backend,     vi: Backend cho frontend dev, en: Backend for frontend developers, nhom: ngoai-frontend, tang: vung, thu-tu: 9 }
+- { id: ai-features, vi: Xây tính năng AI,         en: Building AI features,            nhom: ai-senior,      tang: sau,  thu-tu: 13 }
