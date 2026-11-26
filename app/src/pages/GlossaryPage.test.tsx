@@ -1,0 +1,52 @@
+import { screen, waitFor } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import type { TheOn } from '../lib/types';
+import { createMemoryStore } from '../storage/memory';
+import { renderWithApp } from '../test/render';
+import { GlossaryPage } from './GlossaryPage';
+
+const the = (hanOn: string): TheOn => ({ soLanOn: 1, diemGanNhat: 3, khoangNgay: 7, hanOn, lichSu: [] });
+
+describe('GlossaryPage', () => {
+  it('danh sách: thuật ngữ, tên đầy đủ, nghĩa hai ngôn ngữ, câu có dùng', async () => {
+    renderWithApp(<GlossaryPage flashcard={false} />);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Từ vựng' })).toBeInTheDocument();
+    expect(screen.getByText('Server-Sent Events', { exact: false })).toBeInTheDocument();
+    expect(screen.getByText('Luồng sự kiện một chiều từ server tới trình duyệt qua HTTP')).toBeInTheDocument();
+    expect(screen.getByText('One-way stream of events from server to browser over HTTP')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Hủy giữa chừng luồng chat AI đang stream' })).toHaveAttribute(
+      'href',
+      '#/cau/fx-02',
+    );
+    expect(screen.getByRole('link', { name: 'Danh sách' })).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('flashcard: Space lật, 3 chấm Chắc, sang thẻ kế; hết thẻ thì báo; ghi kho the-tu-vung', async () => {
+    const { store, user } = renderWithApp(<GlossaryPage flashcard />);
+    expect(await screen.findByText('INP')).toBeInTheDocument();
+    expect(screen.getByText('Còn 2 thẻ')).toBeInTheDocument();
+    expect(screen.queryByText('Interaction to Next Paint')).toBeNull();
+
+    await user.keyboard(' ');
+    expect(screen.getByText('Interaction to Next Paint')).toBeInTheDocument();
+    await user.keyboard('3');
+    expect(await screen.findByText('SSE')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Lật thẻ' }));
+    await user.click(screen.getByRole('button', { name: 'Chưa' }));
+    expect(await screen.findByText('Hết thẻ cần ôn hôm nay.')).toBeInTheDocument();
+
+    await waitFor(async () => {
+      const d = await store.load();
+      expect(d.theTuVung.INP.hanOn).toBe('2026-12-03');
+      expect(d.theTuVung.SSE.hanOn).toBe('2026-11-27');
+      expect(d.tienDo).toEqual({});
+    });
+  });
+
+  it('thẻ chưa tới hạn không xuất hiện', async () => {
+    const store = createMemoryStore({ theTuVung: { INP: the('2026-12-10'), SSE: the('2026-12-10') } });
+    renderWithApp(<GlossaryPage flashcard />, { store });
+    expect(await screen.findByText('Hết thẻ cần ôn hôm nay.')).toBeInTheDocument();
+  });
+});
