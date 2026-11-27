@@ -9,6 +9,7 @@
     "content": "tsx scripts/content/cli.ts",
     "content:fixture": "tsx scripts/content/cli.ts --content app/e2e/fixtures/content --out generated/fixture-data",
     "repro": "tsx scripts/repro/cli.ts",
+    "links": "tsx scripts/links/cli.ts",
     "dev": "npm run content && vite",
     "build": "npm run content && vite build",
     "build:offline": "npm run content && vite build --mode offline",
