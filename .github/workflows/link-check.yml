@@ -1,0 +1,30 @@
+name: Kiểm tra link
+
+on:
+  schedule:
+    - cron: '0 2 * * 1' # 02:00 UTC thứ Hai hằng tuần
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  link:
+    name: Link trong bằng chứng còn mở được
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Cài dependency
+        run: npm ci
+
+      # Chỉ cảnh báo (spec mục 5): script luôn thoát 0 khi nội dung hợp lệ.
+      # Link hỏng hiện thành cảnh báo gắn với file và bảng trong trang tóm tắt của lần chạy.
+      - name: Kiểm tra link
+        run: npm run links

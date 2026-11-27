@@ -1,0 +1,64 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  kiem-tra:
+    name: Nội dung, repro, test, build, E2E
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Cài dependency
+        run: npm ci
+
+      - name: Kiểm tra nội dung (spec mục 5)
+        run: npm run content
+
+      - name: Chạy repro có run.mjs
+        run: npm run repro
+
+      - name: Unit và component test
+        run: npm test
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Build bản Pages (dist/)
+        run: npm run build
+
+      - name: Build bản một file (dist-offline/)
+        run: npm run build:offline
+
+      - name: Cài Chromium cho Playwright
+        run: npx playwright install --with-deps chromium
+
+      - name: E2E trên nội dung fixture
+        run: npm run test:e2e
+
+      - name: Vẽ mọi sơ đồ Mermaid của nội dung thật (dùng dist/ đã build ở trên)
+        run: npm run e2e:noi-dung
+
+      - name: Lưu trace Playwright khi lỗi
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-trace
+          path: test-results/
+          retention-days: 7
+          if-no-files-found: ignore
