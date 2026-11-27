@@ -35,3 +35,26 @@ Virtualization:
   en: Rendering only the rows of a long list that are currently in view
   phat-am: /ˌvɜːrtʃuələˈzeɪʃən/
   vi-du: "Virtualization cut the result list from thousands of DOM nodes to a few dozen."
+
+# --- ai-01 ---
+SSE:
+  day-du: Server-Sent Events
+  vi: Luồng sự kiện một chiều từ server tới trình duyệt qua một kết nối HTTP giữ mở
+  en: One-way stream of events from server to browser over a long-lived HTTP response
+  phat-am: /ˌɛs ɛs ˈiː/
+  vi-du: "The model's tokens arrive as SSE data lines."
+Token:
+  vi: Đơn vị văn bản mà mô hình ngôn ngữ đọc và sinh ra; chi phí thường tính theo số token
+  en: The unit of text a language model reads and generates; usage is usually billed per token
+  phat-am: /ˈtoʊkən/
+  vi-du: "If the server ignores the disconnect, it keeps generating tokens nobody will read."
+Streaming:
+  vi: Gửi phản hồi thành nhiều phần ngay khi có, thay vì đợi xong toàn bộ
+  en: Sending a response in pieces as they become available instead of all at once
+  phat-am: /ˈstriːmɪŋ/
+  vi-du: "Streaming makes the first words appear quickly."
+AbortController:
+  vi: API của trình duyệt và Node dùng để hủy một thao tác bất đồng bộ như fetch qua một AbortSignal
+  en: Web API, also in Node, that cancels async work such as fetch through an AbortSignal
+  phat-am: /əˈbɔːrt kənˈtroʊlər/
+  vi-du: "The Stop button calls abort() on the request's AbortController."
