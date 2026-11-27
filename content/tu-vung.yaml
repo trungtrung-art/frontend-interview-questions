@@ -58,3 +58,44 @@ AbortController:
   en: Web API, also in Node, that cancels async work such as fetch through an AbortSignal
   phat-am: /əˈbɔːrt kənˈtroʊlər/
   vi-du: "The Stop button calls abort() on the request's AbortController."
+
+# --- be-01 ---
+Kafka:
+  day-du: Apache Kafka
+  vi: Nền tảng lưu và truyền luồng sự kiện phân tán, lưu sự kiện dưới dạng log có thời hạn giữ
+  en: Distributed event streaming platform that stores events in retained, append-only logs
+  phat-am: /ˈkɑːfkə/
+Topic:
+  vi: Tên một luồng sự kiện trong Kafka; producer ghi vào, consumer đăng ký đọc
+  en: A named stream of events in Kafka that producers write to and consumers subscribe to
+  phat-am: /ˈtɒpɪk/
+Partition:
+  vi: Một phần của topic; sự kiện trong cùng partition được đọc đúng thứ tự đã ghi
+  en: A slice of a topic; events in one partition are read in the order they were written
+  phat-am: /pɑːrˈtɪʃən/
+Offset:
+  vi: Số thứ tự của một sự kiện trong partition, cũng là vị trí đọc mà consumer lưu lại
+  en: The position of an event in a partition, also the read position a consumer keeps
+  phat-am: /ˈɔːfsɛt/
+Consumer group:
+  vi: Nhóm consumer cùng chia nhau đọc một topic; mỗi nhóm nhận đủ mọi sự kiện
+  en: A set of consumers that share the reading of a topic; each group gets every event
+  phat-am: /kənˈsuːmər ɡruːp/
+Retention:
+  vi: Thời gian hoặc dung lượng mà Kafka giữ sự kiện, không phụ thuộc việc đã có ai đọc hay chưa
+  en: How long or how much data Kafka keeps, regardless of whether it has been consumed
+  phat-am: /rɪˈtɛnʃən/
+Replay:
+  vi: Đọc lại các sự kiện cũ bằng cách đưa vị trí đọc về một offset trước đó
+  en: Re-reading past events by moving the read position back to an earlier offset
+  phat-am: /ˈriːpleɪ/
+  vi-du: "After fixing the bug we replayed the last few days of events."
+Job queue:
+  vi: Hàng đợi công việc nền; mỗi job được một worker nhận, xác nhận xong thì bị xóa
+  en: A queue of background jobs; each job goes to one worker and is removed once acknowledged
+  phat-am: /dʒɒb kjuː/
+Dead-letter queue:
+  day-du: DLQ
+  vi: Hàng đợi chứa các message xử lý thất bại quá số lần cho phép, để xem xét sau
+  en: A queue that holds messages that failed processing too many times, for later inspection
+  phat-am: /ˌdɛd ˈlɛtər kjuː/
