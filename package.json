@@ -15,7 +15,10 @@
     "build:offline": "npm run content && vite build --mode offline",
     "build:fixture": "npm run content:fixture && vite build --mode fixture && vite build --mode fixture-offline",
     "preview:fixture": "vite preview --mode fixture --port 4173 --strictPort",
+    "preview": "vite preview --port 4174 --strictPort",
     "test:e2e": "npm run build:fixture && playwright test",
+    "e2e:noi-dung": "playwright test -c playwright.noi-dung.config.ts --pass-with-no-tests",
+    "test:e2e:noi-dung": "npm run build && npm run e2e:noi-dung",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },

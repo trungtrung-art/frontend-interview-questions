@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
-import { fixtureQuestions, soSoDo } from './helpers';
+import { e2eQuestions, soSoDo } from './helpers';
 
-for (const q of fixtureQuestions()) {
+for (const q of e2eQuestions()) {
   for (const lang of ['vi', 'en'] as const) {
     const n = soSoDo(q, lang);
     test(`mermaid ${q.id} (${lang}): ${n} sơ đồ vẽ được, không lỗi cú pháp`, async ({ page }) => {
