@@ -11,6 +11,8 @@ Trang tự đo "tương tác chậm nhất" của từng ô bằng Event Timing 
 
 Trang dùng JavaScript thuần để mở thẳng được qua `file://`, không cần build. Nó chứng minh cơ chế chung: việc nặng chạy đồng bộ trong trình xử lý sự kiện làm tương tác chậm. Các API riêng của React (`useDeferredValue`, `startTransition`) có bằng chứng từ react.dev, không từ repro này.
 
+Ô B nhanh **chủ yếu vì việc lọc được đẩy ra khỏi tương tác**: `setTimeout` chạy nó trong một task riêng, nằm ngoài khoảng thời gian Event Timing tính cho phím gõ. Repro không đo riêng tác dụng của việc chỉ vẽ 100 dòng.
+
 ## Lệnh chạy
 
 **Cách 1: chạy tay trong Chrome**
@@ -30,17 +32,17 @@ node content/repro/perf-03/do-tu-dong.mjs
 
 ## Kết quả kỳ vọng
 
-- Khi CPU chậm 4 lần: **ô A trên 200 ms** (vượt ngưỡng "tốt" của INP), **ô B dưới 100 ms**.
+- Khi CPU chậm 4 lần: **ô A trên 500 ms** (nhóm "kém" của INP), **ô B từ 200 ms trở xuống** (nhóm "tốt"). `do-tu-dong.mjs` kiểm hai ngưỡng này và thoát mã 1 nếu không đạt.
 - Trong Performance: ở ô A, mỗi phím sinh một long task chứa toàn bộ việc lọc và dựng DOM. Ở ô B, task của sự kiện rất ngắn; việc lọc chạy thành một task riêng sau khoảng chờ và chỉ dựng 100 dòng.
-- Khi không giảm tốc CPU, ô A thường vẫn trên 200 ms trên máy để bàn. Máy rất mạnh có thể thấp hơn; khi đó hãy dùng CPU 4x.
+- Khi không giảm tốc CPU, ô A thường vẫn trên 200 ms trên máy để bàn. Máy rất mạnh có thể thấp hơn; khi đó hãy dùng CPU 4x. Ngưỡng chỉ được kiểm ở mức 4x.
 
-## Số đo khi viết kế hoạch
+## Số đo đã ghi nhận
 
-Ngày 2026-11-27, Windows 11, Chromium của Playwright 1.65, chạy `do-tu-dong.mjs` ba lần:
+Ngày 2026-11-27, Windows 11, Chromium của Playwright 1.65, gộp các lần chạy `do-tu-dong.mjs` khi viết kế hoạch, khi viết câu hỏi và của reviewer độc lập:
 
 | CPU | Ô A | Ô B |
 |---|---|---|
 | bình thường | 264–424 ms | 16–24 ms |
-| chậm 4 lần | 1192–1528 ms | 32–40 ms |
+| chậm 4 lần | 1192–1912 ms | 24–88 ms |
 
 Số đo phụ thuộc máy. Thứ được kiểm là chiều so sánh và hai ngưỡng ở mục "Kết quả kỳ vọng".
