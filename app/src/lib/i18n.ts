@@ -89,6 +89,10 @@ const vi = {
   'chung.dangTai': 'Đang tải…',
   'chung.khongThay': 'Không tìm thấy trang.',
   'chung.veHomNay': 'Về trang Hôm nay',
+  'loi.tieuDe': 'Không mở được trang này',
+  'loi.moTa': 'Đã có lỗi khi tải hoặc hiển thị trang. Tải lại trang thường sẽ khắc phục được.',
+  'loi.matTienDo': 'Lưu ý: tiến độ hiện chỉ nằm trong bộ nhớ, tải lại sẽ mất tiến độ của phiên này. Hãy xuất file sao lưu trước.',
+  'loi.taiLai': 'Tải lại trang',
 };
 
 export type TKey = keyof typeof vi;
@@ -182,6 +186,10 @@ const en: Record<TKey, string> = {
   'chung.dangTai': 'Loading…',
   'chung.khongThay': 'Page not found.',
   'chung.veHomNay': 'Back to Today',
+  'loi.tieuDe': 'This page could not be opened',
+  'loi.moTa': 'Something went wrong while loading or showing this page. Reloading usually fixes it.',
+  'loi.matTienDo': "Note: progress is only kept in memory right now, so reloading will lose this session's progress. Export a backup file first.",
+  'loi.taiLai': 'Reload page',
 };
 
 export const DICT: Record<Lang, Record<TKey, string>> = { vi, en };
