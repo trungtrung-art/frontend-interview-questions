@@ -1,2 +1,37 @@
 # Thuật ngữ → định nghĩa. Mỗi thuật ngữ cần: vi, en, phat-am. Tuỳ chọn: day-du, vi-du.
 # Câu hỏi tham chiếu bằng [[Tên]]; thuật ngữ chưa có ở đây thì build sẽ báo lỗi.
+
+# --- perf-03 ---
+INP:
+  day-du: Interaction to Next Paint
+  vi: Độ trễ từ lúc người dùng tương tác tới khi khung hình kế tiếp được vẽ, lấy ở tương tác chậm nhất của trang
+  en: Responsiveness metric based on the slowest interaction, from input until the next frame is painted
+  phat-am: /aɪ ɛn ˈpiː/
+  vi-du: "Our p75 INP on the search page is in the needs-improvement range."
+p75:
+  day-du: 75th percentile
+  vi: Phân vị thứ 75, tức 75% số lần đo bằng hoặc tốt hơn giá trị này
+  en: The value that 75% of measurements are at or below
+  phat-am: /ˌpiː ˌsɛvənti ˈfaɪv/
+  vi-du: "Core Web Vitals are assessed at p75 of real page loads."
+Main thread:
+  vi: Luồng chính của trang, nơi chạy JavaScript, xử lý sự kiện, tính style, layout và paint
+  en: The page thread that runs JavaScript, handles events and does style, layout and paint
+  phat-am: /meɪn θrɛd/
+  vi-du: "The filter runs on the main thread, so the next keystroke has to wait."
+Long task:
+  vi: Một task chiếm luồng chính liên tục quá lâu, khiến trình duyệt không phản hồi được tương tác mới
+  en: A task that occupies the main thread long enough to delay responses to new input
+  phat-am: /lɔːŋ tæsk/
+  vi-du: "Each keystroke triggered a long task in the Performance panel."
+Debounce:
+  vi: Chỉ chạy một việc sau khi sự kiện ngừng lặp lại trong một khoảng chờ cố định
+  en: Run work only after events have stopped repeating for a fixed wait time
+  phat-am: /ˌdiːˈbaʊns/
+  vi-du: "We debounce the search request, not the input value."
+Virtualization:
+  day-du: List virtualization (windowing)
+  vi: Chỉ render các dòng đang nằm trong vùng nhìn thấy của một danh sách dài
+  en: Rendering only the rows of a long list that are currently in view
+  phat-am: /ˌvɜːrtʃuələˈzeɪʃən/
+  vi-du: "Virtualization cut the result list from thousands of DOM nodes to a few dozen."
