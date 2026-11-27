@@ -22,7 +22,7 @@ Có thể chạy `npm run repro` thay thế: lệnh này chạy mọi repro có 
 ## Kết quả kỳ vọng
 
 - **Server nghe `'close'`:** thấy kết nối đóng trong vòng 500 ms sau khi client hủy (thực tế chỉ vài ms), và không sinh thêm chunk nào sau đó (cho phép lệch tối đa 2 chunk vì thời gian).
-- **Server bỏ qua `'close'`:** vẫn sinh thêm ít nhất 10 chunk trong 400 ms sau khi client hủy.
+- **Server bỏ qua `'close'`:** vẫn sinh thêm ít nhất 5 chunk trong 400 ms sau khi client hủy (các lần chạy thực tế ra 13; ngưỡng để thấp hơn nhiều để chừa biên cho máy có timer chậm hoặc CI bận).
 - Dòng cuối là `✓ Repro ai-01 đạt kỳ vọng…`, mã thoát 0.
 
 ## Output mẫu

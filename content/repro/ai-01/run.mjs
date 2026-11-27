@@ -96,7 +96,7 @@ console.log(
   `[server bỏ qua 'close'] client nhận ${bad.received} chunk rồi hủy; server đã sinh ${bad.producedAtAbort} chunk lúc hủy, ` +
     `${bad.producedAfter} chunk sau ${OBSERVE_MS} ms`,
 );
-if (bad.producedAfter - bad.producedAtAbort < 10)
+if (bad.producedAfter - bad.producedAtAbort < 5)
   errors.push(`server bỏ qua 'close' lẽ ra phải tiếp tục sinh chunk, nhưng chỉ sinh thêm ${bad.producedAfter - bad.producedAtAbort}`);
 
 if (errors.length) {
