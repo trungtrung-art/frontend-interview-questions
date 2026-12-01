@@ -1,9 +1,14 @@
-import { useState, type FormEvent } from 'react';
+import { Download, FileUp, Upload } from 'lucide-react';
+import { useId, useState, type FormEvent } from 'react';
 import { apDungSaoLuu, docSaoLuu, docText, taoSaoLuu, type CheDoNhap, type KetQuaDoc } from '../lib/backup';
 import { ngayDiaPhuong } from '../lib/dates';
 import type { GiaoDien, Lang } from '../lib/types';
 import { useProgress } from '../state/progress';
 import { useI18n, type Translate } from '../state/use-i18n';
+import { Button, lopNut } from '../ui/Button';
+import { Card } from '../ui/Card';
+import { PillGroup } from '../ui/PillGroup';
+import { Switch } from '../ui/Switch';
 
 const NGON_NGU: readonly { value: Lang; label: string }[] = [
   { value: 'vi', label: 'Tiếng Việt' },
@@ -24,6 +29,9 @@ export function SettingsPage() {
   const [file, setFile] = useState<File | null>(null);
   const [cheDo, setCheDo] = useState<CheDoNhap>('gop');
   const [thongBao, setThongBao] = useState<{ loi: boolean; text: string } | null>(null);
+  const id = useId();
+  const nhanFileId = `${id}-nhan-file`;
+  const tenFileId = `${id}-ten-file`;
 
   const xuat = () => {
     const luc = now();
@@ -59,80 +67,93 @@ export function SettingsPage() {
   };
 
   return (
-    <section>
+    <section className="space-y-6">
       <h1>{tr('caiDat.tieuDe')}</h1>
-      <fieldset>
-        <legend>{tr('caiDat.ngonNgu')}</legend>
-        {NGON_NGU.map((n) => (
-          <label key={n.value} className="check">
-            <input
-              type="radio"
-              name="ngon-ngu"
-              value={n.value}
-              checked={caiDat.ngonNgu === n.value}
-              onChange={() => void doiCaiDat({ ngonNgu: n.value })}
-            />
-            <span lang={n.value}>{n.label}</span>
-          </label>
-        ))}
-      </fieldset>
-      <fieldset>
-        <legend>{tr('caiDat.giaoDien')}</legend>
-        {GIAO_DIEN.map((g) => (
-          <label key={g} className="check">
-            <input
-              type="radio"
-              name="giao-dien"
-              value={g}
-              checked={caiDat.giaoDien === g}
-              onChange={() => void doiCaiDat({ giaoDien: g })}
-            />
-            {tr(`giaoDien.${g}` as const)}
-          </label>
-        ))}
-      </fieldset>
+      <Card className="flex flex-col gap-6 p-5 md:p-6">
+        <PillGroup<Lang>
+          legend={tr('caiDat.ngonNgu')}
+          name="ngon-ngu"
+          value={caiDat.ngonNgu}
+          onChange={(v) => void doiCaiDat({ ngonNgu: v })}
+          options={NGON_NGU.map((n) => ({ value: n.value, label: n.label, lang: n.value }))}
+        />
+        <PillGroup<GiaoDien>
+          legend={tr('caiDat.giaoDien')}
+          name="giao-dien"
+          value={caiDat.giaoDien}
+          onChange={(v) => void doiCaiDat({ giaoDien: v })}
+          options={GIAO_DIEN.map((g) => ({ value: g, label: tr(`giaoDien.${g}` as const) }))}
+        />
+        <Switch
+          label={tr('caiDat.phimTat')}
+          checked={caiDat.phimTat}
+          onChange={(v) => void doiCaiDat({ phimTat: v })}
+        />
+      </Card>
 
-      <p>
-        <label className="check">
-          <input type="checkbox" checked={caiDat.phimTat} onChange={(e) => void doiCaiDat({ phimTat: e.target.checked })} />
-          {tr('caiDat.phimTat')}
-        </label>
-      </p>
-
-      <h2>{tr('saoLuu.tieuDe')}</h2>
-      <p>
-        <button type="button" onClick={xuat}>
-          {tr('saoLuu.xuat')}
-        </button>
-      </p>
-      <form onSubmit={(e) => void nhap(e)}>
+      <Card as="section" aria-labelledby="muc-sao-luu" className="space-y-5 p-5 md:p-6">
+        <h2 id="muc-sao-luu">{tr('saoLuu.tieuDe')}</h2>
         <p>
-          <label>
-            {tr('saoLuu.chonFile')}{' '}
-            <input type="file" accept="application/json,.json" onChange={(e) => {
-                setFile(e.target.files?.[0] ?? null);
-                setThongBao(null);
-              }} />
-          </label>
+          <Button onClick={xuat}>
+            <Download aria-hidden="true" className="size-4" />
+            {tr('saoLuu.xuat')}
+          </Button>
         </p>
-        <fieldset>
-          <legend>{tr('saoLuu.cheDo')}</legend>
-          {CHE_DO.map((c) => (
-            <label key={c} className="check">
-              <input type="radio" name="che-do" value={c} checked={cheDo === c} onChange={() => setCheDo(c)} />
-              {tr(c === 'gop' ? 'saoLuu.gop' : 'saoLuu.ghiDe')}
+        <form onSubmit={(e) => void nhap(e)} className="flex flex-col gap-5">
+          <p>
+            {/* Ô file thật ẩn bằng mắt (vẫn focus được, vẫn trong label nên bấm nút giả là mở hộp chọn file). */}
+            <label className="flex flex-col gap-1.5">
+              <span id={nhanFileId} className="font-semibold">
+                {tr('saoLuu.chonFile')}
+              </span>
+              <span className="flex flex-wrap items-center gap-3">
+                <input
+                  type="file"
+                  accept="application/json,.json"
+                  aria-labelledby={nhanFileId}
+                  aria-describedby={tenFileId}
+                  onChange={(e) => {
+                    setFile(e.target.files?.[0] ?? null);
+                    setThongBao(null);
+                  }}
+                  className="peer sr-only"
+                />
+                <span
+                  className={lopNut(
+                    'secondary',
+                    'sm',
+                    'peer-focus-visible:outline-3 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-thuong-hieu peer-focus-visible:transition-none',
+                  )}
+                >
+                  <FileUp aria-hidden="true" className="size-4" />
+                  {tr('saoLuu.nutChonFile')}
+                </span>
+                <span id={tenFileId} className="min-w-0 text-sm break-all text-chu-phu">
+                  {file?.name ?? tr('saoLuu.chuaCoFile')}
+                </span>
+              </span>
             </label>
-          ))}
-        </fieldset>
-        <p>
-          <button type="submit">{tr('saoLuu.nhap')}</button>
-        </p>
-      </form>
-      {thongBao && (
-        <p role={thongBao.loi ? 'alert' : 'status'} className={thongBao.loi ? 'msg-bad' : 'msg-ok'}>
-          {thongBao.text}
-        </p>
-      )}
+          </p>
+          <PillGroup<CheDoNhap>
+            legend={tr('saoLuu.cheDo')}
+            name="che-do"
+            value={cheDo}
+            onChange={setCheDo}
+            options={CHE_DO.map((c) => ({ value: c, label: tr(c === 'gop' ? 'saoLuu.gop' : 'saoLuu.ghiDe') }))}
+          />
+          <p>
+            <Button type="submit" bienThe="primary">
+              <Upload aria-hidden="true" className="size-4" />
+              {tr('saoLuu.nhap')}
+            </Button>
+          </p>
+        </form>
+        {thongBao && (
+          <p role={thongBao.loi ? 'alert' : 'status'} className={thongBao.loi ? 'font-semibold text-loi' : 'font-semibold text-on'}>
+            {thongBao.text}
+          </p>
+        )}
+      </Card>
     </section>
   );
 }

@@ -20,10 +20,12 @@ const SettingsPage = lazy(() => import('./pages/SettingsPage').then((m) => ({ de
 function NotFound() {
   const { tr } = useI18n();
   return (
-    <section>
+    <section className="space-y-4">
       <h1>{tr('chung.khongThay')}</h1>
       <p>
-        <a href={toHash({ name: 'hom-nay' })}>{tr('chung.veHomNay')}</a>
+        <a className="lien-ket" href={toHash({ name: 'hom-nay' })}>
+          {tr('chung.veHomNay')}
+        </a>
       </p>
     </section>
   );
@@ -133,19 +135,28 @@ function Shell() {
   return (
     <>
       {/* Hash routing dùng hết phần #, nên "bỏ qua tới nội dung" là nút chuyển focus thay vì link #id. */}
-      <button type="button" className="skip" onClick={() => mainRef.current?.focus()}>
+      <button
+        type="button"
+        onClick={() => mainRef.current?.focus()}
+        className="absolute -top-16 left-2 z-60 cursor-pointer rounded-full bg-thuong-hieu px-4 py-2 font-semibold text-tren-thuong-hieu focus:top-2"
+      >
         {tr('nav.boQua')}
       </button>
       {!persistent && <StorageBanner />}
       <TopBar menuOpen={menuOpen} onToggleMenu={() => setMenuOpen((o) => !o)} menuRef={menuRef} />
-      <div className="layout">
+      {menuOpen && (
+        <div aria-hidden="true" className="fixed inset-0 z-40 bg-chu/40 md:hidden" onClick={() => setMenuOpen(false)} />
+      )}
+      <div className="mx-auto grid max-w-7xl md:grid-cols-[17rem_minmax(0,1fr)]">
         <Sidebar open={menuOpen} onNavigate={() => setMenuOpen(false)} />
-        <main ref={mainRef} tabIndex={-1}>
-          <PageErrorBoundary key={key}>
-            <Suspense fallback={<p role="status">{tr('chung.dangTai')}</p>}>
-              <Page route={route} />
-            </Suspense>
-          </PageErrorBoundary>
+        <main ref={mainRef} tabIndex={-1} className="min-w-0 px-4 pt-6 pb-28 focus:outline-none md:px-8">
+          <div className="mx-auto max-w-3xl">
+            <PageErrorBoundary key={key}>
+              <Suspense fallback={<p role="status">{tr('chung.dangTai')}</p>}>
+                <Page route={route} />
+              </Suspense>
+            </PageErrorBoundary>
+          </div>
         </main>
       </div>
     </>

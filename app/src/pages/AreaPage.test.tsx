@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { createMemoryStore } from '../storage/memory';
 import { renderWithApp } from '../test/render';
@@ -29,7 +29,7 @@ describe('AreaPage', () => {
 
   it('đổi bộ lọc thì cập nhật URL', async () => {
     const { user } = renderWithApp(<AreaPage route={{ name: 'mang', mang: 'hieu-nang' }} />);
-    await user.selectOptions(await screen.findByLabelText('Tầng'), 'sau');
+    await user.click(await screen.findByRole('radio', { name: 'Sâu' }));
     await waitFor(() => expect(window.location.hash).toBe('#/mang/hieu-nang?tang=sau'));
   });
 
@@ -52,5 +52,24 @@ describe('AreaPage', () => {
     });
     renderWithApp(<AreaPage route={{ name: 'mang', mang: 'hieu-nang', trangThai: 'dang-hoc' }} />, { store });
     expect(await screen.findByText('Không có câu nào khớp bộ lọc.')).toBeInTheDocument();
+  });
+
+  it('bộ lọc tầng và trạng thái là nhóm radio, lựa chọn theo route; mỗi câu là thẻ có chip', async () => {
+    renderWithApp(<AreaPage route={{ name: 'mang', mang: 'hieu-nang', trangThai: 'chua-hoc' }} />);
+    const tang = await screen.findByRole('group', { name: 'Tầng' });
+    const tt = screen.getByRole('group', { name: 'Trạng thái' });
+    expect(within(tang).getByRole('radio', { name: 'Tất cả' })).toBeChecked();
+    expect(within(tt).getByRole('radio', { name: 'Chưa học' })).toBeChecked();
+    const the = screen.getByRole('link', { name: 'Gõ vào ô tìm kiếm thấy khựng' }).closest('li')!;
+    expect(the).toHaveClass('border-l-nhom-loi');
+    expect(within(the).getByText('Chưa học')).toHaveClass('bg-bc-chua-kiem-nhat');
+  });
+
+  it('bỏ lọc bằng "Tất cả" thì URL không còn tham số đó', async () => {
+    window.location.hash = '#/mang/hieu-nang?trangThai=chua-hoc';
+    const { user } = renderWithApp(<AreaPage route={{ name: 'mang', mang: 'hieu-nang', trangThai: 'chua-hoc' }} />);
+    const tt = await screen.findByRole('group', { name: 'Trạng thái' });
+    await user.click(within(tt).getByRole('radio', { name: 'Tất cả' }));
+    await waitFor(() => expect(window.location.hash).toBe('#/mang/hieu-nang'));
   });
 });

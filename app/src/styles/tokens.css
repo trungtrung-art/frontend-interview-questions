@@ -1,0 +1,165 @@
+/*
+ * Token của D1 (spec mục 4). Tên theo ý nghĩa, không theo màu.
+ * Giá trị màu phải là hex 6 chữ số: tokens.test.ts đọc file này để kiểm tương phản.
+ * Hai khối chế độ tối phải giống hệt nhau (test kiểm tra). Không viết dấu } trong chú thích bên trong khối.
+ */
+@theme static {
+  --color-*: initial;
+
+  /* Nền, chữ */
+  --color-nen: #f5f3ff;
+  --color-be-mat: #ffffff;
+  --color-be-mat-2: #ede9fe;
+  --color-chu: #1e1b4b;
+  --color-chu-phu: #4c4766;
+  /* vien trên be-mat-2 chỉ 2.99:1 — ô nhập luôn dùng nền be-mat */
+  --color-vien: #8a84a3;
+
+  /* Thương hiệu */
+  --color-thuong-hieu: #6d28d9;
+  --color-thuong-hieu-nhat: #ede9fe;
+  --color-tren-thuong-hieu: #ffffff;
+
+  /* Nhóm mảng: gốc cho viền và chấm màu, -nhat là nền nhạt, -dam là chữ */
+  --color-nhom-loi: #7c3aed;
+  --color-nhom-loi-nhat: #f3e8ff;
+  --color-nhom-loi-dam: #5b21b6;
+  --color-nhom-ngoai: #0d9488;
+  --color-nhom-ngoai-nhat: #ccfbf1;
+  --color-nhom-ngoai-dam: #115e59;
+  --color-nhom-ai: #db2777;
+  --color-nhom-ai-nhat: #fce7f3;
+  --color-nhom-ai-dam: #9d174d;
+
+  /* Chấm điểm */
+  --color-diem-chua: #dc2626;
+  --color-diem-chua-nhat: #fee2e2;
+  --color-diem-chua-dam: #991b1b;
+  --color-diem-tam: #d97706;
+  --color-diem-tam-nhat: #fef3c7;
+  --color-diem-tam-dam: #92400e;
+  --color-diem-chac: #16a34a;
+  --color-diem-chac-nhat: #dcfce7;
+  --color-diem-chac-dam: #166534;
+
+  /* Bằng chứng */
+  --color-bc-chay: #16a34a;
+  --color-bc-chay-nhat: #dcfce7;
+  --color-bc-chay-dam: #166534;
+  --color-bc-nguon: #2563eb;
+  --color-bc-nguon-nhat: #dbeafe;
+  --color-bc-nguon-dam: #1e40af;
+  --color-bc-chua-kiem: #6b7280;
+  --color-bc-chua-kiem-nhat: #f3f4f6;
+  --color-bc-chua-kiem-dam: #374151;
+
+  /* Trạng thái */
+  --color-canh-bao: #92400e;
+  --color-canh-bao-nhat: #fef3c7;
+  --color-loi: #b91c1c;
+  --color-on: #15803d;
+
+  /* Hình khối */
+  --radius-sm: 0.375rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
+  --radius-xl: 1rem;
+  --shadow-the: 0 1px 2px 0 rgb(30 27 75 / 0.06), 0 4px 16px -4px rgb(30 27 75 / 0.1);
+  --shadow-noi: 0 12px 32px -8px rgb(109 40 217 / 0.35);
+  --font-sans: 'Be Vietnam Pro', ui-sans-serif, system-ui, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: ui-monospace, 'Cascadia Code', Consolas, 'Liberation Mono', monospace;
+}
+
+:root {
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='sang']) {
+    color-scheme: dark;
+    --color-nen: #13111c;
+    --color-be-mat: #1f1b2e;
+    --color-be-mat-2: #2a2540;
+    --color-chu: #ede9fe;
+    --color-chu-phu: #b9b3d4;
+    --color-vien: #77709a;
+    --color-thuong-hieu: #a78bfa;
+    --color-thuong-hieu-nhat: #2e2257;
+    --color-tren-thuong-hieu: #13111c;
+    --color-nhom-loi: #a78bfa;
+    --color-nhom-loi-nhat: #2e2257;
+    --color-nhom-loi-dam: #ddd6fe;
+    --color-nhom-ngoai: #2dd4bf;
+    --color-nhom-ngoai-nhat: #123b37;
+    --color-nhom-ngoai-dam: #99f6e4;
+    --color-nhom-ai: #f472b6;
+    --color-nhom-ai-nhat: #4a1530;
+    --color-nhom-ai-dam: #fbcfe8;
+    --color-diem-chua: #f87171;
+    --color-diem-chua-nhat: #451a1a;
+    --color-diem-chua-dam: #fecaca;
+    --color-diem-tam: #fbbf24;
+    --color-diem-tam-nhat: #422c0b;
+    --color-diem-tam-dam: #fde68a;
+    --color-diem-chac: #4ade80;
+    --color-diem-chac-nhat: #133a22;
+    --color-diem-chac-dam: #bbf7d0;
+    --color-bc-chay: #4ade80;
+    --color-bc-chay-nhat: #133a22;
+    --color-bc-chay-dam: #bbf7d0;
+    --color-bc-nguon: #60a5fa;
+    --color-bc-nguon-nhat: #172b4d;
+    --color-bc-nguon-dam: #bfdbfe;
+    --color-bc-chua-kiem: #9ca3af;
+    --color-bc-chua-kiem-nhat: #2a2a33;
+    --color-bc-chua-kiem-dam: #e5e7eb;
+    --color-canh-bao: #fde68a;
+    --color-canh-bao-nhat: #3d2e00;
+    --color-loi: #fca5a5;
+    --color-on: #86efac;
+  }
+}
+
+:root[data-theme='toi'] {
+  color-scheme: dark;
+  --color-nen: #13111c;
+  --color-be-mat: #1f1b2e;
+  --color-be-mat-2: #2a2540;
+  --color-chu: #ede9fe;
+  --color-chu-phu: #b9b3d4;
+  --color-vien: #77709a;
+  --color-thuong-hieu: #a78bfa;
+  --color-thuong-hieu-nhat: #2e2257;
+  --color-tren-thuong-hieu: #13111c;
+  --color-nhom-loi: #a78bfa;
+  --color-nhom-loi-nhat: #2e2257;
+  --color-nhom-loi-dam: #ddd6fe;
+  --color-nhom-ngoai: #2dd4bf;
+  --color-nhom-ngoai-nhat: #123b37;
+  --color-nhom-ngoai-dam: #99f6e4;
+  --color-nhom-ai: #f472b6;
+  --color-nhom-ai-nhat: #4a1530;
+  --color-nhom-ai-dam: #fbcfe8;
+  --color-diem-chua: #f87171;
+  --color-diem-chua-nhat: #451a1a;
+  --color-diem-chua-dam: #fecaca;
+  --color-diem-tam: #fbbf24;
+  --color-diem-tam-nhat: #422c0b;
+  --color-diem-tam-dam: #fde68a;
+  --color-diem-chac: #4ade80;
+  --color-diem-chac-nhat: #133a22;
+  --color-diem-chac-dam: #bbf7d0;
+  --color-bc-chay: #4ade80;
+  --color-bc-chay-nhat: #133a22;
+  --color-bc-chay-dam: #bbf7d0;
+  --color-bc-nguon: #60a5fa;
+  --color-bc-nguon-nhat: #172b4d;
+  --color-bc-nguon-dam: #bfdbfe;
+  --color-bc-chua-kiem: #9ca3af;
+  --color-bc-chua-kiem-nhat: #2a2a33;
+  --color-bc-chua-kiem-dam: #e5e7eb;
+  --color-canh-bao: #fde68a;
+  --color-canh-bao-nhat: #3d2e00;
+  --color-loi: #fca5a5;
+  --color-on: #86efac;
+}

@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import react from '@vitejs/plugin-react';
+import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'vite';
 import { viteSingleFile } from 'vite-plugin-singlefile';
 
@@ -18,7 +19,7 @@ export default defineConfig(({ mode }) => {
   return {
     root: fromRoot('app'),
     base: './',
-    plugins: [react(), ...(offline ? [viteSingleFile()] : [])],
+    plugins: [tailwindcss(), react(), ...(offline ? [viteSingleFile()] : [])],
     resolve: {
       alias: { '@data': fromRoot(fixture ? 'generated/fixture-data' : 'generated/data') },
     },

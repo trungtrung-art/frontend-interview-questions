@@ -115,4 +115,27 @@ describe('SettingsPage', () => {
     await user.click(await screen.findByRole('button', { name: 'Nhập' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Hãy chọn một file.');
   });
+
+  it('ngôn ngữ, giao diện, chế độ nhập là nhóm radio dạng viên thuốc; phím tắt là công tắc', async () => {
+    renderWithApp(<SettingsPage />);
+    expect(await screen.findByRole('group', { name: 'Ngôn ngữ' })).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Giao diện' })).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Khi nhập' })).toBeInTheDocument();
+    expect(screen.getByText('English')).toHaveAttribute('lang', 'en');
+    expect(screen.getByText('English')).toHaveClass('rounded-full');
+    expect(screen.getByRole('checkbox', { name: 'Phím tắt một phím (Space, 1/2/3)' })).toBeChecked();
+    expect(screen.getByRole('button', { name: 'Xuất file sao lưu' }).querySelector('svg')).toHaveAttribute(
+      'aria-hidden',
+      'true',
+    );
+  });
+
+  it('ô chọn file: tên truy cập "File sao lưu", tên file đã chọn nằm trong mô tả', async () => {
+    const { user } = renderWithApp(<SettingsPage />);
+    const input = await screen.findByLabelText('File sao lưu');
+    expect(input).toHaveAccessibleName('File sao lưu');
+    expect(input).toHaveAccessibleDescription('Chưa chọn file');
+    await user.upload(input, fileSaoLuu({ 'fx-02': THE }));
+    expect(input).toHaveAccessibleDescription('sao-luu.json');
+  });
 });

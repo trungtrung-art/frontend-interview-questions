@@ -4,6 +4,12 @@ import { TANG_LIST, TRANG_THAI_LIST, trangThai, type TrangThai } from '../lib/st
 import { useContent } from '../state/content';
 import { useProgress } from '../state/progress';
 import { useI18n } from '../state/use-i18n';
+import { AreaIcon } from '../ui/AreaIcon';
+import { Card } from '../ui/Card';
+import { Chip } from '../ui/Chip';
+import { cn } from '../ui/cn';
+import { LOP_NHOM, MAU_TRANG_THAI } from '../ui/mang-giao-dien';
+import { PillGroup } from '../ui/PillGroup';
 
 /** Route #/mang/:mang?tang=&trangThai= — danh sách câu của một mảng, bộ lọc nằm trên URL. */
 export function AreaPage({ route }: { route: Extract<Route, { name: 'mang' }> }) {
@@ -14,10 +20,12 @@ export function AreaPage({ route }: { route: Extract<Route, { name: 'mang' }> })
 
   if (!area) {
     return (
-      <section>
+      <section className="space-y-4">
         <h1>{tr('mang.khongThay')}</h1>
         <p>
-          <a href={toHash({ name: 'hom-nay' })}>{tr('chung.veHomNay')}</a>
+          <a className="lien-ket" href={toHash({ name: 'hom-nay' })}>
+            {tr('chung.veHomNay')}
+          </a>
         </p>
       </section>
     );
@@ -32,51 +40,50 @@ export function AreaPage({ route }: { route: Extract<Route, { name: 'mang' }> })
     navigate({ ...route, ...patch }, { replace: true });
 
   return (
-    <section>
-      <h1>{area[lang]}</h1>
-      <div className="filters">
-        <p>
-          <label htmlFor="loc-tang">{tr('mang.locTang')}</label>{' '}
-          <select
-            id="loc-tang"
-            value={route.tang ?? ''}
-            onChange={(e) => setFilter({ tang: TANG_LIST.find((x) => x === e.target.value) })}
-          >
-            <option value="">{tr('mang.tatCa')}</option>
-            {TANG_LIST.map((x) => (
-              <option key={x} value={x}>
-                {tr(`tang.${x}` as const)}
-              </option>
-            ))}
-          </select>
-        </p>
-        <p>
-          <label htmlFor="loc-trang-thai">{tr('mang.locTrangThai')}</label>{' '}
-          <select
-            id="loc-trang-thai"
-            value={route.trangThai ?? ''}
-            onChange={(e) => setFilter({ trangThai: TRANG_THAI_LIST.find((x) => x === e.target.value) })}
-          >
-            <option value="">{tr('mang.tatCa')}</option>
-            {TRANG_THAI_LIST.map((x) => (
-              <option key={x} value={x}>
-                {tr(`trangThai.${x}` as const)}
-              </option>
-            ))}
-          </select>
-        </p>
-      </div>
+    <section className="space-y-5">
+      <h1 className="flex items-center gap-3">
+        <span className={cn('grid size-10 shrink-0 place-items-center rounded-xl', LOP_NHOM[area.nhom].chip)}>
+          <AreaIcon mang={area.id} className="size-6" />
+        </span>
+        {area[lang]}
+      </h1>
+      <Card className="flex flex-wrap gap-x-8 gap-y-4 p-4">
+        <PillGroup<Tang | ''>
+          legend={tr('mang.locTang')}
+          name="loc-tang"
+          value={route.tang ?? ''}
+          onChange={(v) => setFilter({ tang: v || undefined })}
+          options={[
+            { value: '', label: tr('mang.tatCa') },
+            ...TANG_LIST.map((x) => ({ value: x, label: tr(`tang.${x}` as const) })),
+          ]}
+        />
+        <PillGroup<TrangThai | ''>
+          legend={tr('mang.locTrangThai')}
+          name="loc-trang-thai"
+          value={route.trangThai ?? ''}
+          onChange={(v) => setFilter({ trangThai: v || undefined })}
+          options={[
+            { value: '', label: tr('mang.tatCa') },
+            ...TRANG_THAI_LIST.map((x) => ({ value: x, label: tr(`trangThai.${x}` as const) })),
+          ]}
+        />
+      </Card>
 
       {list.length === 0 ? (
         <p>{tr('mang.khongCoCau')}</p>
       ) : (
-        <ul className="q-list">
+        <ul className="space-y-2">
           {list.map(({ q, st }) => (
-            <li key={q.id}>
-              <a href={toHash({ name: 'cau', id: q.id })} dangerouslySetInnerHTML={{ __html: q[lang].tieuDe }} />{' '}
-              <span className="badge">{tr(`tang.${q.tang}` as const)}</span>{' '}
-              <span className="status">{tr(`trangThai.${st}` as const)}</span>
-            </li>
+            <Card as="li" key={q.id} nhom={area.nhom} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
+              <a
+                className="min-w-0 flex-1 font-semibold text-chu no-underline hover:text-thuong-hieu hover:underline"
+                href={toHash({ name: 'cau', id: q.id })}
+                dangerouslySetInnerHTML={{ __html: q[lang].tieuDe }}
+              />
+              <Chip mau="thuong-hieu">{tr(`tang.${q.tang}` as const)}</Chip>
+              <Chip mau={MAU_TRANG_THAI[st]}>{tr(`trangThai.${st}` as const)}</Chip>
+            </Card>
           ))}
         </ul>
       )}

@@ -38,4 +38,24 @@ describe('SearchPage', () => {
     expect(await screen.findByRole('checkbox', { name: 'Tìm cả trong đáp án' })).toBeChecked();
     expect(screen.getByText('1 kết quả')).toBeInTheDocument();
   });
+
+  it('tô từ khớp bằng <mark>; mỗi kết quả là thẻ có chip mảng, tầng, trạng thái', async () => {
+    window.location.hash = '#/tim?q=kafka';
+    renderWithApp(<Routed />);
+    const link = await screen.findByRole('link', { name: 'Khi nào cần Kafka thay vì một hàng đợi đơn giản' });
+    expect(link.querySelector('mark')).toHaveTextContent('Kafka');
+    const the = link.closest('li')!;
+    expect(the).toHaveClass('border-l-nhom-ngoai');
+    expect(the).toHaveTextContent('Backend cho frontend dev');
+    expect(the).toHaveTextContent('Khái niệm');
+    expect(the).toHaveTextContent('Chưa học');
+  });
+
+  it('công tắc "Tìm cả trong đáp án" có ghi chú về việc lộ đáp án', async () => {
+    window.location.hash = '#/tim';
+    renderWithApp(<Routed />);
+    expect(await screen.findByRole('checkbox', { name: 'Tìm cả trong đáp án' })).toHaveAccessibleDescription(
+      'Có thể lộ đáp án của những câu bạn chưa ôn.',
+    );
+  });
 });

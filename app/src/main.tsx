@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { bundledContent } from './data/bundled';
 import { openStore } from './storage/open';
+import './styles/fonts.css';
 import './styles.css';
 
 const el = document.getElementById('root');

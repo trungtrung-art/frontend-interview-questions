@@ -60,7 +60,7 @@ describe('App', () => {
     expect(within(nav).getByRole('link', { name: 'Hiệu năng' })).toHaveAttribute('href', '#/mang/hieu-nang');
     expect(within(nav).getAllByRole('listitem')).toHaveLength(3);
     expect(within(nav).getAllByText('0/1 đã học')).toHaveLength(3);
-    await user.selectOptions(within(nav).getByLabelText('Tầng'), 'vung');
+    await user.click(within(nav).getByRole('radio', { name: 'Vững' }));
     expect(within(nav).getAllByRole('listitem')).toHaveLength(1);
     expect(within(nav).getByRole('link', { name: 'Backend cho frontend dev' })).toHaveAttribute(
       'href',

@@ -76,3 +76,25 @@ test('axe (dark): câu đã hiện đáp án, tooltip và popover bằng chứng
   // SVG do mermaid sinh ra có màu theo theme của mermaid, không thuộc CSS của app.
   expect(await viPham(page, '.mermaid-svg')).toEqual([]);
 });
+
+// data-theme đặt qua trang Cài đặt (lưu vào IndexedDB), NGƯỢC với prefers-color-scheme của trình duyệt,
+// để kiểm cả selector :root[data-theme='toi'] và :root:not([data-theme='sang']) của tokens.css.
+for (const [scheme, giaoDien, giaTri] of [
+  ['light', 'Tối', 'toi'],
+  ['dark', 'Sáng', 'sang'],
+] as const) {
+  test(`axe (data-theme=${giaTri}, hệ thống ${scheme}): 6 trang`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
+    await page.goto('/#/cai-dat');
+    await page.getByRole('radio', { name: giaoDien }).check();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', giaTri);
+    for (const url of PAGES) {
+      // Tải lại hẳn trang (không chỉ đổi hash) để data-theme được đọc lại từ IndexedDB.
+      await page.goto('about:blank');
+      await page.goto(url);
+      await expect(page.locator('main h1')).toBeVisible();
+      await expect(page.locator('html')).toHaveAttribute('data-theme', giaTri);
+      expect(await viPham(page), url).toEqual([]);
+    }
+  });
+}

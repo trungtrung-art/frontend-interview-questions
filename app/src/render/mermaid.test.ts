@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { renderMermaid, type MermaidApi } from './mermaid';
+import { khoiPhucMermaid, renderMermaid, type MermaidApi } from './mermaid';
+import { MAU_SO_DO } from './mermaid-theme';
 
 function fake(render: MermaidApi['render']) {
   const api = { initialize: vi.fn(), render: vi.fn(render) };
@@ -76,5 +77,56 @@ describe('renderMermaid', () => {
     });
     await renderMermaid(root, { errorLabel: 'Lỗi', load });
     expect(root.querySelectorAll('.mermaid-error')).toHaveLength(2);
+  });
+
+  it('có mau: theme base kèm themeVariables; khối đã vẽ ghi lại mã nguồn và chế độ màu', async () => {
+    const root = mount('<pre class="mermaid">flowchart LR\n  A --&gt; B</pre>');
+    const { api, load } = fake(okSvg);
+    await renderMermaid(root, { errorLabel: 'Lỗi', load, mau: MAU_SO_DO.toi });
+    expect(api.initialize).toHaveBeenCalledWith({
+      startOnLoad: false,
+      securityLevel: 'strict',
+      theme: 'base',
+      themeVariables: MAU_SO_DO.toi,
+    });
+    const fig = root.querySelector<HTMLElement>('.mermaid-svg')!;
+    expect(fig.dataset.toi).toBe('true');
+    expect(fig.dataset.nguon).toBe('flowchart LR\n  A --> B');
+  });
+
+  it('khoiPhucMermaid chỉ đưa về pre những sơ đồ vẽ bằng chế độ màu khác, rồi vẽ lại được', async () => {
+    const root = mount('<pre class="mermaid">a</pre>');
+    const { api, load } = fake(okSvg);
+    await renderMermaid(root, { errorLabel: 'Lỗi', load, mau: MAU_SO_DO.sang });
+    expect(khoiPhucMermaid(root, false)).toBe(0);
+    expect(khoiPhucMermaid(root, true)).toBe(1);
+    const pre = root.querySelector('pre.mermaid')!;
+    expect(pre).toHaveTextContent('a');
+    expect(pre).not.toHaveAttribute('data-mermaid');
+    await renderMermaid(root, { errorLabel: 'Lỗi', load, mau: MAU_SO_DO.toi });
+    expect(root.querySelector('.mermaid-svg')).toHaveAttribute('data-toi', 'true');
+    expect(api.render).toHaveBeenCalledTimes(2);
+  });
+
+  it('đổi chế độ màu khi lượt vẽ đầu chưa xong: khối đang vẽ được vẽ lại bằng màu mới, chỉ còn 1 SVG', async () => {
+    const root = mount('<pre class="mermaid">a</pre>');
+    const api = { initialize: vi.fn(), render: vi.fn(okSvg) };
+    let mo!: () => void;
+    const chan = new Promise<void>((r) => {
+      mo = r;
+    });
+    const load = vi.fn(async () => {
+      await chan;
+      return api;
+    });
+    const luotSang = renderMermaid(root, { errorLabel: 'Lỗi', load, mau: MAU_SO_DO.sang });
+    expect(khoiPhucMermaid(root, true)).toBe(1);
+    const luotToi = renderMermaid(root, { errorLabel: 'Lỗi', load, mau: MAU_SO_DO.toi });
+    mo();
+    await Promise.all([luotSang, luotToi]);
+    expect(root.querySelectorAll('.mermaid-svg')).toHaveLength(1);
+    expect(root.querySelector('.mermaid-svg')).toHaveAttribute('data-toi', 'true');
+    expect(root.querySelector('[data-mermaid="dang-ve"]')).toBeNull();
+    expect(api.render).toHaveBeenCalledTimes(1);
   });
 });
