@@ -51,6 +51,11 @@ function duoiNguong(cap: [string, string][], bang: Record<string, string>, nguon
 }
 
 describe('tokens.css', () => {
+  it('mọi tên trong danh sách cặp đều là token bắt buộc', () => {
+    const ten = [...CAP_CHU, ...CAP_UI].flat();
+    expect(ten.filter((t) => !BAT_BUOC.includes(t))).toEqual([]);
+  });
+
   it('đủ token bắt buộc ở chế độ sáng, chế độ tối có đúng cùng bộ khóa', () => {
     expect(Object.keys(TOKENS.sang).sort()).toEqual([...BAT_BUOC].sort());
     expect(Object.keys(TOKENS.toi).sort()).toEqual([...BAT_BUOC].sort());

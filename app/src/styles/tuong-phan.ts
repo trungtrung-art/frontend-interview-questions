@@ -33,7 +33,8 @@ export function docKhoiToken(css: string, moDau: string): Record<string, string>
   const batDau = dau + moDau.length;
   const ket = css.indexOf('}', batDau);
   const ra: Record<string, string> = {};
-  for (const m of css.slice(batDau, ket).matchAll(/--color-([a-z0-9-]+)\s*:\s*(#[0-9a-fA-F]{6})\s*;/g)) {
+  const khoi = css.slice(batDau, ket).replace(/\/\*[\s\S]*?\*\//g, '');
+  for (const m of khoi.matchAll(/--color-([a-z0-9-]+)\s*:\s*(#[0-9a-fA-F]{6})\s*;/g)) {
     ra[m[1]] = m[2].toLowerCase();
   }
   return ra;

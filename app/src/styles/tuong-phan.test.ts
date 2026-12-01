@@ -45,6 +45,11 @@ describe('docKhoiToken', () => {
     expect(docKhoiToken(CSS, ":root[data-theme='toi'] {")).toEqual({ nen: '#13111c' });
   });
 
+  it('bỏ qua biến nằm trong chú thích', () => {
+    const css = '@theme static {\n  /* --color-an: #111111; */\n  --color-hien: #222222;\n}';
+    expect(docKhoiToken(css, '@theme static {')).toEqual({ hien: '#222222' });
+  });
+
   it('không thấy khối thì ném lỗi có tên khối', () => {
     expect(() => docKhoiToken(CSS, ':root.khong-co {')).toThrow('Không thấy khối ":root.khong-co {"');
   });
