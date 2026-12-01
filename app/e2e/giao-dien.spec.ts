@@ -24,3 +24,14 @@ test('màn hình hẹp: thanh bên là ngăn kéo; Escape đóng và trả focus
   await expect(nav).toBeHidden();
   await expect(menu).toBeFocused();
 });
+
+test('hệ thống đổi sáng → tối khi đang xem câu: sơ đồ được vẽ lại theo màu mới', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.goto('/#/cau/fx-01');
+  await page.getByRole('button', { name: 'Hiện đáp án' }).click();
+  await expect(page.locator('.mermaid-svg[data-toi="false"] > svg')).toHaveCount(1);
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await expect(page.locator('.mermaid-svg[data-toi="true"] > svg')).toHaveCount(1);
+  await expect(page.locator('.mermaid-svg[data-toi="false"]')).toHaveCount(0);
+  await expect(page.locator('.mermaid-error')).toHaveCount(0);
+});
