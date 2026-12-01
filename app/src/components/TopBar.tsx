@@ -1,9 +1,19 @@
-import { useState, type Ref } from 'react';
+import { BookA, CalendarCheck, GraduationCap, Languages, Menu, Search, Settings } from 'lucide-react';
+import { useRef, useState, type Ref } from 'react';
 import { navigate, toHash, useRoute } from '../lib/router';
+import { denHan } from '../lib/status';
+import { usePhimTim } from '../lib/use-phim-tim';
+import { useContent } from '../state/content';
 import { useProgress } from '../state/progress';
 import { useI18n } from '../state/use-i18n';
+import { Badge } from '../ui/Badge';
+import { Button } from '../ui/Button';
+import { Kbd } from '../ui/Kbd';
 
-/** Spec 6.2: tìm kiếm, Hôm nay, Từ vựng, VI/EN, cài đặt. */
+const LINK_NAV =
+  'inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-semibold text-chu transition-colors duration-150 hover:bg-be-mat-2 aria-[current=page]:bg-thuong-hieu-nhat aria-[current=page]:text-thuong-hieu';
+
+/** Spec D1 mục 6.1: tên app, ô tìm lớn (phím /), Hôm nay · N, Từ vựng, Cài đặt, VI/EN, ô cho D2. */
 export function TopBar({
   menuOpen,
   onToggleMenu,
@@ -14,52 +24,130 @@ export function TopBar({
   menuRef?: Ref<HTMLButtonElement>;
 }) {
   const route = useRoute();
-  const { doiCaiDat } = useProgress();
+  const { questions } = useContent();
+  const { doiCaiDat, tienDo, homNay, caiDat } = useProgress();
   const { lang, tr } = useI18n();
   const [q, setQ] = useState('');
+  const oTim = useRef<HTMLInputElement>(null);
+  usePhimTim(oTim);
   const khac = lang === 'vi' ? 'en' : 'vi';
+  const soDenHan = denHan(
+    questions.map((x) => x.id),
+    tienDo,
+    homNay,
+  ).length;
 
   return (
-    <header className="topbar">
-      <button ref={menuRef} type="button" className="menu-btn" aria-expanded={menuOpen} aria-controls="thanh-ben" onClick={onToggleMenu}>
-        {tr('nav.menu')}
-      </button>
-      <a className="brand" href={toHash({ name: 'hom-nay' })}>
-        {tr('app.ten')}
-      </a>
-      <form
-        role="search"
-        aria-label={tr('tim.nhanh')}
-        className="topbar-search"
-        onSubmit={(e) => {
-          e.preventDefault();
-          navigate({ name: 'tim', q, dapAn: false });
-        }}
-      >
-        <label htmlFor="topbar-q" className="sr-only">
-          {tr('tim.nhanh')}
-        </label>
-        <input id="topbar-q" type="search" value={q} onChange={(e) => setQ(e.target.value)} />
-        <button type="submit">{tr('tim.nut')}</button>
-      </form>
-      <nav aria-label={tr('nav.chinh')} className="topnav">
-        <a href={toHash({ name: 'hom-nay' })} aria-current={route.name === 'hom-nay' ? 'page' : undefined}>
-          {tr('nav.homNay')}
+    <header className="sticky top-0 z-30 border-b border-vien/40 bg-be-mat">
+      <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-2 px-4 py-2.5 md:gap-3">
+        <button
+          ref={menuRef}
+          type="button"
+          aria-expanded={menuOpen}
+          aria-controls="thanh-ben"
+          onClick={onToggleMenu}
+          className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-vien bg-be-mat px-3 py-1.5 text-sm font-semibold text-chu md:hidden"
+        >
+          <Menu aria-hidden="true" className="size-4" />
+          {tr('nav.menu')}
+        </button>
+        <a href={toHash({ name: 'hom-nay' })} className="flex items-center gap-2 font-extrabold text-chu">
+          <span className="grid size-8 place-items-center rounded-xl bg-thuong-hieu text-tren-thuong-hieu">
+            <GraduationCap aria-hidden="true" className="size-5" />
+          </span>
+          <span className="max-lg:sr-only">{tr('app.ten')}</span>
         </a>
-        <a href={toHash({ name: 'tu-vung', flashcard: false })} aria-current={route.name === 'tu-vung' ? 'page' : undefined}>
-          {tr('nav.tuVung')}
-        </a>
-        <a href={toHash({ name: 'cai-dat' })} aria-current={route.name === 'cai-dat' ? 'page' : undefined}>
-          {tr('nav.caiDat')}
-        </a>
-      </nav>
-      <button
-        type="button"
-        aria-label={`${tr('nav.doiNgonNgu')} ${khac.toUpperCase()}`}
-        onClick={() => void doiCaiDat({ ngonNgu: khac })}
-      >
-        {khac.toUpperCase()}
-      </button>
+        <form
+          role="search"
+          aria-label={tr('tim.nhanh')}
+          className="order-last flex w-full items-center gap-2 md:order-none md:w-auto md:flex-1"
+          onSubmit={(e) => {
+            e.preventDefault();
+            navigate({ name: 'tim', q, dapAn: false });
+          }}
+        >
+          <label htmlFor="topbar-q" className="sr-only">
+            {tr('tim.nhanh')}
+          </label>
+          <div className="relative min-w-0 flex-1">
+            <Search
+              aria-hidden="true"
+              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-chu-phu"
+            />
+            <input
+              ref={oTim}
+              id="topbar-q"
+              type="search"
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              aria-keyshortcuts={caiDat.phimTat ? '/' : undefined}
+              className="w-full rounded-full border border-vien bg-be-mat py-2 pr-10 pl-9 text-sm text-chu"
+            />
+            {caiDat.phimTat && (
+              <Kbd aria-hidden="true" className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2">
+                /
+              </Kbd>
+            )}
+          </div>
+          <Button type="submit" bienThe="primary" co="sm">
+            {tr('tim.nut')}
+          </Button>
+        </form>
+        <nav aria-label={tr('nav.chinh')} className="flex items-center gap-1">
+          <a
+            href={toHash({ name: 'hom-nay' })}
+            aria-current={route.name === 'hom-nay' ? 'page' : undefined}
+            aria-describedby="dem-den-han"
+            className={LINK_NAV}
+          >
+            <CalendarCheck aria-hidden="true" className="size-4" />
+            <span>{tr('nav.homNay')}</span>
+            <Badge aria-hidden="true">{soDenHan}</Badge>
+          </a>
+          <span id="dem-den-han" className="sr-only">
+            {tr('homNay.denHan', { n: soDenHan })}
+          </span>
+          <a
+            href={toHash({ name: 'tu-vung', flashcard: false })}
+            aria-current={route.name === 'tu-vung' ? 'page' : undefined}
+            className={LINK_NAV}
+          >
+            <BookA aria-hidden="true" className="size-4" />
+            <span className="max-sm:sr-only">{tr('nav.tuVung')}</span>
+          </a>
+          <a
+            href={toHash({ name: 'cai-dat' })}
+            aria-current={route.name === 'cai-dat' ? 'page' : undefined}
+            className={LINK_NAV}
+          >
+            <Settings aria-hidden="true" className="size-4" />
+            <span className="max-sm:sr-only">{tr('nav.caiDat')}</span>
+          </a>
+        </nav>
+        {/* D2 (game hóa) gắn nội dung vào đây. Rỗng thì không chiếm chỗ. */}
+        <div data-slot="gamification" className="empty:hidden" />
+        {/* Chỉ ngôn ngữ đích nằm trong nút: chữ nhìn thấy phải nằm trong tên nút (WCAG 2.5.3). */}
+        <div className="inline-flex items-center gap-1 rounded-full border border-vien bg-be-mat-2 p-0.5 text-xs font-bold">
+          <Languages aria-hidden="true" className="ml-1.5 size-4 text-chu-phu" />
+          {(['vi', 'en'] as const).map((l) =>
+            l === lang ? (
+              <span key={l} aria-hidden="true" className="rounded-full bg-thuong-hieu px-2 py-1 text-tren-thuong-hieu">
+                {l.toUpperCase()}
+              </span>
+            ) : (
+              <button
+                key={l}
+                type="button"
+                aria-label={`${tr('nav.doiNgonNgu')} ${khac.toUpperCase()}`}
+                onClick={() => void doiCaiDat({ ngonNgu: khac })}
+                className="cursor-pointer rounded-full px-2 py-1 text-chu-phu hover:text-chu"
+              >
+                {l.toUpperCase()}
+              </button>
+            ),
+          )}
+        </div>
+      </div>
     </header>
   );
 }

@@ -9,7 +9,8 @@ function tagOf(t: EventTarget | null): string {
   return t instanceof HTMLElement ? t.tagName : '';
 }
 
-function dangGo(t: EventTarget | null): boolean {
+/** Đang gõ chữ: input, textarea, select hoặc phần tử contenteditable. Phím tắt một phím phải bỏ qua. */
+export function dangGo(t: EventTarget | null): boolean {
   return t instanceof HTMLElement && (t.isContentEditable || NHAP.has(t.tagName));
 }
 
