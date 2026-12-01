@@ -50,4 +50,18 @@ describe('TodayPage', () => {
     expect(screen.queryByRole('heading', { name: 'Tiến độ theo mảng' })).toBeNull();
     expect(screen.queryByRole('progressbar')).toBeNull();
   });
+  it('thẻ hero tách số câu mới và câu ôn lại; có ô gamification rỗng', async () => {
+    const store = createMemoryStore({ tienDo: { 'fx-02': the('2026-11-20'), 'fx-01': the('2026-12-01') } });
+    const { container } = renderWithApp(<TodayPage />, { store });
+    expect(await screen.findByText('1 câu mới · 1 câu ôn lại')).toBeInTheDocument();
+    expect(screen.getByText('1 câu đến hạn')).toBeInTheDocument();
+    expect(container.querySelector('[data-slot="gamification"]')).toBeEmptyDOMElement();
+  });
+
+  it('thẻ tiến độ của mảng có viền màu nhóm và icon trang trí', async () => {
+    renderWithApp(<TodayPage />);
+    const o = (await screen.findByRole('link', { name: 'Backend cho frontend dev' })).closest('li')!;
+    expect(o).toHaveClass('border-l-nhom-ngoai');
+    expect(o.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
+  });
 });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AreaOut, QuestionOut } from '../../../shared/content-types';
-import { chuaHoc, denHan, hangDoiOn, tienDoTheoMang, trangThai } from './status';
+import { chuaHoc, demHomNay, denHan, hangDoiOn, tienDoTheoMang, trangThai } from './status';
 import type { Diem, TheOn } from './types';
 
 const HOM_NAY = '2026-11-26';
@@ -51,5 +51,17 @@ describe('tienDoTheoMang', () => {
       { mang: 'm1', tong: 2, daHoc: 2, denHan: 1, chac: 1 },
       { mang: 'm2', tong: 1, daHoc: 0, denHan: 0, chac: 0 },
     ]);
+  });
+});
+
+describe('demHomNay', () => {
+  it('chưa có tiến độ là câu mới; có tiến độ và đã đến hạn là câu ôn lại; chưa tới hạn không tính', () => {
+    const qs = [{ id: 'a' }, { id: 'b' }, { id: 'c' }, { id: 'd' }];
+    const kho = { b: the('2026-11-26'), c: the('2026-11-20'), d: the('2026-12-01'), 'da-xoa': the('2026-11-01') };
+    expect(demHomNay(qs, kho, HOM_NAY)).toEqual({ moi: 1, onLai: 2 });
+  });
+
+  it('không có câu nào', () => {
+    expect(demHomNay([], {}, HOM_NAY)).toEqual({ moi: 0, onLai: 0 });
   });
 });

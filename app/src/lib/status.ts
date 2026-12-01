@@ -60,3 +60,16 @@ export function tienDoTheoMang(
     };
   });
 }
+
+/**
+ * Spec D1 mục 7.4: số câu mới (chưa có tiến độ) và số câu ôn lại (có tiến độ, đã đến hạn) của hôm nay.
+ * Chỉ xét câu đang có trong nội dung.
+ */
+export function demHomNay(
+  questions: readonly { id: string }[],
+  kho: Record<string, TheOn>,
+  homNay: string,
+): { moi: number; onLai: number } {
+  const ids = questions.map((q) => q.id);
+  return { moi: chuaHoc(ids, kho).length, onLai: denHan(ids, kho, homNay).length };
+}
