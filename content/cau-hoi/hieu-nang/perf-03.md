@@ -10,7 +10,7 @@ cap-nhat: 2026-11-27
 :::vi
 # Gõ vào ô tìm kiếm thấy khựng, INP 480ms
 ## Tình huống
-Giả sử dữ liệu đo từ người dùng thật cho thấy [[INP]] ở [[p75]] của trang tìm kiếm đang là 480. Người dùng than ô tìm kiếm khựng mỗi lần gõ, và mỗi phím lại lọc một danh sách kết quả có hàng nghìn dòng.
+Giả sử dữ liệu đo từ người dùng thật cho thấy [[INP]] ở [[p75]] của trang tìm kiếm đang là 480ms, một con số giả định của tình huống này {e15}. Người dùng than ô tìm kiếm khựng mỗi lần gõ, và mỗi phím lại lọc một danh sách kết quả có hàng nghìn dòng.
 
 Theo web.dev, INP được đánh giá ở p75 của số đo từ người dùng thật: từ 200 ms trở xuống là tốt, trên 200 ms tới 500 ms là cần cải thiện, trên 500 ms là kém {e1}. Vậy 480 ms đang ở nhóm "cần cải thiện" và chỉ còn cách ngưỡng kém một chút {e1}.
 ## Câu hỏi
@@ -82,7 +82,7 @@ INP 480 ms ở p75 là nhóm cần cải thiện, chỉ còn cách ngưỡng ké
 :::en
 # Typing in the search box feels janky, INP 480ms
 ## Scenario
-Suppose field data from real users shows that the [[p75]] [[INP]] of the search page is currently 480. Users complain that the search box stutters as they type, and every keystroke re-filters a result list with thousands of rows.
+Suppose field data from real users shows that the [[p75]] [[INP]] of the search page is currently 480ms, a number assumed for this scenario {e15}. Users complain that the search box stutters as they type, and every keystroke re-filters a result list with thousands of rows.
 
 According to web.dev, INP is assessed at p75 of real-user measurements: 200 ms or less is good, above 200 ms up to 500 ms needs improvement, and above 500 ms is poor {e1}. So 480 ms sits in "needs improvement", just short of the poor threshold {e1}.
 ## Question
@@ -194,4 +194,7 @@ A p75 INP of 480 ms is in the needs-improvement band, just under the poor thresh
 - id: e14
   loai: chua-kiem
   ghi-chu: Suy luận từ cách concurrent rendering của React hoạt động (nhường luồng giữa các đơn vị công việc, commit chạy đồng bộ). Các trang react.dev đã dẫn không nói thẳng điều này.
+- id: e15
+  loai: chua-kiem
+  ghi-chu: Số liệu giả định để dựng tình huống, không phải số đo thật. Ngưỡng đánh giá INP thì có nguồn ở e1.
 :::
