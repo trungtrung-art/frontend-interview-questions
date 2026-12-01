@@ -1,6 +1,7 @@
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { doiTrangThai, lienQuanHaiChieu, quetNfc } from './cong-cu';
+import { doiChieu } from './doi-chieu';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 // D2_CONTENT_DIR chỉ để thử lệnh trên bản sao content/; mặc định là content/ của repo.
@@ -10,6 +11,7 @@ const USAGE = [
   '  npm run d2 -- trang-thai <cho-viet|dang-viet|xong|bo> <mang> <id>...   đổi trang-thai trong content/ban-do/<mang>.yaml',
   '  npm run d2 -- lien-quan                                                thêm lien-quan hai chiều cho các cặp đã viết',
   '  npm run d2 -- quet-nfc                                                 quét NFC, BOM, CRLF và ký tự vô hình trong content/',
+  '  npm run d2 -- doi-chieu <id>                                           đối chiếu .nhap/kiem-<id>.json, cham-<id>.json với file câu (in JSON)',
 ].join('\n');
 
 function main(argv: string[]): number {
@@ -32,6 +34,11 @@ function main(argv: string[]): number {
     for (const x of loi) console.log(`✗ ${x}`);
     console.log(loi.length ? `✗ ${loi.length} lỗi trong ${soFile} file` : `✓ ${soFile} file: NFC, LF, không BOM, không có ký tự vô hình`);
     return loi.length ? 1 : 0;
+  }
+  if (lenh === 'doi-chieu' && rest.length === 1) {
+    const kq = doiChieu(contentDir, rest[0]);
+    console.log(JSON.stringify(kq));
+    return (kq.kiem?.length ?? 0) + (kq.cham?.length ?? 0) ? 1 : 0;
   }
   console.error(USAGE);
   return 1;

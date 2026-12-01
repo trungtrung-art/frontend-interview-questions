@@ -152,63 +152,102 @@ describe('kịch bản lô lo.workflow.js', () => {
 
   const viet = (id: string, dat = true) => ({
     id, vong: 0, fileCau: `content/cau-hoi/react/${id}.md`, thuMucRepro: '', fileTuVungNhap: '',
-    kiemCauDat: dat, kiemCauOutput: dat ? '✓' : '✗', reproDat: true, tomTatSua: '',
+    kiemCauDat: dat, kiemCauOutput: dat ? '✓' : '✗ lỗi kiem-cau', reproDat: true, tomTatSua: '',
   });
-  const kiem = (id: string, ketQua = 'DAT') => ({
-    id, vong: 0, phienBan: [], ketLuan: ketQua === 'DAT' ? 'DAT' : 'TRUOT', tomTat: '',
-    khangDinh: [{ stt: 1, ngonNgu: 'vi', dong: 1, trichBai: 'x', bangChung: 'e1', ketQua, nguon: '', trichNguon: '', lyDo: '', deXuat: '' }],
+  const kiem = (id: string, ketQua = 'DAT', o: { trichNguon?: string; tomTat?: string } = {}) => ({
+    id, vong: 0, phienBan: [], ketLuan: ketQua === 'DAT' ? 'DAT' : 'TRUOT', tomTat: o.tomTat ?? '',
+    bangChungDaKiem: [{ id: 'e1', loai: 'nguon', moDuoc: true, trich: 'x' }],
+    khangDinh: [
+      { stt: 1, ngonNgu: 'vi', dong: 1, trichBai: 'x', bangChung: 'e1', doiUng: 0, ketQua, nguon: 'https://x', trichNguon: o.trichNguon ?? 'x', lyDo: '', deXuat: '' },
+    ],
   });
-  const cham = (id: string, diem: number[], coDo: string[] = []) => ({
-    id, vong: 0, hoiDon: [], canSua: [], tongDiem: diem.reduce((a, b) => a + b, 0), ketLuan: 'DAT',
-    tieuChi: diem.map((d, i) => ({ so: i + 1, ten: `t${i + 1}`, diem: d, canCu: ['x'], lyDo: '' })),
-    coDo: coDo.map((loai) => ({ loai, trichBai: 'x', giaiThich: 'y' })),
-  });
+  /** Số câu hỏi dồn trả lời được mặc định khớp điểm tiêu chí 5 (4 → 3/3, 3 → 2/3, còn lại → 1/3). */
+  const cham = (id: string, diem: number[], coDo: string[] = [], o: { traLoi?: number; marker?: string } = {}) => {
+    const traLoi = o.traLoi ?? (diem[4] === 4 ? 3 : diem[4] === 3 ? 2 : 1);
+    return {
+      id, vong: 0, canSua: o.marker ? [{ viTri: 'vi', viec: o.marker }] : [], tongDiem: diem.reduce((a, b) => a + b, 0), ketLuan: 'DAT',
+      tieuChi: diem.map((d, i) => ({ so: i + 1, ten: `t${i + 1}`, diem: d, canCu: ['x'], diemYeu: [{ trich: 'x', giaiThich: 'y' }], lyDo: '' })),
+      hoiDon: [0, 1, 2].map((i) => ({ cauHoi: `q${i}`, traLoiDuoc: i < traLoi, doanTraLoi: i < traLoi ? 'x' : 'không trả lời được' })),
+      coDo: coDo.map((loai) => ({ loai, trichBai: 'x', giaiThich: 'y' })),
+    };
+  };
+  const DC_SACH = { kiem: [], cham: [] };
 
-  /** kichBan(id, vong) trả về [viết, kiểm, chấm] cho vòng đó. */
-  async function chay(ids: string[], kichBan: (id: string, vong: number) => [unknown, unknown, unknown]) {
-    const goi: { label: string; prompt: string }[] = [];
-    const dangViet = new Set<string>();
+  type KichBan = (id: string, vong: number, lai: boolean) => [unknown, unknown, unknown, unknown?];
+
+  /** kichBan(id, vong, lai) trả về [viết, kiểm, chấm, đối chiếu] cho vòng đó; `lai` là lượt kiểm/chấm lại. */
+  async function chay(ids: string[], kichBan: KichBan) {
+    const goi: { label: string; prompt: string; opts: Opts }[] = [];
+    const dangChay = new Map<string, number>();
     let maxDangChay = 0;
     const agent = async (prompt: string, opts: Opts) => {
-      goi.push({ label: opts.label, prompt });
-      const m = /^(Viết|Kiểm sự thật|Nhà tuyển dụng) (\S+) · vòng (\d)$/.exec(opts.label)!;
-      const [, vai, id, vong] = m;
-      dangViet.add(id);
-      maxDangChay = Math.max(maxDangChay, dangViet.size);
+      goi.push({ label: opts.label, prompt, opts });
+      const m = /^(Viết|Kiểm sự thật|Nhà tuyển dụng|Đối chiếu) (\S+) · vòng (\d)( · lại)?$/.exec(opts.label);
+      if (!m) throw new Error(`label lạ: ${opts.label}`);
+      const [, vai, id, vong, lai] = m;
+      dangChay.set(id, (dangChay.get(id) ?? 0) + 1);
+      maxDangChay = Math.max(maxDangChay, [...dangChay.values()].filter((n) => n > 0).length);
       await new Promise((r) => setTimeout(r, 1));
-      const kq = kichBan(id, Number(vong));
-      if (vai !== 'Viết') dangViet.delete(id);
-      if (vai === 'Viết' && !(kq[0] as { kiemCauDat: boolean }).kiemCauDat) dangViet.delete(id);
-      return kq[vai === 'Viết' ? 0 : vai === 'Kiểm sự thật' ? 1 : 2];
+      dangChay.set(id, dangChay.get(id)! - 1);
+      const kq = kichBan(id, Number(vong), Boolean(lai));
+      if (vai === 'Viết') return kq[0];
+      if (vai === 'Kiểm sự thật') return kq[1];
+      if (vai === 'Nhà tuyển dụng') return kq[2];
+      return kq.length > 3 ? kq[3] : DC_SACH;
     };
     const parallel = async (thunks: (() => Promise<unknown>)[]) => Promise.all(thunks.map((t) => t().catch(() => null)));
     const fn = new AsyncFunction('agent', 'parallel', 'pipeline', 'phase', 'log', 'args', 'budget', body);
     const kq = (await fn(agent, parallel, undefined, () => {}, () => {}, { lo: 1, mang: 'react', ids, ngay: '2026-12-10' }, {})) as {
       tongKet: Record<string, number>;
-      ketQua: { id: string; trangThai: string; soVongSua: number; tongDiem?: number }[];
+      ketQua: { id: string; trangThai: string; soVongSua: number; tongDiem?: number; lyDo?: string }[];
     };
-    return { kq, goi, maxDangChay };
+    const nhan = goi.map((g) => g.label);
+    const prompt = (label: string) => goi.find((g) => g.label === label)!.prompt;
+    return { kq, goi, nhan, prompt, maxDangChay };
   }
 
-  it('đạt ngay vòng 0: 3 agent mỗi câu, prompt trỏ tới file prompt và có biến', async () => {
-    const { kq, goi } = await chay(['react-01'], (id) => [viet(id), kiem(id), cham(id, [4, 4, 3, 3, 3, 3])]);
+  it('đạt ngay vòng 0: viết, hai vai kiểm, đối chiếu; prompt trỏ tới file prompt và có biến', async () => {
+    const { kq, nhan, prompt, goi } = await chay(['react-01'], (id) => [viet(id), kiem(id), cham(id, [4, 4, 3, 3, 3, 3])]);
     expect(kq.ketQua).toEqual([expect.objectContaining({ id: 'react-01', trangThai: 'xong', soVongSua: 0, tongDiem: 20 })]);
-    expect(goi.map((g) => g.label)).toEqual(['Viết react-01 · vòng 0', 'Kiểm sự thật react-01 · vòng 0', 'Nhà tuyển dụng react-01 · vòng 0']);
-    expect(goi[0].prompt).toContain('Đọc file docs/superpowers/d2/prompt-viet.md');
-    expect(goi[0].prompt).toContain('- {{FILE}} = content/cau-hoi/react/react-01.md');
-    expect(goi[0].prompt).toContain('- {{FILE_NHAP_TU_VUNG}} = content/.nhap/tu-vung-react-01.yaml');
-    expect(goi[1].prompt).toContain('- {{FILE_KET_QUA}} = content/.nhap/kiem-react-01.json');
-    expect(goi[2].prompt).toContain('- {{FILE_KET_QUA}} = content/.nhap/cham-react-01.json');
+    expect(nhan).toEqual([
+      'Viết react-01 · vòng 0',
+      'Kiểm sự thật react-01 · vòng 0',
+      'Nhà tuyển dụng react-01 · vòng 0',
+      'Đối chiếu react-01 · vòng 0',
+    ]);
+    expect(prompt('Viết react-01 · vòng 0')).toContain('Đọc file docs/superpowers/d2/prompt-viet.md');
+    expect(prompt('Viết react-01 · vòng 0')).toContain('- {{FILE}} = content/cau-hoi/react/react-01.md');
+    expect(prompt('Viết react-01 · vòng 0')).toContain('- {{FILE_NHAP_TU_VUNG}} = content/.nhap/tu-vung-react-01.yaml');
+    expect(prompt('Kiểm sự thật react-01 · vòng 0')).toContain('- {{FILE_KET_QUA}} = content/.nhap/kiem-react-01.json');
+    expect(prompt('Nhà tuyển dụng react-01 · vòng 0')).toContain('- {{FILE_KET_QUA}} = content/.nhap/cham-react-01.json');
+    expect(prompt('Đối chiếu react-01 · vòng 0')).toContain('npm run d2 -- doi-chieu react-01');
+    for (const g of goi.slice(0, 3)) expect(g.prompt, g.label).toContain('- {{NGAY}} = 2026-12-10');
+    for (const g of goi) expect(g.opts.schema, g.label).toBeTruthy();
   });
 
-  it('trượt vòng 0 (điểm 19), đạt vòng 1: báo cáo vòng trước được đưa cho người viết', async () => {
-    const { kq, goi } = await chay(['react-02'], (id, vong) =>
+  it('trượt vòng 0 (điểm 19), đạt vòng 1: báo cáo vòng trước được đưa cho người viết; vòng 1 truyền {{VONG}} = 1', async () => {
+    const { kq, prompt } = await chay(['react-02'], (id, vong) =>
       vong === 0 ? [viet(id), kiem(id), cham(id, [4, 4, 4, 3, 2, 2])] : [viet(id), kiem(id), cham(id, [4, 4, 4, 4, 3, 3])],
     );
     expect(kq.ketQua[0]).toMatchObject({ trangThai: 'xong', soVongSua: 1, tongDiem: 22 });
-    const vietVong1 = goi.find((g) => g.label === 'Viết react-02 · vòng 1')!;
-    expect(vietVong1.prompt).toContain('"phieuCham"');
-    expect(vietVong1.prompt).toContain('"kiemSuThat"');
+    expect(prompt('Viết react-02 · vòng 1')).toContain('"phieuCham"');
+    expect(prompt('Viết react-02 · vòng 1')).toContain('"kiemSuThat"');
+    for (const l of ['Viết react-02 · vòng 1', 'Kiểm sự thật react-02 · vòng 1', 'Nhà tuyển dụng react-02 · vòng 1']) {
+      expect(prompt(l), l).toContain('- {{VONG}} = 1');
+      expect(prompt(l), l).toContain('- {{NGAY}} = 2026-12-10');
+    }
+  });
+
+  it('chỉ một bên trượt: người viết vẫn nhận nội dung cả hai báo cáo', async () => {
+    const { kq, prompt } = await chay(['react-03'], (id, vong) =>
+      vong === 0
+        ? [viet(id), kiem(id, 'DAT', { tomTat: 'MARKER-KIEM' }), cham(id, [4, 4, 4, 4, 2, 2], [], { marker: 'MARKER-CHAM' })]
+        : [viet(id), kiem(id), cham(id, [4, 4, 4, 4, 3, 3])],
+    );
+    expect(kq.ketQua[0]).toMatchObject({ trangThai: 'xong', soVongSua: 1 });
+    const p = prompt('Viết react-03 · vòng 1');
+    expect(p).toContain('MARKER-KIEM');
+    expect(p).toContain('MARKER-CHAM');
   });
 
   it('tiêu chí dưới 3 là trượt dù tổng ≥ 20; cờ đỏ là trượt; khẳng định SAI là trượt', async () => {
@@ -225,18 +264,91 @@ describe('kịch bản lô lo.workflow.js', () => {
     expect(kq.tongKet).toEqual({ xong: 0, canNguoiQuyet: 3, loi: 0 });
   });
 
-  it('trượt cả 3 lần viết thì dừng: tối đa 2 vòng sửa, 9 agent', async () => {
+  it('trượt cả 3 lần viết thì dừng: tối đa 2 vòng sửa, 12 agent (mỗi vòng 4)', async () => {
     const { kq, goi } = await chay(['b-01'], (id) => [viet(id), kiem(id, 'THIEU_NGUON'), cham(id, [4, 4, 4, 4, 4, 4])]);
     expect(kq.ketQua[0].trangThai).toBe('can-nguoi-quyet');
-    expect(goi).toHaveLength(9);
+    expect(goi).toHaveLength(12);
   });
 
   it('bài nộp chưa qua kiem-cau thì không gọi hai vai kiểm, tính là một vòng', async () => {
-    const { kq, goi } = await chay(['c-01'], (id, vong) =>
+    const { kq, nhan } = await chay(['c-01'], (id, vong) =>
       vong === 0 ? [viet(id, false), null, null] : [viet(id), kiem(id), cham(id, [4, 4, 3, 3, 3, 3])],
     );
     expect(kq.ketQua[0]).toMatchObject({ trangThai: 'xong', soVongSua: 1 });
-    expect(goi.map((g) => g.label)[1]).toBe('Viết c-01 · vòng 1');
+    expect(nhan[1]).toBe('Viết c-01 · vòng 1');
+  });
+
+  it('trượt kiem-cau sau khi hai vai kiểm đã trượt: vẫn giữ cả hai báo cáo vòng trước', async () => {
+    const { kq, prompt } = await chay(['c-02'], (id, vong) => {
+      if (vong === 0) return [viet(id), kiem(id, 'SAI', { tomTat: 'MARKER-KIEM-0' }), cham(id, [4, 4, 4, 4, 2, 2], [], { marker: 'MARKER-CHAM-0' })];
+      if (vong === 1) return [viet(id, false), null, null];
+      return [viet(id), kiem(id), cham(id, [4, 4, 3, 3, 3, 3])];
+    });
+    expect(kq.ketQua[0]).toMatchObject({ trangThai: 'xong', soVongSua: 2 });
+    const p = prompt('Viết c-02 · vòng 2');
+    expect(p).toContain('"kiemCau"');
+    expect(p).toContain('"kiemSuThatTruoc"');
+    expect(p).toContain('"phieuChamTruoc"');
+    expect(p).toContain('MARKER-KIEM-0');
+    expect(p).toContain('MARKER-CHAM-0');
+  });
+
+  it('phiếu chấm có trích dẫn không có trong bài: chấm lại một lần, chỉ gọi lại vai đó', async () => {
+    const { kq, nhan, prompt } = await chay(['d-01'], (id, vong, lai) => [
+      viet(id),
+      kiem(id),
+      cham(id, [4, 4, 3, 3, 3, 3]),
+      lai ? DC_SACH : { kiem: [], cham: ['tieuChi 2 canCu[0] không có nguyên văn trong bài: "bịa"'] },
+    ]);
+    expect(kq.ketQua[0]).toMatchObject({ trangThai: 'xong', soVongSua: 0 });
+    expect(nhan).toEqual([
+      'Viết d-01 · vòng 0',
+      'Kiểm sự thật d-01 · vòng 0',
+      'Nhà tuyển dụng d-01 · vòng 0',
+      'Đối chiếu d-01 · vòng 0',
+      'Nhà tuyển dụng d-01 · vòng 0 · lại',
+      'Đối chiếu d-01 · vòng 0 · lại',
+    ]);
+    expect(prompt('Nhà tuyển dụng d-01 · vòng 0 · lại')).toContain('tieuChi 2 canCu[0] không có nguyên văn trong bài');
+  });
+
+  it('chấm lại vẫn không hợp lệ thì can-nguoi-quyet ngay, không viết lại', async () => {
+    const { kq, nhan } = await chay(['d-02'], (id) => [viet(id), kiem(id), cham(id, [4, 4, 3, 3, 3, 3]), { kiem: [], cham: ['coDo 1 trichBai không có nguyên văn trong bài: "x"'] }]);
+    expect(kq.ketQua[0]).toMatchObject({ trangThai: 'can-nguoi-quyet', soVongSua: 0 });
+    expect(kq.ketQua[0].lyDo).toContain('không hợp lệ');
+    expect(nhan.filter((l) => l.startsWith('Viết'))).toHaveLength(1);
+  });
+
+  it('báo cáo kiểm thiếu bằng chứng (đối chiếu báo) hoặc DAT với nguồn mà trichNguon rỗng: kiểm lại', async () => {
+    const r1 = await chay(['e-01'], (id, _v, lai) => [viet(id), kiem(id), cham(id, [4, 4, 3, 3, 3, 3]), lai ? DC_SACH : { kiem: ['bangChungDaKiem thiếu e2'], cham: [] }]);
+    expect(r1.nhan).toContain('Kiểm sự thật e-01 · vòng 0 · lại');
+    expect(r1.nhan).not.toContain('Nhà tuyển dụng e-01 · vòng 0 · lại');
+    expect(r1.prompt('Kiểm sự thật e-01 · vòng 0 · lại')).toContain('bangChungDaKiem thiếu e2');
+    expect(r1.kq.ketQua[0].trangThai).toBe('xong');
+
+    const r2 = await chay(['e-02'], (id, _v, lai) => [viet(id), kiem(id, 'DAT', { trichNguon: lai ? 'x' : '' }), cham(id, [4, 4, 3, 3, 3, 3])]);
+    expect(r2.prompt('Kiểm sự thật e-02 · vòng 0 · lại')).toContain('trichNguon rỗng');
+    expect(r2.kq.ketQua[0].trangThai).toBe('xong');
+  });
+
+  it('điểm tiêu chí 5 phải khớp số câu hỏi dồn trả lời được', async () => {
+    // 3/3 mà chỉ 3 điểm; 2/3 mà 4 điểm; 1/3 mà 3 điểm: đều phải chấm lại.
+    for (const [diem5, traLoi] of [[3, 3], [4, 2], [3, 1]]) {
+      const { nhan, prompt } = await chay(['f-01'], (id, _v, lai) => [
+        viet(id),
+        kiem(id),
+        lai ? cham(id, [4, 4, 4, 4, 4, 4]) : cham(id, [4, 4, 4, 4, diem5, 4], [], { traLoi }),
+      ]);
+      expect(nhan, `${diem5} điểm, ${traLoi}/3`).toContain('Nhà tuyển dụng f-01 · vòng 0 · lại');
+      expect(prompt('Nhà tuyển dụng f-01 · vòng 0 · lại')).toContain('tiêu chí 5');
+    }
+  });
+
+  it('agent đối chiếu không trả kết quả thì câu là lỗi; chưa ghi file kết quả thì kiểm/chấm lại', async () => {
+    const r1 = await chay(['g-01'], (id) => [viet(id), kiem(id), cham(id, [4, 4, 3, 3, 3, 3]), null]);
+    expect(r1.kq.ketQua[0]).toMatchObject({ trangThai: 'loi' });
+    const r2 = await chay(['g-02'], (id, _v, lai) => [viet(id), kiem(id), cham(id, [4, 4, 3, 3, 3, 3]), lai ? DC_SACH : { kiem: null, cham: [] }]);
+    expect(r2.prompt('Kiểm sự thật g-02 · vòng 0 · lại')).toContain('chưa ghi content/.nhap/kiem-g-02.json');
   });
 
   it('tối đa 5 câu chạy cùng lúc, kết quả giữ thứ tự id', async () => {

@@ -78,7 +78,7 @@ Repo: `d:\Data\Tài liệu ôn tập\frontend-interview-questions`. Câu: **{{ID
 
 ### Ở vòng sửa (`{{VONG}}` ≥ 1)
 
-- Nếu `{{BAO_CAO}}` chỉ có `kiemCau`, `reproDat`, `ghiChu` (bài vòng trước chưa qua `kiem-cau` hoặc repro, nên chưa được hai vai kiểm đọc): sửa cho qua bước 3 và bước 7, phần còn lại giữ nguyên.
+- Nếu `{{BAO_CAO}}` có `kiemCau`, `reproDat`, `ghiChu` (bài vòng trước chưa qua `kiem-cau` hoặc repro, nên chưa được hai vai kiểm đọc): sửa cho qua bước 3 và bước 7. Nếu nó còn có `kiemSuThatTruoc`, `phieuChamTruoc` khác `null` (báo cáo của lượt kiểm gần nhất), xử lý chúng như `kiemSuThat` và `phieuCham` ở dưới.
 - Đọc `{{BAO_CAO}}`. Xử lý **mọi** khẳng định có `ketQua` khác `DAT`, mọi mục `phienBan`, mọi `coDo`, mọi việc trong `canSua`, và mọi tiêu chí dưới 3 điểm.
 - Với khẳng định SAI hoặc THIEU_NGUON: viết lại cho khớp nguồn, thay bằng nguồn tốt hơn đã mở được, hoặc hạ xuống `chua-kiem` kèm lý do. Có con số mà không còn nguồn thì bỏ con số.
 - Với LECH_VI_EN: sửa cả hai bản cho nói cùng một điều.

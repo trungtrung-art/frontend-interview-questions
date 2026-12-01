@@ -45,7 +45,7 @@ Repo: `d:\Data\Tài liệu ôn tập\frontend-interview-questions`. Câu: **{{ID
    - `lech-vi-en`: hai bản VI và EN nói khác nhau.
    Mỗi cờ kèm trích dẫn nguyên văn và giải thích.
 5. **Danh sách việc cần sửa**, cụ thể tới từng đoạn: ghi vị trí (khối, mục `##`, đoạn hoặc dòng) và việc cần làm. Ví dụ: `"vi > ## Đánh đổi, đoạn 2"` → `"Thêm khi nào KHÔNG nên virtualize: danh sách dưới vài trăm dòng, cần Ctrl+F của trình duyệt"`. Mọi tiêu chí dưới 3 điểm phải có ít nhất một việc cần sửa tương ứng.
-6. Ghi phiếu chấm vào `{{FILE_KET_QUA}}` (JSON UTF-8, đúng schema `docs/superpowers/d2/schema-cham.json`), rồi trả về **đúng object đó**.
+6. Ghi phiếu chấm vào `{{FILE_KET_QUA}}` (JSON UTF-8, đúng schema `docs/superpowers/d2/schema-cham.json`). Chạy `npm run d2 -- doi-chieu {{ID}}` và sửa mọi lỗi trong phần `"cham"` của JSON nó in ra (bỏ qua phần `"kiem"`), cho tới khi phần `"cham"` là `[]`. Rồi trả về **đúng object** trong file.
 
 Ở vòng sửa (`{{VONG}}` ≥ 1) bạn không thấy phiếu chấm cũ. Chấm trên bài hiện tại; không trừ điểm vì một lỗi mà bài hiện tại đã sửa đúng, và không hạ chuẩn vì bài đã được sửa.
 

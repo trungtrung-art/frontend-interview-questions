@@ -4,7 +4,7 @@ export const meta = {
   whenToUse: 'Chạy một lô câu D2 sau khi bản đồ đã được duyệt. args: { lo, mang, ids, ngay }',
   phases: [
     { title: 'Viết', detail: 'agent viết câu, repro, thuật ngữ nháp; tự chạy npm run kiem-cau' },
-    { title: 'Kiểm', detail: 'kiểm sự thật và nhà tuyển dụng chạy song song, không thấy báo cáo của nhau' },
+    { title: 'Kiểm', detail: 'kiểm sự thật và nhà tuyển dụng chạy song song, không thấy báo cáo của nhau; đối chiếu trích dẫn với file câu, không hợp lệ thì làm lại một lần' },
   ],
 }
 
@@ -86,6 +86,106 @@ function danhGiaCham(c) {
   return { dat, tong, diem, coDo, tomTat }
 }
 
+// Đối chiếu báo cáo với file câu. Kịch bản không đọc được file, nên giao cho một agent chạy lệnh tất định
+// `npm run d2 -- doi-chieu <id>` (scripts/d2/doi-chieu.ts) và trả lại đúng JSON lệnh in ra.
+// CHƯA KIỂM khi chạy thật: `type: ['array', 'null']` (JSON Schema hợp lệ) có được lớp StructuredOutput nhận không.
+// Nếu không, đổi lệnh doi-chieu in [] thay cho null và thêm hai trường boolean coFileKiem/coFileCham.
+const SCHEMA_DOI_CHIEU = {
+  type: 'object',
+  properties: {
+    kiem: { type: ['array', 'null'], items: { type: 'string' } },
+    cham: { type: ['array', 'null'], items: { type: 'string' } },
+  },
+  required: ['kiem', 'cham'],
+  additionalProperties: false,
+}
+
+function giaoDoiChieu(id) {
+  return [
+    `Repo: ${REPO} (Windows; lệnh shell dùng Bash POSIX).`,
+    'Ở thư mục gốc repo, chạy đúng lệnh sau:',
+    `npm run d2 -- doi-chieu ${id}`,
+    'Lệnh in một dòng JSON dạng {"kiem": [...] | null, "cham": [...] | null}. Trả về đúng object đó, không sửa, không thêm, không bớt phần tử nào.',
+    'Lệnh thoát 1 khi có lỗi đối chiếu; đó là kết quả bình thường, vẫn trả JSON. Không sửa file nào. Không git add/commit/push.',
+  ].join('\n')
+}
+
+/** Lỗi khiến báo cáo kiểm không hợp lệ: lỗi đối chiếu với file câu, cộng khẳng định DAT với nguồn mà trichNguon rỗng. */
+function loiKiem(id, k, dcKiem) {
+  const loi = dcKiem === null ? [`chưa ghi content/.nhap/kiem-${id}.json`] : [...dcKiem]
+  const loai = new Map(k.bangChungDaKiem.map((x) => [x.id, x.loai]))
+  for (const x of k.khangDinh) {
+    if (x.ketQua === 'DAT' && loai.get(x.bangChung) === 'nguon' && !x.trichNguon.trim()) {
+      loi.push(`khangDinh ${x.stt}: DAT với bằng chứng nguồn ${x.bangChung} nhưng trichNguon rỗng`)
+    }
+  }
+  return loi
+}
+
+/** Lỗi khiến phiếu chấm không hợp lệ: lỗi đối chiếu với file câu, cộng điểm tiêu chí 5 lệch số câu hỏi dồn trả lời được. */
+function loiCham(id, c, dcCham) {
+  const loi = dcCham === null ? [`chưa ghi content/.nhap/cham-${id}.json`] : [...dcCham]
+  const n = c.hoiDon.filter((h) => h.traLoiDuoc).length
+  const t5 = c.tieuChi.find((t) => t.so === 5)
+  const d5 = t5 ? t5.diem : 0
+  const hop = n === 3 ? d5 === 4 : n === 2 ? d5 <= 3 : d5 <= 2
+  if (!hop) loi.push(`tiêu chí 5 được ${d5} điểm nhưng trả lời được ${n}/3 câu hỏi dồn (3/3 → 4; 2/3 → tối đa 3; 1/3 hoặc 0/3 → tối đa 2)`)
+  return loi
+}
+
+function phuLucLai(loi) {
+  return [
+    'Lần trước bạn nộp không hợp lệ vì các lỗi dưới đây (kịch bản đối chiếu với file câu). Làm lại từ đầu theo prompt, ghi đè file kết quả, và tránh đúng các lỗi này:',
+    ...loi.map((x) => `- ${x}`),
+  ].join('\n')
+}
+
+/**
+ * Chạy hai vai kiểm song song, đối chiếu, và cho vai nào nộp không hợp lệ làm lại đúng một lần.
+ * Trả { kiem, cham } hợp lệ (có thể null nếu agent chết), hoặc { khongHopLe } / { loi }.
+ */
+async function kiemVaCham(id, vong, viecKiem, viecCham) {
+  const chayKiem = (lai, phuLuc) =>
+    agent(giaoViec('prompt-kiem.md', viecKiem, phuLuc), {
+      label: `Kiểm sự thật ${id} · vòng ${vong}${lai ? ' · lại' : ''}`,
+      phase: 'Kiểm',
+      schema: SCHEMA_KIEM,
+      model: MODEL,
+      agentType: AGENT_TYPE,
+    })
+  const chayCham = (lai, phuLuc) =>
+    agent(giaoViec('prompt-nha-tuyen-dung.md', viecCham, phuLuc), {
+      label: `Nhà tuyển dụng ${id} · vòng ${vong}${lai ? ' · lại' : ''}`,
+      phase: 'Kiểm',
+      schema: SCHEMA_CHAM,
+      model: MODEL,
+      agentType: AGENT_TYPE,
+    })
+  const doiChieu = (lai) =>
+    agent(giaoDoiChieu(id), {
+      label: `Đối chiếu ${id} · vòng ${vong}${lai ? ' · lại' : ''}`,
+      phase: 'Kiểm',
+      schema: SCHEMA_DOI_CHIEU,
+      effort: 'low',
+      agentType: AGENT_TYPE,
+    })
+
+  let [kiem, cham] = await parallel([() => chayKiem(false), () => chayCham(false)])
+  for (const lai of [false, true]) {
+    const dc = await doiChieu(lai)
+    if (!dc) return { loi: 'agent đối chiếu không trả kết quả' }
+    const lk = kiem ? loiKiem(id, kiem, dc.kiem) : []
+    const lc = cham ? loiCham(id, cham, dc.cham) : []
+    if (lk.length === 0 && lc.length === 0) return { kiem, cham }
+    log(`${id} vòng ${vong}: báo cáo không hợp lệ${lai ? ' sau khi làm lại' : ''} (kiểm ${lk.length} lỗi, chấm ${lc.length} lỗi)`)
+    if (lai) return { khongHopLe: { kiem: lk, cham: lc } }
+    ;[kiem, cham] = await parallel([
+      () => (lk.length ? chayKiem(true, phuLucLai(lk)) : Promise.resolve(kiem)),
+      () => (lc.length ? chayCham(true, phuLucLai(lc)) : Promise.resolve(cham)),
+    ])
+  }
+}
+
 async function xuLyCau(id) {
   const bien = {
     ID: id,
@@ -101,6 +201,8 @@ async function xuLyCau(id) {
   const lichSu = []
   let baoCao = '{}'
   let cuoi = { k: null, c: null }
+  // Báo cáo của lượt kiểm gần nhất; giữ lại khi vòng sau trượt kiem-cau để người viết không mất phản hồi.
+  let truoc = { kiem: null, cham: null }
 
   for (let vong = 0; vong <= MAX_VONG_SUA; vong++) {
     const viet = await agent(
@@ -111,7 +213,13 @@ async function xuLyCau(id) {
     if (!viet.kiemCauDat || !viet.reproDat) {
       lichSu.push({ vong, viet: 'kiem-cau hoặc repro chưa qua' })
       baoCao = JSON.stringify(
-        { kiemCau: viet.kiemCauOutput, reproDat: viet.reproDat, ghiChu: 'Bài nộp chưa qua npm run kiem-cau hoặc repro chưa thoát 0; sửa cho qua trước.' },
+        {
+          kiemCau: viet.kiemCauOutput,
+          reproDat: viet.reproDat,
+          ghiChu: 'Bài nộp chưa qua npm run kiem-cau hoặc repro chưa thoát 0; sửa cho qua trước. kiemSuThatTruoc và phieuChamTruoc là báo cáo của lượt kiểm gần nhất (null nếu chưa có), vẫn phải xử lý.',
+          kiemSuThatTruoc: truoc.kiem,
+          phieuChamTruoc: truoc.cham,
+        },
         null,
         2,
       )
@@ -120,24 +228,21 @@ async function xuLyCau(id) {
 
     const viecKiem = { ID: id, FILE: bien.FILE, FILE_KET_QUA: `content/.nhap/kiem-${id}.json`, VONG: vong, NGAY: ngay }
     const viecCham = { ID: id, FILE: bien.FILE, FILE_BAN_DO, FILE_KET_QUA: `content/.nhap/cham-${id}.json`, VONG: vong, NGAY: ngay }
-    const [kiem, cham] = await parallel([
-      () =>
-        agent(giaoViec('prompt-kiem.md', viecKiem), {
-          label: `Kiểm sự thật ${id} · vòng ${vong}`,
-          phase: 'Kiểm',
-          schema: SCHEMA_KIEM,
-          model: MODEL,
-          agentType: AGENT_TYPE,
-        }),
-      () =>
-        agent(giaoViec('prompt-nha-tuyen-dung.md', viecCham), {
-          label: `Nhà tuyển dụng ${id} · vòng ${vong}`,
-          phase: 'Kiểm',
-          schema: SCHEMA_CHAM,
-          model: MODEL,
-          agentType: AGENT_TYPE,
-        }),
-    ])
+    const r = await kiemVaCham(id, vong, viecKiem, viecCham)
+    if (r.loi) return { id, trangThai: 'loi', soVongSua: vong, lyDo: r.loi, lichSu }
+    if (r.khongHopLe) {
+      lichSu.push({ vong, khongHopLe: r.khongHopLe })
+      return {
+        id,
+        trangThai: 'can-nguoi-quyet',
+        soVongSua: vong,
+        lyDo: 'báo cáo kiểm hoặc phiếu chấm vẫn không hợp lệ sau khi làm lại một lần',
+        loiDoiChieu: r.khongHopLe,
+        lichSu,
+      }
+    }
+    const { kiem, cham } = r
+    truoc = { kiem, cham }
     const k = danhGiaKiem(kiem)
     const c = danhGiaCham(cham)
     cuoi = { k, c }

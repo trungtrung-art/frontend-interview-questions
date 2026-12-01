@@ -51,7 +51,7 @@ Khối `:::vi` và `:::en` là văn xuôi. `{eN}` trỏ tới mục `id: eN` tro
 
    API đã deprecated, hành vi đã đổi ở bản mới, tính năng draft bị trình bày như đã chuẩn, hay tài liệu cũ bị dẫn như tài liệu hiện hành: ghi vào `phienBan` kèm nguồn hiện hành. Trong `tomTat` ghi số phiên bản React, Node, TypeScript bạn đã đối chiếu.
 6. **Kiểm thêm:** thuật ngữ nháp trong `content/.nhap/tu-vung-{{ID}}.yaml` định nghĩa đúng không (sai thì thêm một khẳng định `SAI` trỏ vào thuật ngữ đó); có giai thoại cá nhân bịa ("ở công ty tôi", "tôi từng") không (có thì thêm một khẳng định `SAI` với `lyDo` "giai thoại không kiểm chứng").
-7. **Ghi kết quả** vào `{{FILE_KET_QUA}}` (JSON UTF-8, đúng schema `docs/superpowers/d2/schema-kiem.json`), rồi trả về **đúng object đó**.
+7. **Ghi kết quả** vào `{{FILE_KET_QUA}}` (JSON UTF-8, đúng schema `docs/superpowers/d2/schema-kiem.json`). Chạy `npm run d2 -- doi-chieu {{ID}}` và sửa mọi lỗi trong phần `"kiem"` của JSON nó in ra (bỏ qua phần `"cham"`), cho tới khi phần `"kiem"` là `[]`. Rồi trả về **đúng object** trong file.
 
 ## Tiêu chí đạt
 
@@ -67,7 +67,7 @@ Khối `:::vi` và `:::en` là văn xuôi. `{eN}` trỏ tới mục `id: eN` tro
 
 ## Định dạng đầu ra (`{{FILE_KET_QUA}}`)
 
-Schema: `docs/superpowers/d2/schema-kiem.json`. Ví dụ:
+Schema: `docs/superpowers/d2/schema-kiem.json`. Ví dụ (rút gọn: không liệt kê hết khẳng định, nên `doiUng: 3` trỏ tới khẳng định không hiện ở đây):
 
 ```json
 {
