@@ -1,4 +1,4 @@
-import { createElement, type ReactNode } from 'react';
+import { createElement, Fragment, type ReactNode } from 'react';
 import { boDau } from '../../../shared/normalize';
 
 /** Từ khóa để tô: bỏ dấu, chữ thường, từ 2 ký tự trở lên, không trùng. */
@@ -12,6 +12,8 @@ export function tuKhoa(q: string): string[] {
     ),
   ];
 }
+
+const DAU_TO_HOP = /\p{M}/u;
 
 /** Chuỗi đã chuẩn hóa (bỏ dấu, chữ thường) kèm vị trí ký tự gốc của từng ký tự chuẩn hóa. */
 function chuanHoa(s: string): { chuan: string; goc: number[] } {
@@ -45,7 +47,10 @@ function danhDauFragment(html: string, tus: string[]): DocumentFragment {
     const khoang: [number, number][] = [];
     for (const t of tus) {
       for (let i = chuan.indexOf(t); i !== -1; i = chuan.indexOf(t, i + 1)) {
-        khoang.push([goc[i], goc[i + t.length - 1] + 1]);
+        let cuoi = goc[i + t.length - 1] + 1;
+        // Chuỗi NFD: dấu tổ hợp đứng ngay sau ký tự cuối thuộc về ký tự đó, phải nằm trong <mark>.
+        while (cuoi < s.length && DAU_TO_HOP.test(s[cuoi])) cuoi++;
+        khoang.push([goc[i], cuoi]);
       }
     }
     if (khoang.length === 0) continue;
@@ -71,26 +76,28 @@ function danhDauFragment(html: string, tus: string[]): DocumentFragment {
   return tpl.content;
 }
 
-/** Bản chuỗi HTML của phần tô từ khớp. */
-export function danhDau(html: string, q: string): string {
-  const tus = tuKhoa(q);
-  if (tus.length === 0) return html;
-  const tpl = document.createElement('template');
-  tpl.content.append(danhDauFragment(html, tus));
-  return tpl.innerHTML;
-}
+/** Thẻ được giữ khi dựng React node. Thẻ khác bị bỏ, chỉ giữ phần con; script và style bỏ cả nội dung. */
+const THE_CHO_PHEP = new Set(['code', 'em', 'strong', 'b', 'i', 'mark', 'kbd', 'sub', 'sup', 'span', 'br']);
+const THE_BO_HAN = new Set(['script', 'style']);
 
-/** Đổi cây DOM thành React node: chỉ giữ tên thẻ và class (tiêu đề do pipeline sinh chỉ có thẻ nội dòng). */
+/** Đổi cây DOM thành React node theo danh sách thẻ cho phép; chỉ giữ thuộc tính class và lang. */
 function sangReact(node: Node, key: number): ReactNode {
   if (node.nodeType === Node.TEXT_NODE) return node.textContent;
   if (node.nodeType !== Node.ELEMENT_NODE) return null;
   const el = node as Element;
+  const tag = el.tagName.toLowerCase();
+  if (THE_BO_HAN.has(tag)) return null;
   const con = Array.from(el.childNodes, sangReact);
-  return createElement(el.tagName.toLowerCase(), { key, className: el.getAttribute('class') ?? undefined }, ...con);
+  if (!THE_CHO_PHEP.has(tag)) return createElement(Fragment, { key }, ...con);
+  return createElement(
+    tag,
+    { key, className: el.getAttribute('class') ?? undefined, lang: el.getAttribute('lang') ?? undefined },
+    ...con,
+  );
 }
 
 /**
- * Như danhDau nhưng trả về React node, để trang hiển thị phần tô mà không cần dangerouslySetInnerHTML.
+ * Tô từ khớp và trả về React node, để trang hiển thị mà không cần dangerouslySetInnerHTML.
  * Từ khóa rỗng vẫn đi qua cùng đường dựng để kết quả luôn là React node.
  */
 export function danhDauNode(html: string, q: string): ReactNode {
