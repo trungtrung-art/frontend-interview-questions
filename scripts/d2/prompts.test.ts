@@ -185,7 +185,7 @@ describe('kịch bản lô lo.workflow.js', () => {
   /** Bài giả: mọi trích dẫn 'x' của báo cáo giả đều có trong bài, và bài có đúng một bằng chứng e1 loại nguon. */
   const BAI_GIA = ['---', 'id: x', '---', '', ':::vi', 'x', ':::', '', ':::bang-chung', '- id: e1', '  loai: nguon', '  url: https://x', ':::', ''].join('\n');
   /** Phần thêm cho agent Đối chiếu giả: lỗi cộng thêm (giả lập trích dẫn không có trong bài thật) hoặc ghi đè phán quyết. */
-  type DcThem = { kiem?: string[]; cham?: string[]; ghiDe?: Partial<PhanQuyet> };
+  type DcThem = { kiem?: string[]; cham?: string[]; ghiDe?: Partial<PhanQuyet>; dong?: string; dongDocLai?: string };
 
   type KichBan = (id: string, vong: number, lai: boolean) => [unknown, unknown, unknown, (DcThem | null)?];
 
@@ -196,9 +196,9 @@ describe('kịch bản lô lo.workflow.js', () => {
     let maxDangChay = 0;
     const agent = async (prompt: string, opts: Opts) => {
       goi.push({ label: opts.label, prompt, opts });
-      const m = /^(Viết|Kiểm sự thật|Nhà tuyển dụng|Đối chiếu) (\S+) · vòng (\d)( · lại)?$/.exec(opts.label);
+      const m = /^(Viết|Kiểm sự thật|Nhà tuyển dụng|Đối chiếu) (\S+) · vòng (\d)( · lại)?( · đọc lại)?$/.exec(opts.label);
       if (!m) throw new Error(`label lạ: ${opts.label}`);
-      const [, vai, id, vong, lai] = m;
+      const [, vai, id, vong, lai, docLai] = m;
       dangChay.set(id, (dangChay.get(id) ?? 0) + 1);
       maxDangChay = Math.max(maxDangChay, [...dangChay.values()].filter((n) => n > 0).length);
       await new Promise((r) => setTimeout(r, 1));
@@ -220,7 +220,10 @@ describe('kịch bản lô lo.workflow.js', () => {
       const pq = phanQuyet(BAI_GIA, lay('Kiểm sự thật', 1), lay('Nhà tuyển dụng', 2));
       if (them.kiem?.length) Object.assign(pq, { kiemDat: false, loi: { ...pq.loi, kiem: [...pq.loi.kiem, ...them.kiem] } });
       if (them.cham?.length) Object.assign(pq, { chamDat: false, loi: { ...pq.loi, cham: [...pq.loi.cham, ...them.cham] } });
-      return { ...pq, ...them.ghiDe };
+      // Agent Đối chiếu thật chỉ trả nguyên dòng stdout; kịch bản tự parse.
+      if (docLai && them.dongDocLai !== undefined) return { dong: them.dongDocLai };
+      if (!docLai && them.dong !== undefined) return { dong: them.dong };
+      return { dong: JSON.stringify({ ...pq, ...them.ghiDe }) };
     };
     const parallel = async (thunks: (() => Promise<unknown>)[]) => Promise.all(thunks.map((t) => t().catch(() => null)));
     const fn = new AsyncFunction('agent', 'parallel', 'pipeline', 'phase', 'log', 'args', 'budget', body);
@@ -247,7 +250,8 @@ describe('kịch bản lô lo.workflow.js', () => {
     expect(prompt('Viết react-01 · vòng 0')).toContain('- {{FILE_NHAP_TU_VUNG}} = content/.nhap/tu-vung-react-01.yaml');
     expect(prompt('Kiểm sự thật react-01 · vòng 0')).toContain('- {{FILE_KET_QUA}} = content/.nhap/kiem-react-01.json');
     expect(prompt('Nhà tuyển dụng react-01 · vòng 0')).toContain('- {{FILE_KET_QUA}} = content/.nhap/cham-react-01.json');
-    expect(prompt('Đối chiếu react-01 · vòng 0')).toContain('npm run d2 -- doi-chieu react-01');
+    expect(prompt('Đối chiếu react-01 · vòng 0')).toContain('npm run d2 -- doi-chieu react-01 --vong 0');
+    expect(prompt('Đối chiếu react-01 · vòng 0')).not.toContain('--vai');
     for (const g of goi.slice(0, 3)) expect(g.prompt, g.label).toContain('- {{NGAY}} = 2026-12-10');
     for (const g of goi) expect(g.opts.schema, g.label).toBeTruthy();
   });
@@ -377,6 +381,29 @@ describe('kịch bản lô lo.workflow.js', () => {
     const r2 = await chay(['g-02'], (id, _v, lai) => [viet(id), lai ? kiem(id) : null, cham(id, [4, 4, 3, 3, 3, 3])]);
     expect(r2.prompt('Kiểm sự thật g-02 · vòng 0 · lại')).toContain('chưa có báo cáo kiểm sự thật');
     expect(r2.kq.ketQua[0].trangThai).toBe('xong');
+  });
+
+  it('vòng 1: agent Đối chiếu chạy với --vong 1', async () => {
+    const { prompt } = await chay(['i-01'], (id, vong) => [viet(id), kiem(id), vong === 0 ? cham(id, [4, 4, 4, 3, 2, 2]) : cham(id, [4, 4, 4, 4, 4, 4])]);
+    expect(prompt('Đối chiếu i-01 · vòng 1')).toContain('npm run d2 -- doi-chieu i-01 --vong 1');
+  });
+
+  it('dòng đối chiếu không parse được: đọc lại một lần; vẫn hỏng thì can-nguoi-quyet', async () => {
+    const r1 = await chay(['j-01'], (id) => [viet(id), kiem(id), cham(id, [4, 4, 3, 3, 3, 3]), { dong: 'rác {không phải json' }]);
+    expect(r1.nhan).toEqual([
+      'Viết j-01 · vòng 0',
+      'Kiểm sự thật j-01 · vòng 0',
+      'Nhà tuyển dụng j-01 · vòng 0',
+      'Đối chiếu j-01 · vòng 0',
+      'Đối chiếu j-01 · vòng 0 · đọc lại',
+    ]);
+    expect(r1.kq.ketQua[0]).toMatchObject({ trangThai: 'xong', soVongSua: 0 });
+
+    // JSON hợp lệ nhưng sai cấu trúc cũng là hỏng.
+    const r2 = await chay(['j-02'], (id) => [viet(id), kiem(id), cham(id, [4, 4, 3, 3, 3, 3]), { dong: 'rác', dongDocLai: '{"kiemDat":true,"chamDat":true}' }]);
+    expect(r2.kq.ketQua[0]).toMatchObject({ trangThai: 'can-nguoi-quyet', soVongSua: 0 });
+    expect(r2.kq.ketQua[0].lyDo).toContain('đối chiếu');
+    expect(r2.nhan.filter((l) => l.startsWith('Viết'))).toHaveLength(1);
   });
 
   it('phán quyết lấy từ agent Đối chiếu (file trên đĩa), không từ object vai kiểm/chấm trả về', async () => {

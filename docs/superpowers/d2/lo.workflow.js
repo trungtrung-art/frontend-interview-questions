@@ -67,35 +67,50 @@ function giaoViec(tenPrompt, bien, phuLuc) {
 // trên đĩa, kiểm schema, đối chiếu trích dẫn với file câu và tính ngưỡng đạt. JSON nó in ra là NGUỒN DUY NHẤT để
 // quyết đạt, trượt hay làm lại; ngưỡng chỉ định nghĩa ở doi-chieu.ts (có test). Object do vai kiểm/chấm trả về
 // chỉ để chuyển báo cáo cho người viết.
+// Agent Đối chiếu chỉ chép lại nguyên dòng stdout; kịch bản tự JSON.parse và kiểm cấu trúc, để agent không thể
+// sửa phán quyết khi chép. Dòng hỏng thì đọc lại một lần, vẫn hỏng thì câu thành can-nguoi-quyet.
 const SCHEMA_DOI_CHIEU = {
   type: 'object',
-  properties: {
-    kiemDat: { type: 'boolean' },
-    chamDat: { type: 'boolean' },
-    loi: {
-      type: 'object',
-      properties: { kiem: { type: 'array', items: { type: 'string' } }, cham: { type: 'array', items: { type: 'string' } } },
-      required: ['kiem', 'cham'],
-      additionalProperties: false,
-    },
-    tomTatKiem: { type: 'string' },
-    tomTatCham: { type: 'string' },
-    tongDiem: { type: 'integer' },
-    diem: { type: 'array', items: { type: 'integer' } },
-    coDo: { type: 'array', items: { type: 'string' } },
-  },
-  required: ['kiemDat', 'chamDat', 'loi', 'tomTatKiem', 'tomTatCham', 'tongDiem', 'diem', 'coDo'],
+  properties: { dong: { type: 'string' } },
+  required: ['dong'],
   additionalProperties: false,
 }
 
-function giaoDoiChieu(id) {
+function giaoDoiChieu(id, vong) {
   return [
     `Repo: ${REPO} (Windows; lệnh shell dùng Bash POSIX).`,
     'Ở thư mục gốc repo, chạy đúng lệnh sau:',
-    `npm run d2 -- doi-chieu ${id}`,
-    'Lệnh in một dòng JSON (dòng cuối của output). Trả về đúng object đó, không sửa, không thêm, không bớt.',
-    'Lệnh thoát 1 khi có lỗi đối chiếu; đó là kết quả bình thường, vẫn trả JSON. Không sửa file nào. Không git add/commit/push.',
+    `npm run d2 -- doi-chieu ${id} --vong ${vong}`,
+    'Lệnh in một dòng JSON ở cuối output (sau hai dòng tiêu đề của npm). Trả về { "dong": "<dòng đó>" }: chép NGUYÊN VĂN dòng JSON, không sửa, không định dạng lại, không tóm tắt.',
+    'Lệnh thoát 1 khi có lỗi đối chiếu; đó là kết quả bình thường, vẫn trả dòng JSON. Không sửa file nào. Không git add/commit/push.',
   ].join('\n')
+}
+
+const laMangChuoi = (x) => Array.isArray(x) && x.every((s) => typeof s === 'string')
+
+/** Parse dòng của lệnh doi-chieu; sai cấu trúc thì trả null. Chỉ kiểm kiểu, không tính ngưỡng. */
+function docPhanQuyet(dong) {
+  let x
+  try {
+    x = JSON.parse(String(dong).trim())
+  } catch (e) {
+    return null
+  }
+  const hop =
+    x &&
+    typeof x === 'object' &&
+    typeof x.kiemDat === 'boolean' &&
+    typeof x.chamDat === 'boolean' &&
+    x.loi &&
+    laMangChuoi(x.loi.kiem) &&
+    laMangChuoi(x.loi.cham) &&
+    typeof x.tomTatKiem === 'string' &&
+    typeof x.tomTatCham === 'string' &&
+    Number.isInteger(x.tongDiem) &&
+    Array.isArray(x.diem) &&
+    x.diem.every(Number.isInteger) &&
+    laMangChuoi(x.coDo)
+  return hop ? x : null
 }
 
 function phuLucLai(loi) {
@@ -127,19 +142,30 @@ async function kiemVaCham(id, vong, viecKiem, viecCham) {
       model: MODEL,
       agentType: AGENT_TYPE,
     })
-  const doiChieu = (lai) =>
-    agent(giaoDoiChieu(id), {
-      label: `Đối chiếu ${id} · vòng ${vong}${lai ? ' · lại' : ''}`,
-      phase: 'Kiểm',
-      schema: SCHEMA_DOI_CHIEU,
-      effort: 'low',
-      agentType: AGENT_TYPE,
-    })
+  /** Trả { pq } khi đọc được phán quyết, { chet } khi agent không trả gì, { hong } khi hai lần đều không parse được. */
+  const doiChieu = async (lai) => {
+    for (const docLai of [false, true]) {
+      const r = await agent(giaoDoiChieu(id, vong), {
+        label: `Đối chiếu ${id} · vòng ${vong}${lai ? ' · lại' : ''}${docLai ? ' · đọc lại' : ''}`,
+        phase: 'Kiểm',
+        schema: SCHEMA_DOI_CHIEU,
+        effort: 'low',
+        agentType: AGENT_TYPE,
+      })
+      if (!r) return { chet: true }
+      const pq = docPhanQuyet(r.dong)
+      if (pq) return { pq }
+      log(`${id} vòng ${vong}: không đọc được dòng đối chiếu${docLai ? ' lần thứ hai' : ', đọc lại'}`)
+    }
+    return { hong: true }
+  }
 
   let [kiem, cham] = await parallel([() => chayKiem(false), () => chayCham(false)])
   for (const lai of [false, true]) {
-    const dc = await doiChieu(lai)
-    if (!dc) return { loi: 'agent đối chiếu không trả kết quả' }
+    const d = await doiChieu(lai)
+    if (d.chet) return { loi: 'agent đối chiếu không trả kết quả' }
+    if (d.hong) return { khongDocDuoc: true }
+    const dc = d.pq
     const lk = dc.loi.kiem
     const lc = dc.loi.cham
     if (lk.length === 0 && lc.length === 0) return { kiem, cham, dc }
@@ -196,6 +222,9 @@ async function xuLyCau(id) {
     const viecCham = { ID: id, FILE: bien.FILE, FILE_BAN_DO, FILE_KET_QUA: `content/.nhap/cham-${id}.json`, VONG: vong, NGAY: ngay }
     const r = await kiemVaCham(id, vong, viecKiem, viecCham)
     if (r.loi) return { id, trangThai: 'loi', soVongSua: vong, lyDo: r.loi, lichSu }
+    if (r.khongDocDuoc) {
+      return { id, trangThai: 'can-nguoi-quyet', soVongSua: vong, lyDo: 'không đọc được kết quả đối chiếu sau hai lần (dòng JSON hỏng hoặc sai cấu trúc)', lichSu }
+    }
     if (r.khongHopLe) {
       lichSu.push({ vong, khongHopLe: r.khongHopLe })
       return {
