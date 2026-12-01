@@ -1,0 +1,153 @@
+{
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string"
+    },
+    "vong": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2
+    },
+    "tieuChi": {
+      "type": "array",
+      "minItems": 6,
+      "maxItems": 6,
+      "items": {
+        "type": "object",
+        "properties": {
+          "so": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 6
+          },
+          "ten": {
+            "type": "string"
+          },
+          "diem": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4
+          },
+          "canCu": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "lyDo": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "so",
+          "ten",
+          "diem",
+          "canCu",
+          "lyDo"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "hoiDon": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 3,
+      "items": {
+        "type": "object",
+        "properties": {
+          "cauHoi": {
+            "type": "string",
+            "minLength": 1
+          },
+          "traLoiDuoc": {
+            "type": "boolean"
+          },
+          "doanTraLoi": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "cauHoi",
+          "traLoiDuoc",
+          "doanTraLoi"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "coDo": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "loai": {
+            "type": "string",
+            "enum": [
+              "bia-giai-thoai-hoac-so-lieu",
+              "loi-thoi",
+              "lac-de",
+              "lech-vi-en"
+            ]
+          },
+          "trichBai": {
+            "type": "string"
+          },
+          "giaiThich": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "loai",
+          "trichBai",
+          "giaiThich"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "canSua": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "viTri": {
+            "type": "string"
+          },
+          "viec": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "viTri",
+          "viec"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "tongDiem": {
+      "type": "integer",
+      "minimum": 6,
+      "maximum": 24
+    },
+    "ketLuan": {
+      "type": "string",
+      "enum": [
+        "DAT",
+        "TRUOT"
+      ]
+    }
+  },
+  "required": [
+    "id",
+    "vong",
+    "tieuChi",
+    "hoiDon",
+    "coDo",
+    "canSua",
+    "tongDiem",
+    "ketLuan"
+  ],
+  "additionalProperties": false
+}
