@@ -43,7 +43,7 @@ export function PillGroup<T extends string>({
             />
             <span
               lang={o.lang}
-              className="pointer-events-none rounded-full border border-vien bg-be-mat px-3 py-1 text-sm font-semibold text-chu transition-colors duration-150 peer-hover:border-thuong-hieu peer-checked:border-thuong-hieu peer-checked:bg-thuong-hieu peer-checked:text-tren-thuong-hieu peer-focus-visible:outline-3 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-thuong-hieu"
+              className="pointer-events-none rounded-full border border-vien bg-be-mat px-3 py-1 text-sm font-semibold text-chu transition-colors duration-150 peer-hover:border-thuong-hieu peer-checked:border-thuong-hieu peer-checked:bg-thuong-hieu peer-checked:text-tren-thuong-hieu peer-focus-visible:outline-3 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-thuong-hieu peer-focus-visible:transition-none"
             >
               {o.label}
             </span>
