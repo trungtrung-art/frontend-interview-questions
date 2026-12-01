@@ -66,7 +66,8 @@ export async function kiemCau({ contentDir, file, nhap }: KiemCauInput): Promise
           file: label,
           line: m.line,
           rule: RULE_NHAP,
-          message: `Thuật ngữ "${m.term}" đã có trong tu-vung.yaml với ${khac.join(', ')} khác; dùng bản có sẵn (xóa khỏi file nháp) hoặc đặt tên khác`,
+          // Cùng câu chữ với gop-tu-vung (liệt kê giá trị cũ ≠ mới), thêm gợi ý cách sửa.
+          message: `Thuật ngữ "${m.term}" đã có ở tu-vung.yaml nhưng khác ${khac.map((f) => `${f}: "${daCo![f] ?? ''}" ≠ "${m.entry[f] ?? ''}"`).join('; ')}; dùng thuật ngữ đã có, bỏ khỏi file nháp`,
         });
       }
       glossary[m.term] = m.entry;

@@ -74,7 +74,7 @@ describe('kiemCau', () => {
     expect(errors).toHaveLength(2);
     expect(errors[0]).toMatch(/^\.nhap\/tu-vung-mau-01\.yaml:5 \[tu-vung-nhap\] Thuật ngữ "X": phat-am: /);
     expect(errors[1]).toBe(
-      '.nhap/tu-vung-mau-01.yaml:1 [tu-vung-nhap] Thuật ngữ "INP" đã có trong tu-vung.yaml với vi khác; dùng bản có sẵn (xóa khỏi file nháp) hoặc đặt tên khác',
+      '.nhap/tu-vung-mau-01.yaml:1 [tu-vung-nhap] Thuật ngữ "INP" đã có ở tu-vung.yaml nhưng khác vi: "Độ trễ tương tác" ≠ "Định nghĩa khác"; dùng thuật ngữ đã có, bỏ khỏi file nháp',
     );
   });
 
