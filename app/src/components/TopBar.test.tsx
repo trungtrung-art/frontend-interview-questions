@@ -48,6 +48,12 @@ describe('TopBar', () => {
     expect(await screen.findByRole('link', { name: 'Hôm nay' })).toHaveAccessibleDescription('1 câu đến hạn');
   });
 
+  it('đổi ngôn ngữ xong, focus vẫn ở nút đổi ngôn ngữ (WCAG 2.4.3)', async () => {
+    const { user } = renderWithApp(thanhTren());
+    await user.click(await screen.findByRole('button', { name: 'Đổi ngôn ngữ sang EN' }));
+    expect(await screen.findByRole('button', { name: 'Switch language to VI' })).toHaveFocus();
+  });
+
   it('có ô data-slot="gamification" rỗng, ẩn khi rỗng', async () => {
     const { container } = renderWithApp(thanhTren());
     await screen.findByRole('banner');

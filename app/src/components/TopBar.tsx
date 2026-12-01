@@ -8,6 +8,7 @@ import { useProgress } from '../state/progress';
 import { useI18n } from '../state/use-i18n';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
+import { cn } from '../ui/cn';
 import { Kbd } from '../ui/Kbd';
 
 const LINK_NAV =
@@ -104,7 +105,7 @@ export function TopBar({
             <span>{tr('nav.homNay')}</span>
             <Badge aria-hidden="true">{soDenHan}</Badge>
           </a>
-          <span id="dem-den-han" className="sr-only">
+          <span id="dem-den-han" hidden>
             {tr('homNay.denHan', { n: soDenHan })}
           </span>
           <a
@@ -126,26 +127,33 @@ export function TopBar({
         </nav>
         {/* D2 (game hóa) gắn nội dung vào đây. Rỗng thì không chiếm chỗ. */}
         <div data-slot="gamification" className="empty:hidden" />
-        {/* Chỉ ngôn ngữ đích nằm trong nút: chữ nhìn thấy phải nằm trong tên nút (WCAG 2.5.3). */}
+        {/*
+          Chỉ ngôn ngữ đích nằm trong nút: chữ nhìn thấy phải nằm trong tên nút (WCAG 2.5.3).
+          Nút là MỘT phần tử cố định, chỉ đổi chữ và tên, nên đổi ngôn ngữ xong focus vẫn ở nút (WCAG 2.4.3).
+          `order-*` giữ VI bên trái, EN bên phải.
+        */}
         <div className="inline-flex items-center gap-1 rounded-full border border-vien bg-be-mat-2 p-0.5 text-xs font-bold">
           <Languages aria-hidden="true" className="ml-1.5 size-4 text-chu-phu" />
-          {(['vi', 'en'] as const).map((l) =>
-            l === lang ? (
-              <span key={l} aria-hidden="true" className="rounded-full bg-thuong-hieu px-2 py-1 text-tren-thuong-hieu">
-                {l.toUpperCase()}
-              </span>
-            ) : (
-              <button
-                key={l}
-                type="button"
-                aria-label={`${tr('nav.doiNgonNgu')} ${khac.toUpperCase()}`}
-                onClick={() => void doiCaiDat({ ngonNgu: khac })}
-                className="cursor-pointer rounded-full px-2 py-1 text-chu-phu hover:text-chu"
-              >
-                {l.toUpperCase()}
-              </button>
-            ),
-          )}
+          <span
+            aria-hidden="true"
+            className={cn(
+              'rounded-full bg-thuong-hieu px-2 py-1 text-tren-thuong-hieu',
+              lang === 'vi' ? 'order-1' : 'order-2',
+            )}
+          >
+            {lang.toUpperCase()}
+          </span>
+          <button
+            type="button"
+            aria-label={`${tr('nav.doiNgonNgu')} ${khac.toUpperCase()}`}
+            onClick={() => void doiCaiDat({ ngonNgu: khac })}
+            className={cn(
+              'min-h-6 min-w-6 cursor-pointer rounded-full px-2 py-1 text-chu-phu hover:text-chu',
+              khac === 'vi' ? 'order-1' : 'order-2',
+            )}
+          >
+            {khac.toUpperCase()}
+          </button>
         </div>
       </div>
     </header>
