@@ -1,7 +1,7 @@
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { doiTrangThai, lienQuanHaiChieu, quetNfc } from './cong-cu';
-import { doiChieu } from './doi-chieu';
+import { doiChieu, doiChieuVai, parseDoiChieuArgs } from './doi-chieu';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 // D2_CONTENT_DIR chỉ để thử lệnh trên bản sao content/; mặc định là content/ của repo.
@@ -11,7 +11,8 @@ const USAGE = [
   '  npm run d2 -- trang-thai <cho-viet|dang-viet|xong|bo> <mang> <id>...   đổi trang-thai trong content/ban-do/<mang>.yaml',
   '  npm run d2 -- lien-quan                                                thêm lien-quan hai chiều cho các cặp đã viết',
   '  npm run d2 -- quet-nfc                                                 quét NFC, BOM, CRLF và ký tự vô hình trong content/',
-  '  npm run d2 -- doi-chieu <id>                                           phán quyết đạt/trượt từ .nhap/kiem-<id>.json, cham-<id>.json và file câu (in JSON)',
+  '  npm run d2 -- doi-chieu <id> [--vong N] [--vai kiem|cham]             phán quyết đạt/trượt từ .nhap/kiem-<id>.json, cham-<id>.json và file câu (in một dòng JSON)',
+  '                                                                         --vai: chỉ đọc và chỉ in phần của vai đó; --vong: báo cáo vòng khác là báo cáo cũ',
 ].join('\n');
 
 function main(argv: string[]): number {
@@ -35,8 +36,14 @@ function main(argv: string[]): number {
     console.log(loi.length ? `✗ ${loi.length} lỗi trong ${soFile} file` : `✓ ${soFile} file: NFC, LF, không BOM, không có ký tự vô hình`);
     return loi.length ? 1 : 0;
   }
-  if (lenh === 'doi-chieu' && rest.length === 1) {
-    const kq = doiChieu(contentDir, rest[0]);
+  if (lenh === 'doi-chieu') {
+    const { id, vai, vong } = parseDoiChieuArgs(rest);
+    if (vai) {
+      const kq = doiChieuVai(contentDir, id, vai, vong);
+      console.log(JSON.stringify(kq));
+      return kq.loi.length ? 1 : 0;
+    }
+    const kq = doiChieu(contentDir, id, vong);
     console.log(JSON.stringify(kq));
     return kq.loi.kiem.length + kq.loi.cham.length ? 1 : 0;
   }

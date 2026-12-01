@@ -87,7 +87,7 @@ Repo: `d:\Data\Tài liệu ôn tập\frontend-interview-questions`. Câu: **{{ID
 
 ## Ràng buộc
 
-- **Không bịa giai thoại.** Chất thực chiến thể hiện qua trình tự đo, công cụ, số có nguồn và bẫy cụ thể — không qua lời kể ngôi thứ nhất. Không viết "ở công ty tôi", "tôi từng". Tình huống là tình huống.
+- **Không bịa giai thoại.** Chất thực chiến nằm ở trình tự đo, công cụ, số có nguồn và bẫy cụ thể — không ở lời kể ngôi thứ nhất. Không viết "ở công ty tôi", "tôi từng". Tình huống là tình huống.
 - **Quy tắc con số:** câu có số kèm đơn vị (đúng danh sách của `scripts/content/rules/numbers.ts`: ms, s, mili giây, giây, phút, %, KB, MB, GB, KiB, MiB, GiB, fps, req/s, millisecond(s), second(s), minute(s), phần trăm, percent) phải có `{eN}` trong cùng câu, trước dấu chấm. Mỗi dòng gạch đầu dòng là một câu.
 - **Không HTML thô** trong văn xuôi: thẻ HTML phải nằm trong backtick, ví dụ `` `<input>` ``.
 - **Phiên bản hiện hành:** React: bản ổn định mới nhất tại {{NGAY}} (repo dùng `react@^19.3`); Node: dòng Active LTS tại {{NGAY}}, ghi số phiên bản (https://nodejs.org/en/about/previous-releases); ECMAScript: ấn bản ECMA-262 đã phát hành — tính năng chỉ có trong draft (https://tc39.es/ecma262/) phải ghi rõ là draft; TypeScript: bản ổn định mới nhất tại {{NGAY}}, ghi số phiên bản. Không khuyên dùng API đã deprecated; nếu nhắc tới API cũ thì nói rõ là cũ và thay bằng gì.

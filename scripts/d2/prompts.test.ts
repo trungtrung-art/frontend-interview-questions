@@ -78,6 +78,15 @@ describe('prompt 4 vai', () => {
     expect(kiem).toContain('So từng mục `##` của bản VI với mục tương ứng của bản EN');
   });
 
+  it('hai vai kiểm tự đối chiếu bằng --vai của mình, không gọi bản in cả hai phần', () => {
+    for (const [f, vai] of [['prompt-kiem.md', 'kiem'], ['prompt-nha-tuyen-dung.md', 'cham']]) {
+      const text = doc(f);
+      expect(text, f).toContain(`npm run d2 -- doi-chieu {{ID}} --vai ${vai} --vong {{VONG}}`);
+      for (const m of text.matchAll(/npm run d2 -- doi-chieu \{\{ID\}\}([^`]*)`/g)) expect(m[1], f).toContain(`--vai ${vai}`);
+    }
+    expect(doc('prompt-kiem.md')).toContain('`curl` mỗi URL **một lần** vào thư mục scratchpad của bạn');
+  });
+
   it('độ dài trả lời mẫu: vai viết và nhà tuyển dụng dùng cùng ngưỡng 150 từ', () => {
     expect(doc('prompt-viet.md')).toContain('120–150 từ ở bản EN');
     const ntd = doc('prompt-nha-tuyen-dung.md');
@@ -157,7 +166,7 @@ describe('kịch bản lô lo.workflow.js', () => {
   });
   const kiem = (id: string, ketQua = 'DAT', o: { trichNguon?: string; tomTat?: string } = {}) => ({
     id, vong: 0, phienBan: [], ketLuan: ketQua === 'DAT' ? 'DAT' : 'TRUOT', tomTat: o.tomTat ?? '',
-    bangChungDaKiem: [{ id: 'e1', loai: 'nguon', moDuoc: true, trich: 'x' }],
+    bangChungDaKiem: [{ id: 'e1', loai: 'nguon', moDuoc: true, trich: 'trích nguyên văn đủ dài từ nguồn' }],
     khangDinh: [
       { stt: 1, ngonNgu: 'vi', dong: 1, trichBai: 'x', bangChung: 'e1', doiUng: 0, ketQua, nguon: 'https://x', trichNguon: o.trichNguon ?? 'x', lyDo: '', deXuat: '' },
     ],
