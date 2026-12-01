@@ -1,0 +1,45 @@
+import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { doiTrangThai, lienQuanHaiChieu, quetNfc } from './cong-cu';
+
+const root = fileURLToPath(new URL('../../', import.meta.url));
+// D2_CONTENT_DIR chỉ để thử lệnh trên bản sao content/; mặc định là content/ của repo.
+const contentDir = resolve(root, process.env.D2_CONTENT_DIR ?? 'content');
+const USAGE = [
+  'Cách dùng:',
+  '  npm run d2 -- trang-thai <cho-viet|dang-viet|xong|bo> <mang> <id>...   đổi trang-thai trong content/ban-do/<mang>.yaml',
+  '  npm run d2 -- lien-quan                                                thêm lien-quan hai chiều cho các cặp đã viết',
+  '  npm run d2 -- quet-nfc                                                 quét NFC, BOM, CRLF và ký tự vô hình trong content/',
+].join('\n');
+
+function main(argv: string[]): number {
+  const [lenh, ...rest] = argv;
+  if (lenh === 'trang-thai') {
+    const [trangThai, mang, ...ids] = rest;
+    const n = doiTrangThai(contentDir, trangThai ?? '', mang ?? '', ids);
+    console.log(`✓ ${n} mục → ${trangThai} trong content/ban-do/${mang}.yaml`);
+    return 0;
+  }
+  if (lenh === 'lien-quan') {
+    const { daSua, suaTay } = lienQuanHaiChieu(contentDir);
+    for (const x of daSua) console.log(`+ ${x}`);
+    for (const x of suaTay) console.log(`✗ sửa tay (không thấy dòng "lien-quan: [...]"): ${x}`);
+    console.log(daSua.length ? `✓ Đã sửa lien-quan của ${daSua.length} câu` : '✓ lien-quan đã đủ hai chiều');
+    return suaTay.length ? 1 : 0;
+  }
+  if (lenh === 'quet-nfc') {
+    const { soFile, loi } = quetNfc(contentDir);
+    for (const x of loi) console.log(`✗ ${x}`);
+    console.log(loi.length ? `✗ ${loi.length} lỗi trong ${soFile} file` : `✓ ${soFile} file: NFC, LF, không BOM, không có ký tự vô hình`);
+    return loi.length ? 1 : 0;
+  }
+  console.error(USAGE);
+  return 1;
+}
+
+try {
+  process.exitCode = main(process.argv.slice(2));
+} catch (e) {
+  console.error(`✗ ${(e as Error).message}`);
+  process.exitCode = 1;
+}
