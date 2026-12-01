@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { phanQuyet, type PhanQuyet } from './doi-chieu';
 
 const DIR = new URL('../../docs/superpowers/d2/', import.meta.url);
 const doc = (f: string) => readFileSync(new URL(f, DIR), 'utf8');
@@ -172,8 +173,12 @@ describe('kịch bản lô lo.workflow.js', () => {
     };
   };
   const DC_SACH = { kiem: [], cham: [] };
+  /** Bài giả: mọi trích dẫn 'x' của báo cáo giả đều có trong bài, và bài có đúng một bằng chứng e1 loại nguon. */
+  const BAI_GIA = ['---', 'id: x', '---', '', ':::vi', 'x', ':::', '', ':::bang-chung', '- id: e1', '  loai: nguon', '  url: https://x', ':::', ''].join('\n');
+  /** Phần thêm cho agent Đối chiếu giả: lỗi cộng thêm (giả lập trích dẫn không có trong bài thật) hoặc ghi đè phán quyết. */
+  type DcThem = { kiem?: string[]; cham?: string[]; ghiDe?: Partial<PhanQuyet> };
 
-  type KichBan = (id: string, vong: number, lai: boolean) => [unknown, unknown, unknown, unknown?];
+  type KichBan = (id: string, vong: number, lai: boolean) => [unknown, unknown, unknown, (DcThem | null)?];
 
   /** kichBan(id, vong, lai) trả về [viết, kiểm, chấm, đối chiếu] cho vòng đó; `lai` là lượt kiểm/chấm lại. */
   async function chay(ids: string[], kichBan: KichBan) {
@@ -193,7 +198,20 @@ describe('kịch bản lô lo.workflow.js', () => {
       if (vai === 'Viết') return kq[0];
       if (vai === 'Kiểm sự thật') return kq[1];
       if (vai === 'Nhà tuyển dụng') return kq[2];
-      return kq.length > 3 ? kq[3] : DC_SACH;
+      // Agent Đối chiếu giả chạy đúng hàm phanQuyet thật trên báo cáo của lượt kiểm/chấm gần nhất (giả lập file trên đĩa).
+      if (kq[3] === null) return null;
+      const them: DcThem = kq[3] ?? DC_SACH;
+      const tren = (vaiLay: 'Kiểm sự thật' | 'Nhà tuyển dụng') =>
+        [...goi].reverse().find((g) => g.label.startsWith(`${vaiLay} ${id} · vòng ${vong}`));
+      const lay = (vaiLay: 'Kiểm sự thật' | 'Nhà tuyển dụng', i: 1 | 2) => {
+        const g = tren(vaiLay);
+        const k = g ? kichBan(id, Number(vong), g.label.endsWith(' · lại'))[i] : null;
+        return k ?? undefined;
+      };
+      const pq = phanQuyet(BAI_GIA, lay('Kiểm sự thật', 1), lay('Nhà tuyển dụng', 2));
+      if (them.kiem?.length) Object.assign(pq, { kiemDat: false, loi: { ...pq.loi, kiem: [...pq.loi.kiem, ...them.kiem] } });
+      if (them.cham?.length) Object.assign(pq, { chamDat: false, loi: { ...pq.loi, cham: [...pq.loi.cham, ...them.cham] } });
+      return { ...pq, ...them.ghiDe };
     };
     const parallel = async (thunks: (() => Promise<unknown>)[]) => Promise.all(thunks.map((t) => t().catch(() => null)));
     const fn = new AsyncFunction('agent', 'parallel', 'pipeline', 'phase', 'log', 'args', 'budget', body);
@@ -347,8 +365,23 @@ describe('kịch bản lô lo.workflow.js', () => {
   it('agent đối chiếu không trả kết quả thì câu là lỗi; chưa ghi file kết quả thì kiểm/chấm lại', async () => {
     const r1 = await chay(['g-01'], (id) => [viet(id), kiem(id), cham(id, [4, 4, 3, 3, 3, 3]), null]);
     expect(r1.kq.ketQua[0]).toMatchObject({ trangThai: 'loi' });
-    const r2 = await chay(['g-02'], (id, _v, lai) => [viet(id), kiem(id), cham(id, [4, 4, 3, 3, 3, 3]), lai ? DC_SACH : { kiem: null, cham: [] }]);
-    expect(r2.prompt('Kiểm sự thật g-02 · vòng 0 · lại')).toContain('chưa ghi content/.nhap/kiem-g-02.json');
+    const r2 = await chay(['g-02'], (id, _v, lai) => [viet(id), lai ? kiem(id) : null, cham(id, [4, 4, 3, 3, 3, 3])]);
+    expect(r2.prompt('Kiểm sự thật g-02 · vòng 0 · lại')).toContain('chưa có báo cáo kiểm sự thật');
+    expect(r2.kq.ketQua[0].trangThai).toBe('xong');
+  });
+
+  it('phán quyết lấy từ agent Đối chiếu (file trên đĩa), không từ object vai kiểm/chấm trả về', async () => {
+    // Object trả về đạt, nhưng phán quyết tính từ file là trượt → viết lại; tổng điểm cũng lấy từ phán quyết.
+    const r1 = await chay(['h-01'], (id, vong) => [viet(id), kiem(id), cham(id, [4, 4, 4, 4, 4, 4]), vong === 0 ? { ghiDe: { chamDat: false } } : { ghiDe: { tongDiem: 23 } }]);
+    expect(r1.kq.ketQua[0]).toMatchObject({ trangThai: 'xong', soVongSua: 1, tongDiem: 23 });
+    // Object trả về trượt (khẳng định SAI), nhưng phán quyết từ file là đạt → xong.
+    const r2 = await chay(['h-02'], (id) => [viet(id), kiem(id, 'SAI'), cham(id, [4, 4, 3, 3, 3, 3]), { ghiDe: { kiemDat: true } }]);
+    expect(r2.kq.ketQua[0]).toMatchObject({ trangThai: 'xong', soVongSua: 0 });
+  });
+
+  it('kịch bản không tự định nghĩa ngưỡng đạt (chỉ có ở scripts/d2/doi-chieu.ts)', () => {
+    expect(src).not.toMatch(/>=\s*20|<\s*3\b|>=\s*3\b/);
+    expect(src).not.toMatch(/ketQua\s*!==?\s*'DAT'/);
   });
 
   it('tối đa 5 câu chạy cùng lúc, kết quả giữ thứ tự id', async () => {

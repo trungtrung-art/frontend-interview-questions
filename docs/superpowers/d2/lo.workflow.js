@@ -62,41 +62,29 @@ function giaoViec(tenPrompt, bien, phuLuc) {
   ].join('\n')
 }
 
-function danhGiaKiem(k) {
-  if (!k) return { dat: false, dem: {}, tomTat: 'agent kiểm sự thật không trả kết quả' }
-  const khongDat = k.khangDinh.filter((x) => x.ketQua !== 'DAT')
-  const dat = khongDat.length === 0 && k.phienBan.length === 0
-  if ((k.ketLuan === 'DAT') !== dat) log(`${k.id}: ketLuan của vai kiểm (${k.ketLuan}) khác kết quả tính lại; dùng kết quả tính lại`)
-  const dem = {}
-  for (const x of k.khangDinh) dem[x.ketQua] = (dem[x.ketQua] || 0) + 1
-  return { dat, dem, tomTat: `${k.khangDinh.length} khẳng định ${JSON.stringify(dem)}, ${k.phienBan.length} lỗi phiên bản` }
-}
-
-function danhGiaCham(c) {
-  if (!c) return { dat: false, tong: 0, diem: [], coDo: [], tomTat: 'agent nhà tuyển dụng không trả kết quả' }
-  const theoSo = [...c.tieuChi].sort((a, b) => a.so - b.so)
-  const duSo = theoSo.map((t) => t.so).join(',') === '1,2,3,4,5,6'
-  const diem = theoSo.map((t) => t.diem)
-  const tong = diem.reduce((a, b) => a + b, 0)
-  const coDo = c.coDo.map((x) => x.loai)
-  const dat = duSo && tong >= 20 && Math.min(...diem) >= 3 && coDo.length === 0
-  if (c.tongDiem !== tong) log(`${c.id}: tongDiem ghi ${c.tongDiem} nhưng tổng thật là ${tong}; dùng tổng thật`)
-  if ((c.ketLuan === 'DAT') !== dat) log(`${c.id}: ketLuan của nhà tuyển dụng (${c.ketLuan}) khác kết quả tính lại; dùng kết quả tính lại`)
-  const tomTat = `${tong}/24 [${diem.join(' ')}]${coDo.length ? ` cờ đỏ: ${coDo.join(', ')}` : ''}${duSo ? '' : ' (thiếu hoặc lặp tiêu chí)'}`
-  return { dat, tong, diem, coDo, tomTat }
-}
-
-// Đối chiếu báo cáo với file câu. Kịch bản không đọc được file, nên giao cho một agent chạy lệnh tất định
-// `npm run d2 -- doi-chieu <id>` (scripts/d2/doi-chieu.ts) và trả lại đúng JSON lệnh in ra.
-// CHƯA KIỂM khi chạy thật: `type: ['array', 'null']` (JSON Schema hợp lệ) có được lớp StructuredOutput nhận không.
-// Nếu không, đổi lệnh doi-chieu in [] thay cho null và thêm hai trường boolean coFileKiem/coFileCham.
+// Phán quyết đạt/trượt. Kịch bản không đọc được file, nên giao cho một agent chạy lệnh tất định
+// `npm run d2 -- doi-chieu <id>` (scripts/d2/doi-chieu.ts). Lệnh đọc content/.nhap/kiem-<id>.json, cham-<id>.json
+// trên đĩa, kiểm schema, đối chiếu trích dẫn với file câu và tính ngưỡng đạt. JSON nó in ra là NGUỒN DUY NHẤT để
+// quyết đạt, trượt hay làm lại; ngưỡng chỉ định nghĩa ở doi-chieu.ts (có test). Object do vai kiểm/chấm trả về
+// chỉ để chuyển báo cáo cho người viết.
 const SCHEMA_DOI_CHIEU = {
   type: 'object',
   properties: {
-    kiem: { type: ['array', 'null'], items: { type: 'string' } },
-    cham: { type: ['array', 'null'], items: { type: 'string' } },
+    kiemDat: { type: 'boolean' },
+    chamDat: { type: 'boolean' },
+    loi: {
+      type: 'object',
+      properties: { kiem: { type: 'array', items: { type: 'string' } }, cham: { type: 'array', items: { type: 'string' } } },
+      required: ['kiem', 'cham'],
+      additionalProperties: false,
+    },
+    tomTatKiem: { type: 'string' },
+    tomTatCham: { type: 'string' },
+    tongDiem: { type: 'integer' },
+    diem: { type: 'array', items: { type: 'integer' } },
+    coDo: { type: 'array', items: { type: 'string' } },
   },
-  required: ['kiem', 'cham'],
+  required: ['kiemDat', 'chamDat', 'loi', 'tomTatKiem', 'tomTatCham', 'tongDiem', 'diem', 'coDo'],
   additionalProperties: false,
 }
 
@@ -105,44 +93,22 @@ function giaoDoiChieu(id) {
     `Repo: ${REPO} (Windows; lệnh shell dùng Bash POSIX).`,
     'Ở thư mục gốc repo, chạy đúng lệnh sau:',
     `npm run d2 -- doi-chieu ${id}`,
-    'Lệnh in một dòng JSON dạng {"kiem": [...] | null, "cham": [...] | null}. Trả về đúng object đó, không sửa, không thêm, không bớt phần tử nào.',
+    'Lệnh in một dòng JSON (dòng cuối của output). Trả về đúng object đó, không sửa, không thêm, không bớt.',
     'Lệnh thoát 1 khi có lỗi đối chiếu; đó là kết quả bình thường, vẫn trả JSON. Không sửa file nào. Không git add/commit/push.',
   ].join('\n')
 }
 
-/** Lỗi khiến báo cáo kiểm không hợp lệ: lỗi đối chiếu với file câu, cộng khẳng định DAT với nguồn mà trichNguon rỗng. */
-function loiKiem(id, k, dcKiem) {
-  const loi = dcKiem === null ? [`chưa ghi content/.nhap/kiem-${id}.json`] : [...dcKiem]
-  const loai = new Map(k.bangChungDaKiem.map((x) => [x.id, x.loai]))
-  for (const x of k.khangDinh) {
-    if (x.ketQua === 'DAT' && loai.get(x.bangChung) === 'nguon' && !x.trichNguon.trim()) {
-      loi.push(`khangDinh ${x.stt}: DAT với bằng chứng nguồn ${x.bangChung} nhưng trichNguon rỗng`)
-    }
-  }
-  return loi
-}
-
-/** Lỗi khiến phiếu chấm không hợp lệ: lỗi đối chiếu với file câu, cộng điểm tiêu chí 5 lệch số câu hỏi dồn trả lời được. */
-function loiCham(id, c, dcCham) {
-  const loi = dcCham === null ? [`chưa ghi content/.nhap/cham-${id}.json`] : [...dcCham]
-  const n = c.hoiDon.filter((h) => h.traLoiDuoc).length
-  const t5 = c.tieuChi.find((t) => t.so === 5)
-  const d5 = t5 ? t5.diem : 0
-  const hop = n === 3 ? d5 === 4 : n === 2 ? d5 <= 3 : d5 <= 2
-  if (!hop) loi.push(`tiêu chí 5 được ${d5} điểm nhưng trả lời được ${n}/3 câu hỏi dồn (3/3 → 4; 2/3 → tối đa 3; 1/3 hoặc 0/3 → tối đa 2)`)
-  return loi
-}
-
 function phuLucLai(loi) {
   return [
-    'Lần trước bạn nộp không hợp lệ vì các lỗi dưới đây (kịch bản đối chiếu với file câu). Làm lại từ đầu theo prompt, ghi đè file kết quả, và tránh đúng các lỗi này:',
+    'Lần trước bạn nộp không hợp lệ vì các lỗi dưới đây (kịch bản đối chiếu file kết quả với schema và file câu). Làm lại từ đầu theo prompt, ghi đè file kết quả, và tránh đúng các lỗi này:',
     ...loi.map((x) => `- ${x}`),
   ].join('\n')
 }
 
 /**
- * Chạy hai vai kiểm song song, đối chiếu, và cho vai nào nộp không hợp lệ làm lại đúng một lần.
- * Trả { kiem, cham } hợp lệ (có thể null nếu agent chết), hoặc { khongHopLe } / { loi }.
+ * Chạy hai vai kiểm song song rồi lấy phán quyết từ agent Đối chiếu. Vai nào nộp không hợp lệ (dc.loi) thì làm lại
+ * đúng một lần. Trả { kiem, cham, dc } (kiem/cham là object agent trả, chỉ để chuyển cho người viết),
+ * hoặc { khongHopLe } / { loi }.
  */
 async function kiemVaCham(id, vong, viecKiem, viecCham) {
   const chayKiem = (lai, phuLuc) =>
@@ -174,9 +140,9 @@ async function kiemVaCham(id, vong, viecKiem, viecCham) {
   for (const lai of [false, true]) {
     const dc = await doiChieu(lai)
     if (!dc) return { loi: 'agent đối chiếu không trả kết quả' }
-    const lk = kiem ? loiKiem(id, kiem, dc.kiem) : []
-    const lc = cham ? loiCham(id, cham, dc.cham) : []
-    if (lk.length === 0 && lc.length === 0) return { kiem, cham }
+    const lk = dc.loi.kiem
+    const lc = dc.loi.cham
+    if (lk.length === 0 && lc.length === 0) return { kiem, cham, dc }
     log(`${id} vòng ${vong}: báo cáo không hợp lệ${lai ? ' sau khi làm lại' : ''} (kiểm ${lk.length} lỗi, chấm ${lc.length} lỗi)`)
     if (lai) return { khongHopLe: { kiem: lk, cham: lc } }
     ;[kiem, cham] = await parallel([
@@ -200,7 +166,7 @@ async function xuLyCau(id) {
   }
   const lichSu = []
   let baoCao = '{}'
-  let cuoi = { k: null, c: null }
+  let cuoi = null
   // Báo cáo của lượt kiểm gần nhất; giữ lại khi vòng sau trượt kiem-cau để người viết không mất phản hồi.
   let truoc = { kiem: null, cham: null }
 
@@ -241,15 +207,13 @@ async function xuLyCau(id) {
         lichSu,
       }
     }
-    const { kiem, cham } = r
+    const { kiem, cham, dc } = r
     truoc = { kiem, cham }
-    const k = danhGiaKiem(kiem)
-    const c = danhGiaCham(cham)
-    cuoi = { k, c }
-    lichSu.push({ vong, kiem: k.tomTat, cham: c.tomTat })
-    log(`${id} vòng ${vong}: kiểm ${k.dat ? 'ĐẠT' : 'TRƯỢT'} (${k.tomTat}); chấm ${c.dat ? 'ĐẠT' : 'TRƯỢT'} (${c.tomTat})`)
-    if (k.dat && c.dat) {
-      return { id, trangThai: 'xong', soVongSua: vong, tongDiem: c.tong, diem: c.diem, coDo: [], kiem: k.dem, lichSu }
+    cuoi = dc
+    lichSu.push({ vong, kiem: dc.tomTatKiem, cham: dc.tomTatCham })
+    log(`${id} vòng ${vong}: kiểm ${dc.kiemDat ? 'ĐẠT' : 'TRƯỢT'} (${dc.tomTatKiem}); chấm ${dc.chamDat ? 'ĐẠT' : 'TRƯỢT'} (${dc.tomTatCham})`)
+    if (dc.kiemDat && dc.chamDat) {
+      return { id, trangThai: 'xong', soVongSua: vong, tongDiem: dc.tongDiem, diem: dc.diem, coDo: dc.coDo, lichSu }
     }
     baoCao = JSON.stringify({ kiemSuThat: kiem, phieuCham: cham }, null, 2)
   }
@@ -257,10 +221,9 @@ async function xuLyCau(id) {
     id,
     trangThai: 'can-nguoi-quyet',
     soVongSua: MAX_VONG_SUA,
-    tongDiem: cuoi.c ? cuoi.c.tong : 0,
-    diem: cuoi.c ? cuoi.c.diem : [],
-    coDo: cuoi.c ? cuoi.c.coDo : [],
-    kiem: cuoi.k ? cuoi.k.dem : {},
+    tongDiem: cuoi ? cuoi.tongDiem : 0,
+    diem: cuoi ? cuoi.diem : [],
+    coDo: cuoi ? cuoi.coDo : [],
     lichSu,
   }
 }

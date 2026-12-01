@@ -51,11 +51,11 @@ Khối `:::vi` và `:::en` là văn xuôi. `{eN}` trỏ tới mục `id: eN` tro
 
    API đã deprecated, hành vi đã đổi ở bản mới, tính năng draft bị trình bày như đã chuẩn, hay tài liệu cũ bị dẫn như tài liệu hiện hành: ghi vào `phienBan` kèm nguồn hiện hành. Trong `tomTat` ghi số phiên bản React, Node, TypeScript bạn đã đối chiếu.
 6. **Kiểm thêm:** thuật ngữ nháp trong `content/.nhap/tu-vung-{{ID}}.yaml` định nghĩa đúng không (sai thì thêm một khẳng định `SAI` trỏ vào thuật ngữ đó); có giai thoại cá nhân bịa ("ở công ty tôi", "tôi từng") không (có thì thêm một khẳng định `SAI` với `lyDo` "giai thoại không kiểm chứng").
-7. **Ghi kết quả** vào `{{FILE_KET_QUA}}` (JSON UTF-8, đúng schema `docs/superpowers/d2/schema-kiem.json`). Chạy `npm run d2 -- doi-chieu {{ID}}` và sửa mọi lỗi trong phần `"kiem"` của JSON nó in ra (bỏ qua phần `"cham"`), cho tới khi phần `"kiem"` là `[]`. Rồi trả về **đúng object** trong file.
+7. **Ghi kết quả** vào `{{FILE_KET_QUA}}` (JSON UTF-8, đúng schema `docs/superpowers/d2/schema-kiem.json`). Chạy `npm run d2 -- doi-chieu {{ID}}` và sửa mọi lỗi trong `loi.kiem` của JSON nó in ra (bỏ qua `loi.cham` và các trường của nhà tuyển dụng), cho tới khi `loi.kiem` là `[]`. `kiemDat: false` mà `loi.kiem` rỗng nghĩa là bài trượt, không phải báo cáo của bạn sai: đừng đổi kết quả cho đạt. Rồi trả về **đúng object** trong file.
 
 ## Tiêu chí đạt
 
-`ketLuan` là `"DAT"` khi và chỉ khi **mọi** khẳng định có `ketQua` là `"DAT"` **và** `phienBan` rỗng. Còn lại là `"TRUOT"`. Kịch bản lô tự tính lại điều này từ dữ liệu, và còn kiểm: `bangChungDaKiem` phủ đủ mọi `eN` của bài, `trichBai` có trong bài, khẳng định `DAT` dựa trên bằng chứng `nguon` có `trichNguon` không rỗng. Báo cáo không qua các kiểm này sẽ bị trả lại để kiểm lại một lần, nên hãy ghi đúng sự thật, đừng làm tròn.
+`ketLuan` là `"DAT"` khi và chỉ khi **mọi** khẳng định có `ketQua` là `"DAT"` **và** `phienBan` rỗng. Còn lại là `"TRUOT"`. Kịch bản lô **không** dùng `ketLuan` bạn ghi: phán quyết được tính lại từ chính file `{{FILE_KET_QUA}}` trên đĩa bằng `npm run d2 -- doi-chieu {{ID}}`, lệnh này còn kiểm schema và kiểm: `bangChungDaKiem` phủ đủ mọi `eN` của bài, `trichBai` có trong bài, khẳng định `DAT` dựa trên bằng chứng `nguon` có `trichNguon` không rỗng. Báo cáo không qua các kiểm này sẽ bị trả lại để kiểm lại một lần, nên hãy ghi đúng sự thật, đừng làm tròn.
 
 ## Ràng buộc
 

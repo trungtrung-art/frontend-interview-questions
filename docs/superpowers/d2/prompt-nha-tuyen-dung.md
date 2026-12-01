@@ -45,13 +45,13 @@ Repo: `d:\Data\Tài liệu ôn tập\frontend-interview-questions`. Câu: **{{ID
    - `lech-vi-en`: hai bản VI và EN nói khác nhau.
    Mỗi cờ kèm trích dẫn nguyên văn và giải thích.
 5. **Danh sách việc cần sửa**, cụ thể tới từng đoạn: ghi vị trí (khối, mục `##`, đoạn hoặc dòng) và việc cần làm. Ví dụ: `"vi > ## Đánh đổi, đoạn 2"` → `"Thêm khi nào KHÔNG nên virtualize: danh sách dưới vài trăm dòng, cần Ctrl+F của trình duyệt"`. Mọi tiêu chí dưới 3 điểm phải có ít nhất một việc cần sửa tương ứng.
-6. Ghi phiếu chấm vào `{{FILE_KET_QUA}}` (JSON UTF-8, đúng schema `docs/superpowers/d2/schema-cham.json`). Chạy `npm run d2 -- doi-chieu {{ID}}` và sửa mọi lỗi trong phần `"cham"` của JSON nó in ra (bỏ qua phần `"kiem"`), cho tới khi phần `"cham"` là `[]`. Rồi trả về **đúng object** trong file.
+6. Ghi phiếu chấm vào `{{FILE_KET_QUA}}` (JSON UTF-8, đúng schema `docs/superpowers/d2/schema-cham.json`). Chạy `npm run d2 -- doi-chieu {{ID}}` và sửa mọi lỗi trong `loi.cham` của JSON nó in ra (bỏ qua `loi.kiem` và các trường của vai kiểm sự thật), cho tới khi `loi.cham` là `[]`. `chamDat: false` mà `loi.cham` rỗng nghĩa là bài trượt ngưỡng, không phải phiếu của bạn sai: đừng đổi điểm cho đạt. Rồi trả về **đúng object** trong file.
 
 Ở vòng sửa (`{{VONG}}` ≥ 1) bạn không thấy phiếu chấm cũ. Chấm trên bài hiện tại; không trừ điểm vì một lỗi mà bài hiện tại đã sửa đúng, và không hạ chuẩn vì bài đã được sửa.
 
 ## Tiêu chí đạt
 
-`ketLuan` là `"DAT"` khi và chỉ khi: `tongDiem` ≥ 20 (trên 24), **không** tiêu chí nào dưới 3, **và** `coDo` rỗng. Còn lại là `"TRUOT"`. `tongDiem` phải bằng tổng 6 điểm. Kịch bản lô tự tính lại từ dữ liệu, và còn kiểm: mọi `canCu`, `diemYeu[].trich`, `doanTraLoi` (khi trả lời được) và `coDo[].trichBai` phải có nguyên văn trong `{{FILE}}` (chỉ bỏ qua khác biệt khoảng trắng; được nối hai đoạn rời bằng ` … `), và điểm tiêu chí 5 khớp số câu hỏi dồn trả lời được. Phiếu không qua các kiểm này bị trả lại để chấm lại một lần.
+`ketLuan` là `"DAT"` khi và chỉ khi: `tongDiem` ≥ 20 (trên 24), **không** tiêu chí nào dưới 3, **và** `coDo` rỗng. Còn lại là `"TRUOT"`. `tongDiem` phải bằng tổng 6 điểm. Kịch bản lô **không** dùng `ketLuan` hay `tongDiem` bạn ghi: phán quyết được tính lại từ chính file `{{FILE_KET_QUA}}` trên đĩa bằng `npm run d2 -- doi-chieu {{ID}}`, lệnh này còn kiểm schema, `tongDiem` bằng tổng 6 điểm, đủ tiêu chí số 1–6, và kiểm: mọi `canCu`, `diemYeu[].trich`, `doanTraLoi` (khi trả lời được) và `coDo[].trichBai` phải có nguyên văn trong `{{FILE}}` (chỉ bỏ qua khác biệt khoảng trắng; được nối hai đoạn rời bằng ` … `), và điểm tiêu chí 5 khớp số câu hỏi dồn trả lời được. Phiếu không qua các kiểm này bị trả lại để chấm lại một lần.
 
 ## Ràng buộc
 
