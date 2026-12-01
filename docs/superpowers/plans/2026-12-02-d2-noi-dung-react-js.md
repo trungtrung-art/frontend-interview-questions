@@ -1736,9 +1736,9 @@ describe('lienQuanHaiChieu', () => {
 describe('quetNfc', () => {
   it('báo file chưa NFC và ký tự vô hình kèm dòng, bỏ qua .nhap/', () => {
     const d = dir({
-      'cau-hoi/react/a.md': 'dòng một\nxin​chào\n',
+      'cau-hoi/react/a.md': 'dòng một\nxin\u200Bchào\n',
       'tu-vung.yaml': 'Tiếng Việt'.normalize('NFD'),
-      '.nhap/viet-a.md': '﻿bỏ qua',
+      '.nhap/viet-a.md': '\uFEFFbỏ qua',
       'repro/a/run.mjs': 'console.log("ok")\n',
     });
     expect(quetNfc(d)).toEqual({
