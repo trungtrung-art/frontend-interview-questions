@@ -57,6 +57,13 @@ describe('loadBanDo', () => {
     ]);
   });
 
+  it('file không phải .yaml trong ban-do/ là lỗi, không bị bỏ qua', () => {
+    expect(run({ 'react.yml': MUC_REACT, 'ghi-chu.txt': 'x\n' })).toEqual([
+      'ban-do/ghi-chu.txt:1 [ban-do] bản đồ phải đặt tên <mang>.yaml',
+      'ban-do/react.yml:1 [ban-do] bản đồ phải đặt tên <mang>.yaml',
+    ]);
+  });
+
   it('YAML sai cú pháp: báo dòng', () => {
     expect(run({ 'react.yaml': '- id: a\n  tang: [sau\n' })[0]).toMatch(
       /^ban-do\/react\.yaml:\d+ \[ban-do\] YAML không hợp lệ: /,

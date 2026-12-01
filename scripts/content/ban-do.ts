@@ -37,9 +37,15 @@ export function loadBanDo(contentDir: string, areas: Area[]): BanDo {
   const dir = join(contentDir, 'ban-do');
   if (!existsSync(dir)) return { muc, ids, errors };
 
-  const files = readdirSync(dir)
-    .filter((f) => f.endsWith('.yaml'))
+  const names = readdirSync(dir, { withFileTypes: true })
+    .filter((d) => d.isFile())
+    .map((d) => d.name)
     .sort();
+  // Không bỏ qua im lặng file đặt sai tên (vd. react.yml): người viết tưởng bản đồ đã được kiểm.
+  for (const name of names.filter((f) => !f.endsWith('.yaml'))) {
+    errors.push({ file: `ban-do/${name}`, line: 1, rule: RULE, message: 'bản đồ phải đặt tên <mang>.yaml' });
+  }
+  const files = names.filter((f) => f.endsWith('.yaml'));
   for (const name of files) {
     const file = `ban-do/${name}`;
     const mang = name.slice(0, -'.yaml'.length);
