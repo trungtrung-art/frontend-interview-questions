@@ -149,4 +149,29 @@ describe('QuestionPage', () => {
     await user.keyboard(' ');
     expect(screen.queryByRole('heading', { name: 'Cách xử lý' })).toBeNull();
   });
+
+  it('Bẫy và Trả lời mẫu nằm trong Callout; mục có icon nhưng tên không đổi; thanh chấm dính đáy', async () => {
+    const { user } = renderWithApp(<QuestionPage id="fx-01" />);
+    await user.click(await screen.findByRole('button', { name: 'Hiện đáp án' }));
+    expect(screen.getByRole('heading', { name: 'Bẫy: cách sửa hiển nhiên mà sai' }).closest('section')).toHaveAttribute(
+      'data-callout',
+      'bay',
+    );
+    expect(screen.getByRole('heading', { name: 'Trả lời mẫu 60 giây' }).closest('section')).toHaveAttribute(
+      'data-callout',
+      'tra-loi-mau',
+    );
+    const cachXuLy = screen.getByRole('heading', { name: 'Cách xử lý' });
+    expect(cachXuLy.closest('section')).not.toHaveAttribute('data-callout');
+    expect(cachXuLy.parentElement?.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
+    expect(screen.getByRole('group', { name: 'Tự chấm' })).toHaveClass('sticky', 'bottom-0');
+    expect(screen.getByRole('button', { name: 'Chắc' })).toHaveAccessibleDescription('sau 7 ngày');
+  });
+
+  it('hàng chip trên tiêu đề: mảng (màu nhóm) và tầng', async () => {
+    renderWithApp(<QuestionPage id="fx-01" />);
+    await screen.findByRole('heading', { level: 1, name: 'Gõ vào ô tìm kiếm thấy khựng' });
+    expect(screen.getByText('Hiệu năng')).toHaveClass('bg-nhom-loi-nhat', 'text-nhom-loi-dam');
+    expect(screen.getByText('Sâu')).toHaveClass('bg-thuong-hieu-nhat');
+  });
 });

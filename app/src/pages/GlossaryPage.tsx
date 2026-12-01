@@ -130,7 +130,7 @@ function Flashcards() {
               </p>
             )}
           </div>
-          <GradeButtons onGrade={grade} />
+          <GradeButtons onGrade={grade} cu={theTuVung[g.term]} />
         </>
       ) : (
         <p>

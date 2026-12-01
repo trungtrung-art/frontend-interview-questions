@@ -35,3 +35,14 @@ test('hệ thống đổi sáng → tối khi đang xem câu: sơ đồ được
   await expect(page.locator('.mermaid-svg[data-toi="false"]')).toHaveCount(0);
   await expect(page.locator('.mermaid-error')).toHaveCount(0);
 });
+
+test('thanh chấm điểm dính đáy màn hình khi cuộn lên đầu câu', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 560 });
+  await page.goto('/#/cau/fx-01');
+  await page.getByRole('button', { name: 'Hiện đáp án' }).click();
+  const cham = page.getByRole('group', { name: 'Tự chấm' });
+  await expect(cham).toBeVisible();
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(cham).toBeInViewport();
+  expect(await cham.evaluate((el) => getComputedStyle(el).position)).toBe('sticky');
+});
