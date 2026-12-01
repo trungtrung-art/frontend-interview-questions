@@ -73,7 +73,7 @@ export function TodayPage() {
                       <AreaIcon mang={a.id} className="size-5" />
                     </span>
                     <a
-                      className="min-w-0 flex-1 font-bold text-chu hover:text-thuong-hieu"
+                      className="min-w-0 flex-1 font-bold text-chu no-underline hover:text-thuong-hieu hover:underline"
                       href={toHash({ name: 'mang', mang: r.mang })}
                     >
                       {ten}
