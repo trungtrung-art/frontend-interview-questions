@@ -35,7 +35,7 @@
   }
   h2 {
     font-size: 1.25rem;
-    font-weight: 700;
+    font-weight: 800;
     line-height: 1.35;
   }
   mark {
@@ -72,14 +72,14 @@
     text-underline-offset: 2px;
   }
   .prose strong {
-    font-weight: 700;
+    font-weight: 800;
   }
   .prose em {
     font-style: italic;
   }
   .prose h3 {
     font-size: 1.05em;
-    font-weight: 700;
+    font-weight: 800;
   }
   .prose code {
     border-radius: var(--radius-sm);
@@ -121,7 +121,7 @@
   }
   .prose th {
     background-color: var(--color-be-mat-2);
-    font-weight: 700;
+    font-weight: 800;
   }
 
   abbr.term {

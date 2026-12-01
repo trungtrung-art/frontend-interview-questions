@@ -200,7 +200,7 @@ export function QuestionPage({ id }: { id: string }) {
               <li key={r.id}>
                 <a
                   href={toHash({ name: 'cau', id: r.id })}
-                  className="flex items-center gap-2 rounded-xl border border-vien/40 px-3 py-2 font-semibold text-chu hover:bg-be-mat-2"
+                  className="flex items-center gap-2 rounded-xl border border-vien/40 px-3 py-2 font-semibold text-chu no-underline hover:bg-be-mat-2 hover:underline"
                 >
                   <AreaIcon mang={r.mang} className="size-4 shrink-0 text-thuong-hieu" />
                   <span dangerouslySetInnerHTML={{ __html: r[lang].tieuDe }} />

@@ -12,7 +12,7 @@ import { cn } from '../ui/cn';
 import { Kbd } from '../ui/Kbd';
 
 const LINK_NAV =
-  'inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-semibold text-chu no-underline transition-colors duration-150 hover:bg-be-mat-2 hover:underline aria-[current=page]:bg-thuong-hieu-nhat aria-[current=page]:text-thuong-hieu';
+  'inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-semibold text-chu no-underline transition-colors duration-150 hover:bg-be-mat-2 hover:underline aria-[current=page]:bg-thuong-hieu-nhat aria-[current=page]:text-thuong-hieu focus-visible:transition-none';
 
 /** Spec D1 mục 6.1: tên app, ô tìm lớn (phím /), Hôm nay · N, Từ vựng, Cài đặt, VI/EN, ô cho D2. */
 export function TopBar({
@@ -130,7 +130,7 @@ export function TopBar({
           Nút là MỘT phần tử cố định, chỉ đổi chữ và tên, nên đổi ngôn ngữ xong focus vẫn ở nút (WCAG 2.4.3).
           `order-*` giữ VI bên trái, EN bên phải.
         */}
-        <div className="inline-flex items-center gap-1 rounded-full border border-vien bg-be-mat-2 p-0.5 text-xs font-bold">
+        <div className="inline-flex items-center gap-1 rounded-full border border-vien bg-be-mat-2 p-0.5 text-xs font-extrabold">
           <Languages aria-hidden="true" className="ml-1.5 size-4 text-chu-phu" />
           <span
             aria-hidden="true"

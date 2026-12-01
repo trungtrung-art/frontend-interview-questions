@@ -62,7 +62,7 @@ export function Sidebar({ open, onNavigate }: { open: boolean; onNavigate?: () =
           <div key={nhom} className="mb-5">
             <p
               id={`nhom-${nhom}`}
-              className="mb-1.5 flex items-center gap-2 px-2 text-xs font-bold tracking-wide text-chu-phu uppercase"
+              className="mb-1.5 flex items-center gap-2 px-2 text-xs font-extrabold tracking-wide text-chu-phu uppercase"
             >
               <span aria-hidden="true" className={cn('size-2 rounded-full', LOP_NHOM[nhom].cham)} />
               {tr(`nhom.${nhom}` as const)}
