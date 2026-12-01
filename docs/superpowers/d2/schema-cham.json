@@ -37,6 +37,28 @@
               "minLength": 1
             }
           },
+          "diemYeu": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "properties": {
+                "trich": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "giaiThich": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "trich",
+                "giaiThich"
+              ],
+              "additionalProperties": false
+            }
+          },
           "lyDo": {
             "type": "string"
           }
@@ -46,6 +68,7 @@
           "ten",
           "diem",
           "canCu",
+          "diemYeu",
           "lyDo"
         ],
         "additionalProperties": false

@@ -55,6 +55,50 @@ describe('prompt 4 vai', () => {
     expect(text).toContain('npm run kiem-cau -- "{{FILE}}" "{{FILE_NHAP_TU_VUNG}}"');
   });
 
+  it('phiên bản hiện hành tính tại {{NGAY}} ở vai tìm, viết, kiểm', () => {
+    for (const f of ['prompt-tim.md', 'prompt-viet.md', 'prompt-kiem.md']) {
+      const text = doc(f);
+      expect(text, f).toContain('bản ổn định mới nhất tại {{NGAY}}');
+      expect(text, f).toContain('dòng Active LTS tại {{NGAY}}, ghi số phiên bản');
+      expect(text, f).toContain('ấn bản ECMA-262 đã phát hành');
+      expect(text, f).toContain('phải ghi rõ là draft');
+    }
+  });
+
+  it('trích dẫn nguồn: WebFetch xin nguyên văn và đối chiếu lại bằng curl', () => {
+    for (const f of ['prompt-tim.md', 'prompt-viet.md', 'prompt-kiem.md']) {
+      expect(doc(f), f).toContain('"trích nguyên văn đoạn chứa …"');
+      expect(doc(f), f).toContain('curl -sL "<url>"');
+    }
+    const kiem = doc('prompt-kiem.md');
+    expect(kiem).toContain('trích chỉ đỡ một ý thì không được `DAT`');
+    expect(kiem).toContain('React may throw away the cached value if there is a specific reason to do that.');
+    expect(kiem).toContain('Xác nhận điều kiện thoát 1');
+    expect(kiem).toContain('So từng mục `##` của bản VI với mục tương ứng của bản EN');
+  });
+
+  it('độ dài trả lời mẫu: vai viết và nhà tuyển dụng dùng cùng ngưỡng 150 từ', () => {
+    expect(doc('prompt-viet.md')).toContain('120–150 từ ở bản EN');
+    const ntd = doc('prompt-nha-tuyen-dung.md');
+    for (const s of ['**Không quá 150 từ** mới được 4', '151–170 từ tối đa 3', 'trên 170 từ tối đa 2']) expect(ntd).toContain(s);
+  });
+
+  it('vai viết liệt kê đủ đơn vị của quy tắc con số', () => {
+    const src = readFileSync(new URL('../content/rules/numbers.ts', import.meta.url), 'utf8');
+    const nhom = /\(\?:([^)]*)\)\(\?!/.exec(src)![1];
+    const donVi = nhom.split('|').map((u) => u.replace(/s\?$/, '').replace(/\\/g, ''));
+    const text = doc('prompt-viet.md');
+    for (const u of donVi) expect(text, u).toContain(u);
+  });
+
+  it('ví dụ phiếu chấm là một bài trượt, tổng điểm khớp, mỗi tiêu chí có điểm yếu', () => {
+    const viDu = /## Định dạng đầu ra[\s\S]*?```json\n([\s\S]*?)\n```/.exec(doc('prompt-nha-tuyen-dung.md'))![1];
+    const c = JSON.parse(viDu) as { tieuChi: { diem: number; diemYeu: unknown[] }[]; tongDiem: number; ketLuan: string };
+    expect(c.ketLuan).toBe('TRUOT');
+    expect(c.tongDiem).toBe(c.tieuChi.reduce((a, t) => a + t.diem, 0));
+    for (const t of c.tieuChi) expect(t.diemYeu.length).toBeGreaterThan(0);
+  });
+
   it('nhà tuyển dụng: ngưỡng đạt 20/24, không tiêu chí dưới 3, 4 cờ đỏ', () => {
     const text = doc('prompt-nha-tuyen-dung.md');
     expect(text).toContain('`tongDiem` ≥ 20');

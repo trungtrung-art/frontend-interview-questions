@@ -18,19 +18,19 @@ Repo: `d:\Data\Tài liệu ôn tập\frontend-interview-questions`. Hôm nay là
 
 {{CAU_DA_CO}}
 
-- Nhóm chủ đề gợi ý (được thêm, gộp, đổi tên; mỗi nhóm có ít nhất 1 mục, nhóm quan trọng có 3–4 mục):
+- Nhóm chủ đề gợi ý (được thêm, gộp, đổi tên; mỗi nhóm có ít nhất 1 mục, nhóm quan trọng có 3–4 mục, không nhóm nào vượt 25% số mục):
 
 {{NHOM_GOI_Y}}
 
 ## Việc phải làm
 
 1. Đọc `docs/superpowers/specs/2026-12-02-d2-noi-dung-react-js-design.md` mục 1–4 và `content/mang.yaml` để hiểu phạm vi.
-2. Với từng nhóm, liệt kê các tình huống production mà Senior phải xử lý được. Mỗi tình huống phải buộc người trả lời **chẩn đoán, đánh đổi hoặc thiết kế**. Loại bỏ câu chỉ cần học thuộc định nghĩa.
-3. Với **mỗi** mục, tìm ít nhất một **dấu vết kiểm được** chứng minh chủ đề có thật ở tầm Senior. Dấu vết hợp lệ:
+2. Với từng nhóm, liệt kê các tình huống production mà Senior phải xử lý được. Mỗi tình huống phải buộc người trả lời **chẩn đoán, đánh đổi hoặc thiết kế**. Loại bỏ câu chỉ cần học thuộc định nghĩa. Phép thử: trả lời được bằng một đoạn trích tài liệu mà không cần đo hay chọn thì loại.
+3. Với **mỗi** mục, tìm **dấu vết kiểm được** chứng minh chủ đề có thật ở tầm Senior. Mỗi mục có ít nhất một dấu vết là tài liệu chính thức, issue hoặc changelog, và `ghi-chu` của dấu vết đó chứa một câu trích nguyên văn từ trang. Dấu vết hợp lệ:
    - đề hoặc bài chia sẻ phỏng vấn công khai (blog kỹ thuật của công ty, bài viết có tác giả, repo câu hỏi phỏng vấn có uy tín);
    - issue, changelog, RFC hoặc postmortem của React, Node, V8, TypeScript, trình duyệt;
    - tài liệu chính thức cảnh báo về chính lỗi đó (react.dev, nodejs.org, developer.mozilla.org, tc39.es, typescriptlang.org, v8.dev, web.dev).
-4. **Mở từng URL bằng WebFetch trước khi ghi vào file.** Chỉ ghi URL bạn đã mở được và thấy trang nói đúng điều bạn ghi trong `ghi-chu`. **Cấm bịa link, cấm đoán URL, cấm ghép anchor `#…` chưa thấy trên trang.** Không tìm được dấu vết thì ghi `loai: chua-kiem` kèm lý do trong `ghi-chu`. Người dùng sẽ quyết có giữ mục đó hay không.
+4. **Mở từng URL bằng WebFetch trước khi ghi vào file**, gọi WebFetch với yêu cầu "trích nguyên văn đoạn chứa …" (WebFetch có thể tóm tắt thay vì trả nguyên văn). Mọi câu trích trong `ghi-chu` phải được đối chiếu bằng `curl -sL "<url>" | sed 's/<[^>]*>//g' | grep -F "<một đoạn liền của câu trích>"`; không tìm thấy nguyên văn thì không dùng câu trích đó. Chỉ ghi URL bạn đã mở được và thấy trang nói đúng điều bạn ghi trong `ghi-chu`. **Cấm bịa link, cấm đoán URL, cấm ghép anchor `#…` chưa thấy trên trang.** Không tìm được dấu vết tài liệu chính thức, issue hay changelog thì ghi `loai: chua-kiem` kèm lý do trong `ghi-chu`. Người dùng sẽ quyết có giữ mục đó hay không.
 5. Đặt id theo dạng `{{TIEN_TO_ID}}-NN` (hai chữ số, bắt đầu từ `{{TIEN_TO_ID}}-01`), duy nhất, không trùng id trong danh sách câu đã có.
 6. Sắp mục theo thứ tự nên viết: nền tảng trước, mục dựa trên mục khác sau. Lô 1 là 10 mục đầu, lô 2 là 10 mục tiếp, lô 3 là phần còn lại.
 7. Ghi `lien-quan` cho các mục có quan hệ thật (một mục là tiền đề hoặc là hướng đào sâu của mục kia). Chỉ dùng id có trong bản đồ này, trong các bản đồ đã có ở `content/ban-do/`, hoặc trong danh sách câu đã có.
@@ -64,7 +64,7 @@ Quy tắc (build kiểm, lỗi là dừng):
 ## Ràng buộc
 
 - `tinh-huong` là **gợi ý**: không viết như giai thoại có thật ("ở công ty tôi…"), không đưa số liệu như thể đã đo.
-- Phiên bản hiện hành: React 19, Node bản LTS đang được hỗ trợ (xem https://nodejs.org/en/about/previous-releases), ECMAScript và TypeScript bản mới nhất. Không chọn chủ đề chỉ còn đúng với API đã deprecated (ví dụ class lifecycle `componentWillMount`, `ReactDOM.render`), trừ khi chính tình huống là chuyện nâng cấp khỏi API cũ.
+- Phiên bản hiện hành: React: bản ổn định mới nhất tại {{NGAY}}; Node: dòng Active LTS tại {{NGAY}}, ghi số phiên bản (https://nodejs.org/en/about/previous-releases); ECMAScript: ấn bản ECMA-262 đã phát hành — tính năng chỉ có trong draft phải ghi rõ là draft; TypeScript: bản ổn định mới nhất tại {{NGAY}}, ghi số phiên bản. Không chọn chủ đề chỉ còn đúng với API đã deprecated (ví dụ class lifecycle `componentWillMount`, `ReactDOM.render`), trừ khi chính tình huống là chuyện nâng cấp khỏi API cũ.
 - Văn bản tiếng Việt chuẩn Unicode NFC, không có ký tự vô hình (U+200B–U+200F, U+202A–U+202E, U+2060–U+2064, U+FEFF, U+00AD). Không có HTML thô.
 - Ghi file bằng công cụ Write/Edit, không dùng heredoc hay `echo` trong shell. Ghi xong chạy `npm run d2 -- quet-nfc`; lệnh phải in `✓`.
 - Chỉ được tạo hoặc sửa đúng file `{{FILE_BAN_DO}}`. Không sửa file khác. **Không** `git add`, `git commit`, `git push`. Không cài gói.
