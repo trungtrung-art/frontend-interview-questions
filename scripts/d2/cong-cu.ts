@@ -2,9 +2,9 @@ import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from '
 import { join } from 'node:path';
 import { isMap, isScalar, isSeq, parse, parseDocument, type Document } from 'yaml';
 import { listQuestionFiles } from '../content/build';
+import { TrangThaiBanDoSchema } from '../content/schemas';
 
-const TRANG_THAI = ['cho-viet', 'dang-viet', 'xong', 'bo'] as const;
-export type TrangThai = (typeof TRANG_THAI)[number];
+const TRANG_THAI: readonly string[] = TrangThaiBanDoSchema.options;
 
 /**
  * Đổi `trang-thai` của các mục trong content/ban-do/<mang>.yaml. Trả về số mục đã đổi.
@@ -12,9 +12,10 @@ export type TrangThai = (typeof TRANG_THAI)[number];
  * trước comment) mà chỉ thay đúng đoạn văn bản của giá trị cũ theo `range` của nút, nên phần còn lại giữ nguyên từng byte.
  */
 export function doiTrangThai(contentDir: string, trangThai: string, mang: string, ids: string[]): number {
-  if (!(TRANG_THAI as readonly string[]).includes(trangThai)) throw new Error(`trang-thai phải là một trong: ${TRANG_THAI.join(', ')}`);
+  if (!TRANG_THAI.includes(trangThai)) throw new Error(`trang-thai phải là một trong: ${TRANG_THAI.join(', ')}`);
   if (ids.length === 0) throw new Error('Thiếu id');
   const file = join(contentDir, 'ban-do', `${mang}.yaml`);
+  if (!existsSync(file)) throw new Error(`Không có ban-do/${mang}.yaml`);
   const text = readFileSync(file, 'utf8');
   const doc: Document = parseDocument(text);
   if (doc.errors.length) throw new Error(`ban-do/${mang}.yaml không đọc được: ${doc.errors[0].message}`);
@@ -31,7 +32,7 @@ export function doiTrangThai(contentDir: string, trangThai: string, mang: string
   let moi = text;
   for (const [dau, cuoi] of doan.sort((a, b) => b[0] - a[0])) moi = moi.slice(0, dau) + trangThai + moi.slice(cuoi);
   writeFileSync(file, moi);
-  return ids.length;
+  return doan.length;
 }
 
 const RE_LIEN_QUAN = /^lien-quan: \[(.*)\]$/m;
@@ -79,7 +80,9 @@ export function lienQuanHaiChieu(contentDir: string): { daSua: string[]; suaTay:
       .split(',')
       .map((s) => s.trim())
       .filter(Boolean);
-    const moi = [...ds].filter((x) => !cu.includes(x)).sort();
+    // So id đã bỏ dấu nháy (`["a", 'b']` là YAML hợp lệ) để không thêm trùng; giữ nguyên cách viết của id cũ khi ghi.
+    const daCo = new Set(cu.map((s) => s.replace(/^(["'])(.*)\1$/, '$2')));
+    const moi = [...ds].filter((x) => !daCo.has(x)).sort();
     if (moi.length === 0) continue;
     writeFileSync(path, text.replace(RE_LIEN_QUAN, `lien-quan: [${[...cu, ...moi].join(', ')}]`));
     daSua.push(`${file}: thêm ${moi.join(', ')}`);
@@ -87,7 +90,13 @@ export function lienQuanHaiChieu(contentDir: string): { daSua: string[]; suaTay:
   return { daSua, suaTay };
 }
 
-const VO_HINH = /[\u00AD\u200B-\u200F\u202A-\u202E\u2060-\u2064\uFEFF]/g;
+const VO_HINH = /[\u00AD\u200B-\u200F\u202A-\u202E\u2060-\u2064\uFEFF]/gu;
+/**
+ * U+200D (ZWJ) là một phần hợp lệ của emoji ghép (gia đình, cờ cầu vồng): nối hai ký tự Extended_Pictographic, ký tự trước có thể
+ * kèm U+FE0F hoặc dấu màu da U+1F3FB–1F3FF. Chỉ khi nằm giữa hai emoji như vậy thì không báo; ở chỗ khác ZWJ vẫn là ký tự vô hình lạc.
+ */
+const ZWJ_EMOJI_TRUOC = /\p{Extended_Pictographic}[\uFE0F\u{1F3FB}-\u{1F3FF}]?$/u;
+const ZWJ_EMOJI_SAU = /^\p{Extended_Pictographic}/u;
 
 /**
  * Quét content/ (trừ .nhap/): BOM, xuống dòng CRLF, dòng chưa chuẩn hóa NFC và ký tự vô hình.
@@ -97,7 +106,7 @@ export function quetNfc(contentDir: string): { soFile: number; loi: string[] } {
   const loi: string[] = [];
   const files = (readdirSync(contentDir, { recursive: true }) as string[])
     .map((f) => f.split('\\').join('/'))
-    .filter((f) => !f.startsWith('.nhap/') && /\.(md|ya?ml|mjs|js|html|json)$/.test(f) && statSync(join(contentDir, f)).isFile())
+    .filter((f) => !f.startsWith('.nhap/') && /\.(md|ya?ml|mjs|cjs|js|jsx|ts|tsx|css|html|json|txt|svg)$/.test(f) && statSync(join(contentDir, f)).isFile())
     .sort();
   for (const f of files) {
     let text = readFileSync(join(contentDir, f), 'utf8');
@@ -111,6 +120,7 @@ export function quetNfc(contentDir: string): { soFile: number; loi: string[] } {
     dongs.forEach((dong, i) => {
       if (dong !== dong.normalize('NFC')) loi.push(`${f}:${i + 1}: chưa chuẩn hóa NFC`);
       for (const m of dong.matchAll(VO_HINH)) {
+        if (m[0] === '\u200D' && ZWJ_EMOJI_TRUOC.test(dong.slice(0, m.index)) && ZWJ_EMOJI_SAU.test(dong.slice(m.index + 1))) continue;
         loi.push(`${f}:${i + 1}:${m.index + 1}: ký tự vô hình U+${m[0].codePointAt(0)!.toString(16).toUpperCase().padStart(4, '0')}`);
       }
     });

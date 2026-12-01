@@ -38,6 +38,23 @@ describe('doiTrangThai', () => {
     );
   });
 
+  it('trả số mục thực sự đổi; id trùng trong đối số chỉ đếm một lần', () => {
+    const d = dir({ 'ban-do/react.yaml': MUC('react-01', '[]') + MUC('react-02', '[]') });
+    expect(doiTrangThai(d, 'xong', 'react', ['react-01', 'react-01'])).toBe(1);
+  });
+
+  it('id xuất hiện như chuỗi ở mục khác thì không đổi nhầm mục đó', () => {
+    const goc1 = MUC('react-01', '[react-02]').replace('tinh-huong: "x"', 'tinh-huong: "react-02"');
+    const d = dir({ 'ban-do/react.yaml': goc1 + MUC('react-02', '[react-01]') });
+    expect(doiTrangThai(d, 'xong', 'react', ['react-02'])).toBe(1);
+    expect(readFileSync(join(d, 'ban-do/react.yaml'), 'utf8')).toBe(goc1 + MUC('react-02', '[react-01]', 'xong'));
+  });
+
+  it('mảng không có bản đồ: báo rõ, không ném ENOENT thô', () => {
+    const d = dir({ 'ban-do/react.yaml': MUC('react-01', '[]') });
+    expect(() => doiTrangThai(d, 'xong', 'reac', ['react-01'])).toThrow('Không có ban-do/reac.yaml');
+  });
+
   it('id không có, trạng thái sai, thiếu id: báo lỗi và không ghi', () => {
     const goc = MUC('react-01', '[]');
     const d = dir({ 'ban-do/react.yaml': goc });
@@ -62,6 +79,17 @@ describe('lienQuanHaiChieu', () => {
     expect(readFileSync(join(d, 'cau-hoi/react/react-01.md'), 'utf8')).toBe(CAU('react-01', '[react-02]'));
     expect(readFileSync(join(d, 'cau-hoi/react/react-02.md'), 'utf8')).toBe(CAU('react-02', '[perf-03, react-01]'));
     expect(lienQuanHaiChieu(d)).toEqual({ daSua: [], suaTay: [] });
+  });
+
+  it('id có dấu nháy trong lien-quan coi như đã có, không thêm trùng', () => {
+    const goc2 = CAU('react-02', `["perf-03", 'react-01']`);
+    const d = dir({
+      'ban-do/react.yaml': MUC('react-01', '[react-02]', 'xong') + MUC('react-02', '[]', 'xong'),
+      'cau-hoi/react/react-01.md': CAU('react-01', '["react-02"]'),
+      'cau-hoi/react/react-02.md': goc2,
+    });
+    expect(lienQuanHaiChieu(d)).toEqual({ daSua: [], suaTay: [] });
+    expect(readFileSync(join(d, 'cau-hoi/react/react-02.md'), 'utf8')).toBe(goc2);
   });
 
   it('lien-quan viết nhiều dòng thì báo sửa tay', () => {
@@ -92,6 +120,27 @@ describe('quetNfc', () => {
         'tu-vung.yaml:2: chưa chuẩn hóa NFC',
       ],
     });
+  });
+
+  it('quét cả .css .ts .tsx .jsx .txt .svg', () => {
+    const d = dir({
+      'repro/a/style.css': 'a {}\nb { color: red;\u200B }\n',
+      'repro/a/x.ts': 'ok\n',
+      'repro/a/x.tsx': 'ok\n',
+      'repro/a/x.jsx': 'ok\n',
+      'repro/a/x.txt': 'ok\n',
+      'repro/a/x.svg': '<svg/>\n',
+      'repro/a/x.png': '\u200B',
+    });
+    expect(quetNfc(d)).toEqual({ soFile: 6, loi: ['repro/a/style.css:2:16: ký tự vô hình U+200B'] });
+  });
+
+  it('U+200D giữa hai emoji là ZWJ hợp lệ; ở chỗ khác thì báo', () => {
+    const d = dir({
+      'a.md': 'gia đình \u{1F468}\u200D\u{1F469}\u200D\u{1F467}, cờ \u{1F3F3}\uFE0F\u200D\u{1F308}\n',
+      'b.md': 'ab\u200Dc\n\u{1F468}\u200D\n',
+    });
+    expect(quetNfc(d).loi).toEqual(['b.md:1:3: ký tự vô hình U+200D', 'b.md:2:3: ký tự vô hình U+200D']);
   });
 
   it('nội dung thật của repo sạch', () => {
