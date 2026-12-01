@@ -22,6 +22,8 @@
 - **GradeButton hiện khoảng ôn lại.** Test hiện có tìm nút theo tên `'Chắc'`. Khoảng ôn lại ("sau 7 ngày") nằm trong nút với `aria-hidden`, nút trỏ tới nó bằng `aria-describedby`. Tên nút giữ nguyên.
 - **Nút trên nền màu.** `Button` có thêm biến thể `tren-mau` (nền bề mặt, chữ thương hiệu) cho nút "Bắt đầu ôn" trên thẻ hero gradient. Không có `tailwind-merge`, nên không thể ghi đè màu nền bằng `className`.
 - **Điểm ngắt.** Ngăn kéo dùng `max-md:` của Tailwind (`width < 48rem`). CSS cũ dùng `max-width: 48rem` (gồm cả đúng 48rem). Lệch 1px ở đúng 768px, chấp nhận được.
+- **Thẻ hero trang Hôm nay.** Theo mockup đã duyệt, tiêu đề là "N câu hôm nay" (câu mới + câu ôn lại), dòng phụ "X câu mới · Y câu ôn lại". Bỏ dòng "N câu chưa học · Học câu mới" vì trùng. "Bắt đầu ôn" tới câu đến hạn đầu tiên, nếu không có thì câu mới đầu tiên. Vì vậy đã sửa assertion của test cũ trong `TodayPage.test.tsx` (test "chưa ôn gì…", dòng `'2 câu đến hạn'`) và `app/e2e/study.spec.ts` (dòng "câu chưa học"), ngoài danh sách mục 7 của spec. Commit 6f1ce55.
+- **Huy hiệu "Hôm nay · N" dùng tổng câu hôm nay.** Spec mục 6.1 ghi "số câu đến hạn". Huy hiệu ở thanh trên dùng cùng con số tổng với thẻ hero (câu mới + câu ôn lại, tính bằng `demHomNay`), để hai số luôn khớp như mockup. Phần mô tả qua `aria-describedby` vì thế ghi "N câu hôm nay".
 
 ---
 
