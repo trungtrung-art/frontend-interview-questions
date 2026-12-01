@@ -90,4 +90,20 @@ describe('GlossaryPage', () => {
     expect(await screen.findByText('Chưa có thuật ngữ nào.')).toBeInTheDocument();
     expect(screen.queryByText('Hết thẻ cần ôn hôm nay.')).toBeNull();
   });
+
+  it('flashcard: hiện "Thẻ i / n"; sau khi lật, nút chấm có khoảng ôn lại', async () => {
+    const { user } = renderWithApp(<GlossaryPage flashcard />);
+    expect(await screen.findByText('Thẻ 1 / 2')).toBeInTheDocument();
+    await user.keyboard(' ');
+    expect(screen.getByRole('button', { name: 'Chắc' })).toHaveAccessibleDescription('sau 7 ngày');
+  });
+
+  it('hai chế độ là liên kết dạng viên thuốc, giữ aria-current', async () => {
+    renderWithApp(<GlossaryPage flashcard />);
+    const nav = await screen.findByRole('navigation', { name: 'Chế độ xem từ vựng' });
+    expect(nav).toContainElement(screen.getByRole('link', { name: 'Flashcard' }));
+    expect(screen.getByRole('link', { name: 'Flashcard' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: 'Danh sách' })).not.toHaveAttribute('aria-current');
+    expect(screen.getByRole('link', { name: 'Flashcard' })).toHaveClass('rounded-full');
+  });
 });
