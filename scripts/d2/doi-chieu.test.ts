@@ -88,7 +88,7 @@ const phieu = (diem: number[], o: Record<string, unknown> = {}) => {
 describe('coTrongBai', () => {
   it('khớp khi chỉ khác khoảng trắng hoặc xuống dòng', () => {
     expect(coTrongBai('và [[React]] có thể bỏ giá trị đã nhớ {e1}.', BAI)).toBe(true);
-    expect(coTrongBai('  Giả sử   danh sách ', BAI)).toBe(true);
+    expect(coTrongBai('  Giả sử   danh sách có hàng ', BAI)).toBe(true);
   });
 
   it('nối hai đoạn rời bằng …: tối đa 2 đoạn, mỗi đoạn ≥ 20 ký tự và có trong bài', () => {
@@ -110,7 +110,27 @@ describe('coTrongBai', () => {
   });
 
   it('so sau khi chuẩn hóa NFC', () => {
-    expect(coTrongBai('Giả sử'.normalize('NFD'), BAI)).toBe(true);
+    expect(coTrongBai('Giả sử danh sách có hàng'.normalize('NFD'), BAI)).toBe(true);
+  });
+});
+
+describe('coTrongBai: trích ngắn', () => {
+  it('mọi trích phải ≥ 20 ký tự, trừ khi bằng nguyên một câu của bài', () => {
+    expect(coTrongBai('đã nhớ {e1}.', BAI)).toBe(false);
+    expect(coTrongBai('rows {e2}.', BAI)).toBe(false);
+    expect(coTrongBai('giá trị đã nhớ {e1}.', BAI)).toBe(true);
+    expect(coTrongBai('Tiêu đề', BAI)).toBe(true);
+    expect(coTrongBai('Scenario', BAI)).toBe(true);
+  });
+});
+
+describe('câu trong bài có sẵn dấu …', () => {
+  const BAI3 = ['---', 'id: x', '---', '', ':::vi', '# T', 'Mỗi dòng dạng `data: …` rồi tới một dòng trống để kết thúc message {e1}.', ':::', '', ':::bang-chung', '- id: e1', '  loai: chua-kiem', '  ghi-chu: x', ':::', ''].join(String.fromCharCode(10));
+  it('trích nguyên câu có … vẫn hợp lệ và phủ được câu', () => {
+    const cau = 'Mỗi dòng dạng `data: …` rồi tới một dòng trống để kết thúc message {e1}.';
+    expect(coTrongBai(cau, BAI3)).toBe(true);
+    const k = { bangChungDaKiem: [{ id: 'e1', loai: 'chua-kiem', trich: 'x' }], khangDinh: [{ stt: 1, ngonNgu: 'vi', trichBai: cau, bangChung: 'e1', doiUng: 0, ketQua: 'DAT', trichNguon: '' }] };
+    expect(doiChieuKiem(BAI3, k)).toEqual([]);
   });
 });
 
@@ -169,9 +189,20 @@ describe('doiChieuKiem', () => {
     ]);
   });
 
-  it('trích ngắn hơn 20 ký tự chỉ phủ được câu nếu là cả câu', () => {
+  it('đoạn trích phủ câu phải ≥ 60% độ dài câu (hoặc là nguyên câu)', () => {
+    // Câu en dòng 17 dài 44 ký tự: 30 ký tự (68%) phủ được, 20 ký tự (45%) không.
+    expect(doiChieuKiem(BAI, kiem({ khangDinh: kdSua(2, { trichBai: 'Suppose the list has thousands' }) }))).toEqual([]);
+    expect(doiChieuKiem(BAI, kiem({ khangDinh: kdSua(2, { trichBai: 'Suppose the list has' }) }))).toEqual([
+      'câu có bằng chứng chưa được khẳng định nào phủ (en, dòng 17): "Suppose the list has thousands of rows {e2}."',
+    ]);
+  });
+
+  it('trích ngắn hơn 20 ký tự (không phải nguyên câu) vừa không hợp lệ vừa không phủ câu', () => {
     const loi = doiChieuKiem(BAI, kiem({ khangDinh: kdSua(0, { trichBai: 'Giả sử' }) }));
-    expect(loi).toEqual(['câu có bằng chứng chưa được khẳng định nào phủ (vi, dòng 9): "Giả sử danh sách có hàng nghìn dòng {e2}."']);
+    expect(loi).toEqual([
+      'khangDinh 1: trichBai không có nguyên văn trong bài',
+      'câu có bằng chứng chưa được khẳng định nào phủ (vi, dòng 9): "Giả sử danh sách có hàng nghìn dòng {e2}."',
+    ]);
   });
 
   it('doiUng phải trỏ tới khẳng định có thật ở ngôn ngữ kia', () => {
@@ -271,6 +302,24 @@ describe('phanQuyet: ngưỡng đạt chỉ định nghĩa ở đây', () => {
     expect(phanQuyet(BAI, kiem({ vong: 3 }), phieu([4, 4, 3, 3, 3, 3])).loi.kiem[0]).toContain('vong');
   });
 
+  it('trích nguồn phải có trên trang đã tải; trang chưa tải được thì ghi vào tomTat để kiểm tay', () => {
+    const trang = new Map([['e1', 'Đầu trang. You should only rely on useMemo as a performance optimization. Cuối trang.']]);
+    expect(phanQuyet(BAI, kiem(), phieu([4, 4, 3, 3, 3, 3]), { trang })).toMatchObject({ kiemDat: true, loi: { kiem: [] } });
+    const bia = phanQuyet(BAI, kiem({ khangDinh: kdSua(1, { trichNguon: 'React always caches every value forever.' }) }), phieu([4, 4, 3, 3, 3, 3]), { trang });
+    expect(bia.kiemDat).toBe(false);
+    expect(bia.loi.kiem).toEqual(['khangDinh 2: trích nguồn không có trên trang đã tải (e1): "React always caches every value forever."']);
+    // Nháy cong, dash trong trích được chuẩn hóa giống trang.
+    const C = (n: number) => String.fromCharCode(n);
+    const trang2 = new Map([['e1', "React's cache - kept " + 'x'.repeat(10)]]);
+    const cong = kiem({ khangDinh: kdSua(1, { trichNguon: `React${C(0x2019)}s cache ${C(0x2014)} kept` }) });
+    expect(phanQuyet(BAI, cong, phieu([4, 4, 3, 3, 3, 3]), { trang: trang2 }).loi.kiem).toEqual([]);
+    // Không có trang tải được: không trượt, nhưng tomTat ghi rõ.
+    const p = phanQuyet(BAI, kiem({ khangDinh: kdSua(1, { trichNguon: 'React always caches every value forever.' }) }), phieu([4, 4, 3, 3, 3, 3]));
+    expect(p.kiemDat).toBe(true);
+    expect(p.tomTatKiem).toContain('không kiểm được tự động: e1');
+    expect(phanQuyet(BAI, kiem(), phieu([4, 4, 3, 3, 3, 3]), { trang }).tomTatKiem).not.toContain('không kiểm được tự động');
+  });
+
   it('có vòng và id mong đợi: báo cáo vòng khác là "báo cáo cũ", id khác là "sai câu"', () => {
     const p = phanQuyet(BAI, kiem({ vong: 0 }), phieu([4, 4, 3, 3, 3, 3], { id: 'react-02', vong: 1 }), { id: 'react-01', vong: 1 });
     expect(p.loi.kiem).toEqual(['báo cáo cũ: vong 0 nhưng đang ở vòng 1']);
@@ -333,6 +382,18 @@ describe('doiChieu (đọc đĩa)', () => {
     expect(outCham).not.toContain(MARK_KIEM);
     for (const s of ['kiemDat', 'tomTatKiem', 'khẳng định', 'khangDinh']) expect(outCham).not.toContain(s);
     expect(doiChieuVai(dir, 'react-01', 'kiem')).toMatchObject({ vai: 'kiem', dat: false });
+  });
+
+  it('đọc trang đã tải ở .nhap/nguon/<id>/ để kiểm trích nguồn (cả bản --vai kiem)', () => {
+    const dir = taoContent();
+    const thuMuc = join(dir, '.nhap', 'nguon', 'react-01');
+    mkdirSync(thuMuc, { recursive: true });
+    writeFileSync(join(thuMuc, 'e1.txt'), 'Trang khác hẳn, không có câu được trích. '.repeat(20));
+    writeFileSync(join(thuMuc, '_ket-qua.json'), JSON.stringify({ e1: { ok: true, url: 'https://react.dev/reference/react/useMemo', kyTu: 800 } }));
+    writeFileSync(join(dir, '.nhap', 'kiem-react-01.json'), JSON.stringify(kiem()));
+    const loi = 'khangDinh 2: trích nguồn không có trên trang đã tải (e1): "You should only rely on useMemo as a performance optimization."';
+    expect(doiChieu(dir, 'react-01').loi.kiem).toEqual([loi]);
+    expect(doiChieuVai(dir, 'react-01', 'kiem').loi).toEqual([loi]);
   });
 
   it('--vai không cần file của vai kia tồn tại', () => {

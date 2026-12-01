@@ -76,12 +76,18 @@ const SCHEMA_DOI_CHIEU = {
   additionalProperties: false,
 }
 
-function giaoDoiChieu(id, vong) {
+/** taiTruoc: bài mới của vòng, tải lại trang nguồn trước khi đối chiếu (một lần mỗi vòng). */
+function giaoDoiChieu(id, vong, taiTruoc) {
   return [
     `Repo: ${REPO} (Windows; lệnh shell dùng Bash POSIX).`,
-    'Ở thư mục gốc repo, chạy đúng lệnh sau:',
+    ...(taiTruoc
+      ? [
+          'Ở thư mục gốc repo, chạy lần lượt hai lệnh sau (lệnh đầu tải các trang nguồn của câu về content/.nhap/nguon/, có thể mất vài chục giây; dòng ✗ của nó là bình thường):',
+          `npm run d2 -- tai-nguon ${id}`,
+        ]
+      : ['Ở thư mục gốc repo, chạy đúng lệnh sau:']),
     `npm run d2 -- doi-chieu ${id} --vong ${vong}`,
-    'Lệnh in một dòng JSON ở cuối output (sau hai dòng tiêu đề của npm). Trả về { "dong": "<dòng đó>" }: chép NGUYÊN VĂN dòng JSON, không sửa, không định dạng lại, không tóm tắt.',
+    'Lệnh doi-chieu in một dòng JSON ở cuối output (sau hai dòng tiêu đề của npm). Trả về { "dong": "<dòng đó>" }: chép NGUYÊN VĂN dòng JSON, không sửa, không định dạng lại, không tóm tắt.',
     'Lệnh thoát 1 khi có lỗi đối chiếu; đó là kết quả bình thường, vẫn trả dòng JSON. Không sửa file nào. Không git add/commit/push.',
   ].join('\n')
 }
@@ -145,7 +151,7 @@ async function kiemVaCham(id, vong, viecKiem, viecCham) {
   /** Trả { pq } khi đọc được phán quyết, { chet } khi agent không trả gì, { hong } khi hai lần đều không parse được. */
   const doiChieu = async (lai) => {
     for (const docLai of [false, true]) {
-      const r = await agent(giaoDoiChieu(id, vong), {
+      const r = await agent(giaoDoiChieu(id, vong, !lai && !docLai), {
         label: `Đối chiếu ${id} · vòng ${vong}${lai ? ' · lại' : ''}${docLai ? ' · đọc lại' : ''}`,
         phase: 'Kiểm',
         schema: SCHEMA_DOI_CHIEU,

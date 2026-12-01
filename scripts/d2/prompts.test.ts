@@ -85,6 +85,7 @@ describe('prompt 4 vai', () => {
       for (const m of text.matchAll(/npm run d2 -- doi-chieu \{\{ID\}\}([^`]*)`/g)) expect(m[1], f).toContain(`--vai ${vai}`);
     }
     expect(doc('prompt-kiem.md')).toContain('`curl` mỗi URL **một lần** vào thư mục scratchpad của bạn');
+    expect(doc('prompt-kiem.md')).toContain('npm run d2 -- tai-nguon {{ID}}');
   });
 
   it('độ dài trả lời mẫu: vai viết và nhà tuyển dụng dùng cùng ngưỡng 150 từ', () => {
@@ -252,6 +253,10 @@ describe('kịch bản lô lo.workflow.js', () => {
     expect(prompt('Nhà tuyển dụng react-01 · vòng 0')).toContain('- {{FILE_KET_QUA}} = content/.nhap/cham-react-01.json');
     expect(prompt('Đối chiếu react-01 · vòng 0')).toContain('npm run d2 -- doi-chieu react-01 --vong 0');
     expect(prompt('Đối chiếu react-01 · vòng 0')).not.toContain('--vai');
+    // Bài mới của vòng: tải trang nguồn trước rồi mới đối chiếu.
+    const pDc = prompt('Đối chiếu react-01 · vòng 0');
+    expect(pDc).toContain('npm run d2 -- tai-nguon react-01');
+    expect(pDc.indexOf('tai-nguon react-01')).toBeLessThan(pDc.indexOf('doi-chieu react-01'));
     for (const g of goi.slice(0, 3)) expect(g.prompt, g.label).toContain('- {{NGAY}} = 2026-12-10');
     for (const g of goi) expect(g.opts.schema, g.label).toBeTruthy();
   });
@@ -341,6 +346,8 @@ describe('kịch bản lô lo.workflow.js', () => {
       'Đối chiếu d-01 · vòng 0 · lại',
     ]);
     expect(prompt('Nhà tuyển dụng d-01 · vòng 0 · lại')).toContain('tieuChi 2 canCu[0] không có nguyên văn trong bài');
+    // Bài không đổi giữa hai lượt đối chiếu của cùng vòng: không tải lại trang nguồn.
+    expect(prompt('Đối chiếu d-01 · vòng 0 · lại')).not.toContain('tai-nguon');
   });
 
   it('chấm lại vẫn không hợp lệ thì can-nguoi-quyet ngay, không viết lại', async () => {

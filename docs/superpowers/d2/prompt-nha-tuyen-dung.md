@@ -51,7 +51,7 @@ Repo: `d:\Data\Tài liệu ôn tập\frontend-interview-questions`. Câu: **{{ID
 
 ## Tiêu chí đạt
 
-`ketLuan` là `"DAT"` khi và chỉ khi: `tongDiem` ≥ 20 (trên 24), **không** tiêu chí nào dưới 3, **và** `coDo` rỗng. Còn lại là `"TRUOT"`. `tongDiem` phải bằng tổng 6 điểm. Kịch bản lô **không** dùng `ketLuan` hay `tongDiem` bạn ghi: phán quyết được tính lại từ chính file `{{FILE_KET_QUA}}` trên đĩa bằng `npm run d2 -- doi-chieu`, lệnh này còn kiểm schema, `id` và `vong` đúng câu và vòng hiện tại, `tongDiem` bằng tổng 6 điểm, đủ tiêu chí số 1–6, và kiểm: mọi `canCu`, `diemYeu[].trich`, `doanTraLoi` (khi trả lời được) và `coDo[].trichBai` phải có nguyên văn trong `{{FILE}}` (chỉ bỏ qua khác biệt khoảng trắng; được nối tối đa hai đoạn rời bằng ` … `, mỗi đoạn ≥ 20 ký tự), và điểm tiêu chí 5 khớp số câu hỏi dồn trả lời được. Phiếu không qua các kiểm này bị trả lại để chấm lại một lần.
+`ketLuan` là `"DAT"` khi và chỉ khi: `tongDiem` ≥ 20 (trên 24), **không** tiêu chí nào dưới 3, **và** `coDo` rỗng. Còn lại là `"TRUOT"`. `tongDiem` phải bằng tổng 6 điểm. Kịch bản lô **không** dùng `ketLuan` hay `tongDiem` bạn ghi: phán quyết được tính lại từ chính file `{{FILE_KET_QUA}}` trên đĩa bằng `npm run d2 -- doi-chieu`, lệnh này còn kiểm schema, `id` và `vong` đúng câu và vòng hiện tại, `tongDiem` bằng tổng 6 điểm, đủ tiêu chí số 1–6, và kiểm: mọi `canCu`, `diemYeu[].trich`, `doanTraLoi` (khi trả lời được) và `coDo[].trichBai` phải có nguyên văn trong `{{FILE}}` (chỉ bỏ qua khác biệt khoảng trắng; được nối tối đa hai đoạn rời bằng ` … `; mọi trích ≥ 20 ký tự, trừ khi bằng nguyên một câu hay một tiêu đề), và điểm tiêu chí 5 khớp số câu hỏi dồn trả lời được. Phiếu không qua các kiểm này bị trả lại để chấm lại một lần.
 
 ## Ràng buộc
 

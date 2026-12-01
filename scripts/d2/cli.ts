@@ -2,6 +2,7 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { doiTrangThai, lienQuanHaiChieu, quetNfc } from './cong-cu';
 import { doiChieu, doiChieuVai, parseDoiChieuArgs } from './doi-chieu';
+import { taiNguon } from './tai-nguon';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 // D2_CONTENT_DIR chỉ để thử lệnh trên bản sao content/; mặc định là content/ của repo.
@@ -13,10 +14,17 @@ const USAGE = [
   '  npm run d2 -- quet-nfc                                                 quét NFC, BOM, CRLF và ký tự vô hình trong content/',
   '  npm run d2 -- doi-chieu <id> [--vong N] [--vai kiem|cham]             phán quyết đạt/trượt từ .nhap/kiem-<id>.json, cham-<id>.json và file câu (in một dòng JSON)',
   '                                                                         --vai: chỉ đọc và chỉ in phần của vai đó; --vong: báo cáo vòng khác là báo cáo cũ',
+  '  npm run d2 -- tai-nguon <id>                                           tải url của bằng chứng nguon về content/.nhap/nguon/<id>/ để doi-chieu kiểm trichNguon',
 ].join('\n');
 
-function main(argv: string[]): number {
+async function main(argv: string[]): Promise<number> {
   const [lenh, ...rest] = argv;
+  if (lenh === 'tai-nguon' && rest.length === 1) {
+    const kq = await taiNguon(contentDir, rest[0]);
+    for (const [e, r] of Object.entries(kq)) console.log(r.ok ? `✓ ${e} ${r.url} (${r.kyTu} ký tự)` : `✗ ${e} ${r.url}: ${r.lyDo} (không kiểm được tự động)`);
+    console.log(`✓ Đã ghi content/.nhap/nguon/${rest[0]}/ (${Object.values(kq).filter((r) => r.ok).length}/${Object.keys(kq).length} trang)`);
+    return 0;
+  }
   if (lenh === 'trang-thai') {
     const [trangThai, mang, ...ids] = rest;
     const n = doiTrangThai(contentDir, trangThai ?? '', mang ?? '', ids);
@@ -51,9 +59,12 @@ function main(argv: string[]): number {
   return 1;
 }
 
-try {
-  process.exitCode = main(process.argv.slice(2));
-} catch (e) {
-  console.error(`✗ ${(e as Error).message}`);
-  process.exitCode = 1;
-}
+main(process.argv.slice(2)).then(
+  (code) => {
+    process.exitCode = code;
+  },
+  (e: unknown) => {
+    console.error(`✗ ${(e as Error).message}`);
+    process.exitCode = 1;
+  },
+);

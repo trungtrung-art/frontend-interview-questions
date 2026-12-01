@@ -23,7 +23,8 @@ Khối `:::vi` và `:::en` là văn xuôi. `{eN}` trỏ tới mục `id: eN` tro
 ## Cách lấy trích dẫn nguồn
 
 - Gọi WebFetch với yêu cầu "trích nguyên văn đoạn chứa …" (nêu ý cần tìm). WebFetch có thể tóm tắt thay vì trả nguyên văn, nên kết quả của nó chưa phải trích dẫn.
-- Mọi `trichNguon` lấy từ trang web phải được đối chiếu bằng `curl` rồi tìm chuỗi, sau khi bỏ thẻ HTML nếu cần. `curl` mỗi URL **một lần** vào thư mục scratchpad của bạn (thư mục tạm của phiên, không phải repo), rồi `grep` nhiều lần trên file đó:
+- **Đối chiếu tự động dùng đúng bản tải của `npm run d2 -- tai-nguon {{ID}}`**: lệnh này tải mọi `url` của bằng chứng `nguon` về `content/.nhap/nguon/{{ID}}/<eN>.txt` (đã bỏ HTML, nháy cong thành nháy thẳng, dash thành `-`, gộp khoảng trắng) và ghi `_ket-qua.json`. Nên chạy nó trước rồi `grep -F` trên chính các file đó: mỗi đoạn `trichNguon` của khẳng định `DAT` phải có trong file của bằng chứng tương ứng, nếu không báo cáo bị coi là không hợp lệ ("trích nguồn không có trên trang đã tải"). Trang không tải được hoặc quá ngắn (trang dựng bằng JS) thì không bị trượt, nhưng sẽ được ghi "không kiểm được tự động" để người duyệt kiểm tay; với trang đó hãy tự kiểm bằng `curl` như dưới.
+- Mọi `trichNguon` lấy từ trang web phải được đối chiếu bằng `curl` (hoặc file của `tai-nguon`) rồi tìm chuỗi, sau khi bỏ thẻ HTML nếu cần. `curl` mỗi URL **một lần** vào thư mục scratchpad của bạn (thư mục tạm của phiên, không phải repo), rồi `grep` nhiều lần trên file đó:
 
   ```bash
   curl -sL "<url>" -o "<scratchpad>/<ten>.html"
@@ -35,7 +36,7 @@ Khối `:::vi` và `:::en` là văn xuôi. `{eN}` trỏ tới mục `id: eN` tro
 ## Việc phải làm
 
 1. **Kê bằng chứng.** Liệt kê **mọi** mục `id: eN` trong khối `:::bang-chung` vào `bangChungDaKiem`, không sót mục nào: `id`, `loai` (đúng như trong bài), `moDuoc` (đã mở được URL hoặc chạy được repro; với `chua-kiem` là `true` nếu `ghi-chu` có mặt), `trich` (trích nguyên văn từ nguồn, **≥ 20 ký tự** với `nguon`; dòng output repro với `chay`; với `chua-kiem` là `ghi-chu`). Kịch bản lô so tập id này với bài; thiếu hay thừa là báo cáo không hợp lệ.
-2. **Tách khẳng định.** Đi qua từng câu văn của cả hai khối `vi` và `en` (mọi mục, kể cả Câu đào sâu và Trả lời mẫu). Mỗi câu nêu một sự thật kiểm chứng được (hành vi API, thứ tự xử lý, ngưỡng, định nghĩa, con số, phiên bản) là một khẳng định. Một câu văn có hai ý thì tách hai khẳng định. Ghi số dòng trong file, và chép câu văn **nguyên văn** vào `trichBai` (kịch bản lô kiểm `trichBai` có trong bài). Ghi `doiUng`: `stt` của khẳng định tương ứng ở **ngôn ngữ kia** (phải là một `stt` có thật trong báo cáo), `0` nếu không có (khi đó khẳng định là `LECH_VI_EN`). **Mọi câu văn có `{eN}`** ở cả hai khối phải được ít nhất một `trichBai` phủ (chép cả câu, hoặc một đoạn liền ≥ 20 ký tự của câu); câu bị bỏ sót làm báo cáo không hợp lệ.
+2. **Tách khẳng định.** Đi qua từng câu văn của cả hai khối `vi` và `en` (mọi mục, kể cả Câu đào sâu và Trả lời mẫu). Mỗi câu nêu một sự thật kiểm chứng được (hành vi API, thứ tự xử lý, ngưỡng, định nghĩa, con số, phiên bản) là một khẳng định. Một câu văn có hai ý thì tách hai khẳng định. Ghi số dòng trong file, và chép câu văn **nguyên văn** vào `trichBai` (kịch bản lô kiểm `trichBai` có trong bài). Ghi `doiUng`: `stt` của khẳng định tương ứng ở **ngôn ngữ kia** (phải là một `stt` có thật trong báo cáo), `0` nếu không có (khi đó khẳng định là `LECH_VI_EN`). **Mọi câu văn có `{eN}`** ở cả hai khối phải được ít nhất một `trichBai` phủ (nên chép cả câu; một đoạn liền chỉ phủ được câu khi dài ≥ 60% câu); câu bị bỏ sót làm báo cáo không hợp lệ.
 3. **So VI với EN theo từng mục.** So từng mục `##` của bản VI với mục tương ứng của bản EN: cùng tập `{eN}`, cùng mọi con số (kể cả đơn vị). Lệch thì ghi khẳng định `LECH_VI_EN`, nói rõ bản nào thiếu hoặc lệch.
 4. **Đối chiếu từng khẳng định:**
    - Có `{eN}` loại `nguon`: mở `url` theo mục "Cách lấy trích dẫn nguồn". Tìm đoạn trên trang ủng hộ đúng khẳng định đó, chép **nguyên văn** vào `trichNguon`. Câu văn có hai ý thì mỗi ý cần trích riêng; trích chỉ đỡ một ý thì không được `DAT`. URL chết, chuyển hướng sang trang khác chủ đề, hoặc trang không nói điều đó thì là `THIEU_NGUON`. Trang nói khác điều câu văn khẳng định thì là `SAI`. Có anchor `#…` thì kiểm anchor trỏ đúng mục.
@@ -61,7 +62,7 @@ Khối `:::vi` và `:::en` là văn xuôi. `{eN}` trỏ tới mục `id: eN` tro
 ## Ràng buộc
 
 - Không đánh `DAT` nếu chưa tự mở nguồn và đối chiếu bằng `curl`, hoặc chưa tự chạy repro. Không suy đoán nội dung trang.
-- Trích dẫn nguyên văn, không diễn giải. Câu văn có hai ý thì mỗi ý cần trích riêng; trích chỉ đỡ một ý thì không được `DAT`. Trích ngắn (tối đa khoảng 300 ký tự), đủ để người khác tìm thấy trên trang; được nối **tối đa hai** đoạn rời bằng ` … `, mỗi đoạn ≥ 20 ký tự (quy tắc này áp cho cả `trichBai`).
+- Trích dẫn nguyên văn, không diễn giải. Câu văn có hai ý thì mỗi ý cần trích riêng; trích chỉ đỡ một ý thì không được `DAT`. Trích ngắn (tối đa khoảng 300 ký tự), đủ để người khác tìm thấy trên trang; được nối **tối đa hai** đoạn rời bằng ` … `, mỗi đoạn ≥ 20 ký tự. Mọi trích trong bài (`trichBai`) phải ≥ 20 ký tự, trừ khi bằng nguyên một câu.
 - Không HTML thô trong chuỗi bạn viết. Văn bản NFC, không ký tự vô hình (U+200B–U+200F, U+202A–U+202E, U+2060–U+2064, U+FEFF, U+00AD).
 - Ghi `{{FILE_KET_QUA}}` bằng công cụ Write (không dùng heredoc hay `echo` trong shell). Trích dẫn giữ đúng ký tự gốc, không viết escape `\uXXXX`.
 - **Không** sửa file nào ngoài `{{FILE_KET_QUA}}`. **Không** `git add`, `git commit`, `git push`. Không cài gói.

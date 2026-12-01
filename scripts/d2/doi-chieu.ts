@@ -7,6 +7,7 @@ import { EV_REF_RE } from '../content/markers';
 import { parseQuestion } from '../content/parse-question';
 import { lineAt, maskCode } from '../content/prose';
 import { sentenceBounds } from '../content/rules/numbers';
+import { chuanHoaNguon, docTrangDaTai } from './tai-nguon';
 
 /**
  * Đối chiếu báo cáo kiểm sự thật và phiếu chấm với chính file câu, và tính phán quyết đạt/trượt (spec D2 mục 6–7).
@@ -35,6 +36,8 @@ interface ChamJson {
 
 /** Độ dài tối thiểu của một đoạn trích khi trích bị ghép bằng `…`, hoặc khi đoạn trích chỉ là một phần câu. */
 const DOAN_TOI_THIEU = 20;
+/** Đoạn trích phải dài ít nhất chừng này phần câu mới tính là phủ câu đó. */
+const TI_LE_PHU = 0.6;
 
 const chuanHoa = (s: string) => s.normalize('NFC').replace(/\s+/g, ' ').trim();
 const tachDoan = (trich: string) =>
@@ -43,15 +46,39 @@ const tachDoan = (trich: string) =>
     .filter(Boolean);
 
 /**
- * `trich` có nguyên văn trong `bai` không: chỉ bỏ qua khác biệt khoảng trắng. Trích ghép bằng `…` thì tối đa 2 đoạn,
- * mỗi đoạn ≥ 20 ký tự và đều có trong bài (dấu `…` ở đầu hoặc cuối không tính là ghép).
+ * `trich` có nguyên văn trong `bai` không: chỉ bỏ qua khác biệt khoảng trắng. Tối đa 2 đoạn ghép bằng `…`
+ * (dấu `…` ở đầu hoặc cuối không tính là ghép); mỗi đoạn ≥ 20 ký tự, trừ khi đoạn bằng nguyên một câu của bài.
  */
 export function coTrongBai(trich: string, bai: string): boolean {
   const b = chuanHoa(bai);
+  // Cả trích (kể cả khi chính câu trong bài có dấu …) có nguyên văn trong bài thì hợp lệ.
+  const ca = chuanHoa(trich);
+  if (ca && b.includes(ca) && (ca.length >= DOAN_TOI_THIEU || cauCuaBai(bai).has(boDauDong(ca)))) return true;
   const doan = tachDoan(trich);
   if (doan.length === 0 || doan.length > 2) return false;
-  if (doan.length === 2 && doan.some((d) => d.length < DOAN_TOI_THIEU)) return false;
-  return doan.every((d) => b.includes(d));
+  return doan.every((d) => b.includes(d) && (d.length >= DOAN_TOI_THIEU || cauCuaBai(bai).has(boDauDong(d))));
+}
+
+let cacheCau: { bai: string; cau: Set<string> } | undefined;
+/** Mọi câu (đã bỏ ký hiệu đầu dòng) của khối vi và en, tách đúng như quy tắc con số. */
+function cauCuaBai(bai: string): Set<string> {
+  if (cacheCau?.bai === bai) return cacheCau.cau;
+  const { question } = parseQuestion('cau.md', bai);
+  const cau = new Set<string>();
+  for (const ngonNgu of ['vi', 'en'] as const) {
+    const b = question.blocks[ngonNgu];
+    if (!b) continue;
+    const text = maskCode(b.content);
+    for (let pos = 0; pos < text.length; ) {
+      const [s, e] = sentenceBounds(text, pos, pos + 1);
+      const het = /[.!?]/.test(text[e] ?? '') ? e + 1 : e;
+      const c = boDauDong(chuanHoa(b.content.slice(s, het)));
+      if (c) cau.add(c);
+      pos = Math.max(e + 1, pos + 1);
+    }
+  }
+  cacheCau = { bai, cau };
+  return cau;
 }
 
 /** Mọi câu văn có `{eN}` ở khối vi và en, tách câu đúng như quy tắc con số (`sentenceBounds`). */
@@ -79,10 +106,10 @@ export function cauCoBangChung(bai: string): { ngonNgu: 'vi' | 'en'; dong: numbe
 /** Bỏ ký hiệu đầu dòng (gạch đầu dòng, số thứ tự, tiêu đề, trích dẫn) để so câu với trích. */
 const boDauDong = (s: string) => s.replace(/^(?:[-*+]|\d+\.|#{1,6}|>)\s+/, '');
 
-/** Câu được trích phủ: một đoạn của trích chứa cả câu, hoặc câu chứa đoạn đó và đoạn ≥ 20 ký tự (hay bằng cả câu). */
+/** Câu được trích phủ: một đoạn của trích chứa cả câu, hoặc câu chứa đoạn đó và đoạn dài ≥ 60% câu. */
 function phuCau(cau: string, trich: string): boolean {
   const c = boDauDong(cau);
-  return tachDoan(trich).some((d) => d.includes(c) || (c.includes(d) && (d.length >= DOAN_TOI_THIEU || d === c)));
+  return [chuanHoa(trich), ...tachDoan(trich)].some((d) => d.includes(c) || (c.includes(d) && d.length >= TI_LE_PHU * c.length));
 }
 
 function bangChungCuaBai(bai: string): Map<string, string> | string {
@@ -169,6 +196,8 @@ export interface PhanQuyet {
 export interface MongDoi {
   id?: string;
   vong?: number;
+  /** eN → văn bản trang đã tải bằng `tai-nguon` (đã chuẩn hóa). Có thì `trichNguon` của khẳng định DAT phải có trên trang. */
+  trang?: Map<string, string>;
 }
 
 const loiSchema = (ten: string, r: { error: z.ZodError }) =>
@@ -194,10 +223,22 @@ function phanQuyetKiem(bai: string, raw: unknown, md: MongDoi): { dat: boolean; 
       loi.push(`khangDinh ${x.stt}: DAT với bằng chứng ${l} ${x.bangChung} nhưng trichNguon rỗng`);
     }
   }
+  const trang = md.trang ?? new Map<string, string>();
+  for (const x of k.khangDinh) {
+    const van = trang.get(x.bangChung);
+    if (x.ketQua !== 'DAT' || loai.get(x.bangChung) !== 'nguon' || van === undefined || !x.trichNguon.trim()) continue;
+    const trangChuan = chuanHoaNguon(van);
+    if (!tachDoan(x.trichNguon).every((d) => trangChuan.includes(chuanHoaNguon(d)))) {
+      loi.push(`khangDinh ${x.stt}: trích nguồn không có trên trang đã tải (${x.bangChung}): "${x.trichNguon}"`);
+    }
+  }
+  const bc = bangChungCuaBai(bai);
+  const khongKiem = typeof bc === 'string' ? [] : [...bc].filter(([e, l]) => l === 'nguon' && !trang.has(e)).map(([e]) => e);
   const dem: Record<string, number> = {};
   for (const x of k.khangDinh) dem[x.ketQua] = (dem[x.ketQua] ?? 0) + 1;
   const dat = loi.length === 0 && k.khangDinh.every((x) => x.ketQua === 'DAT') && k.phienBan.length === 0;
-  return { dat, loi, tomTat: `${k.khangDinh.length} khẳng định ${JSON.stringify(dem)}, ${k.phienBan.length} lỗi phiên bản` };
+  const tomTat = `${k.khangDinh.length} khẳng định ${JSON.stringify(dem)}, ${k.phienBan.length} lỗi phiên bản${khongKiem.length ? ` · không kiểm được tự động: ${khongKiem.join(', ')}` : ''}`;
+  return { dat, loi, tomTat };
 }
 
 function phanQuyetCham(bai: string, raw: unknown, md: MongDoi) {
@@ -262,7 +303,7 @@ export function doiChieu(contentDir: string, id: string, vong?: number): PhanQuy
   const bai = docBai(contentDir, id);
   const k = docBaoCao(contentDir, id, 'kiem');
   const c = docBaoCao(contentDir, id, 'cham');
-  const pq = phanQuyet(bai, k.data, c.data, { id, vong });
+  const pq = phanQuyet(bai, k.data, c.data, { id, vong, trang: docTrangDaTai(contentDir, id) });
   if (k.loi) Object.assign(pq, { kiemDat: false, loi: { ...pq.loi, kiem: [k.loi] } });
   if (c.loi) Object.assign(pq, { chamDat: false, loi: { ...pq.loi, cham: [c.loi] } });
   return pq;
@@ -276,7 +317,7 @@ export type KetQuaVai =
 export function doiChieuVai(contentDir: string, id: string, vai: Vai, vong?: number): KetQuaVai {
   const bai = docBai(contentDir, id);
   const bc = docBaoCao(contentDir, id, vai);
-  const md = { id, vong };
+  const md = { id, vong, trang: vai === 'kiem' ? docTrangDaTai(contentDir, id) : undefined };
   if (vai === 'kiem') {
     const k = bc.loi ? { dat: false, loi: [bc.loi], tomTat: '' } : phanQuyetKiem(bai, bc.data, md);
     return { vai, dat: k.dat, loi: k.loi, tomTat: k.tomTat };
