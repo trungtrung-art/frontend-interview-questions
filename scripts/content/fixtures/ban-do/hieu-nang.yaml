@@ -1,0 +1,22 @@
+# Fixture bản đồ hợp lệ cho ban-do.test.ts. Test làm hỏng nó bằng .replace().
+- id: mau-01
+  tang: sau
+  nhom: tuong-tac
+  tinh-huong: "Gõ vào ô tìm kiếm thấy khựng."
+  vi-sao-senior: "Phải đọc được trace và chọn đúng cách sửa."
+  dau-vet:
+    - loai: nguon
+      url: https://web.dev/articles/inp
+      ghi-chu: "web.dev mô tả INP và cách tối ưu"
+  lien-quan: [mau-02]
+  trang-thai: xong
+- id: mau-02
+  tang: sau
+  nhom: tai-trang
+  tinh-huong: "Trang đầu tải chậm trên mạng di động."
+  vi-sao-senior: "Phải biết đo LCP ngoài thực tế, không chỉ Lighthouse."
+  dau-vet:
+    - loai: chua-kiem
+      ghi-chu: "Chưa tìm được đề phỏng vấn công khai, giữ vì là lỗi hay gặp"
+  lien-quan: [mau-01]
+  trang-thai: cho-viet

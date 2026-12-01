@@ -60,3 +60,39 @@ export type Evidence = z.infer<typeof EvidenceSchema>;
 export function formatIssues(err: z.ZodError): string {
   return err.issues.map((i) => `${i.path.length ? `${i.path.join('.')}: ` : ''}${i.message}`).join('; ');
 }
+
+const IdSchema = z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'id chỉ gồm chữ thường, số và dấu gạch ngang');
+
+/** Một dấu vết chứng minh chủ đề có thật ở tầm senior (spec D2 mục 4). */
+export const DauVetSchema = z
+  .object({
+    loai: z.enum(['nguon', 'chua-kiem']),
+    url: z.string().optional(),
+    'ghi-chu': z.string().min(1, 'dau-vet cần ghi-chu: nguồn nói gì, hoặc vì sao chưa kiểm được'),
+  })
+  .strict()
+  .superRefine((d, c) => {
+    if (d.loai === 'nguon' && d.url === undefined) {
+      c.addIssue({ code: 'custom', message: 'dau-vet loại nguon phải có url' });
+    }
+    if (d.url !== undefined && !d.url.startsWith('https://')) {
+      c.addIssue({ code: 'custom', message: 'url của dau-vet phải bắt đầu bằng https://' });
+    }
+  });
+
+export const TrangThaiBanDoSchema = z.enum(['cho-viet', 'dang-viet', 'xong', 'bo']);
+
+/** Một mục trong content/ban-do/<mang>.yaml (spec D2 mục 4). */
+export const BanDoEntrySchema = z
+  .object({
+    id: IdSchema,
+    tang: TangSchema,
+    nhom: IdSchema,
+    'tinh-huong': z.string().min(1),
+    'vi-sao-senior': z.string().min(1),
+    'dau-vet': z.array(DauVetSchema).min(1, 'cần ít nhất một dau-vet'),
+    'lien-quan': z.array(z.string()).default([]),
+    'trang-thai': TrangThaiBanDoSchema,
+  })
+  .strict();
+export type BanDoEntry = z.infer<typeof BanDoEntrySchema>;
