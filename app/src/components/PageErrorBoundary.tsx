@@ -1,18 +1,21 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { useProgress } from '../state/progress';
 import { useI18n } from '../state/use-i18n';
+import { Button } from '../ui/Button';
 
 function PageError({ onReload }: { onReload: () => void }) {
   const { tr } = useI18n();
   const { persistent } = useProgress();
   return (
-    <section>
+    <section className="space-y-4">
       <h1>{tr('loi.tieuDe')}</h1>
       <p>{tr('loi.moTa')}</p>
-      {!persistent && <p>{tr('loi.matTienDo')}</p>}
-      <button type="button" onClick={onReload}>
+      {!persistent && (
+        <p className="rounded-xl bg-canh-bao-nhat px-4 py-3 font-semibold text-canh-bao">{tr('loi.matTienDo')}</p>
+      )}
+      <Button bienThe="primary" onClick={onReload}>
         {tr('loi.taiLai')}
-      </button>
+      </Button>
     </section>
   );
 }
