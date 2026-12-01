@@ -107,4 +107,26 @@ describe('renderMermaid', () => {
     expect(root.querySelector('.mermaid-svg')).toHaveAttribute('data-toi', 'true');
     expect(api.render).toHaveBeenCalledTimes(2);
   });
+
+  it('đổi chế độ màu khi lượt vẽ đầu chưa xong: khối đang vẽ được vẽ lại bằng màu mới, chỉ còn 1 SVG', async () => {
+    const root = mount('<pre class="mermaid">a</pre>');
+    const api = { initialize: vi.fn(), render: vi.fn(okSvg) };
+    let mo!: () => void;
+    const chan = new Promise<void>((r) => {
+      mo = r;
+    });
+    const load = vi.fn(async () => {
+      await chan;
+      return api;
+    });
+    const luotSang = renderMermaid(root, { errorLabel: 'Lỗi', load, mau: MAU_SO_DO.sang });
+    expect(khoiPhucMermaid(root, true)).toBe(1);
+    const luotToi = renderMermaid(root, { errorLabel: 'Lỗi', load, mau: MAU_SO_DO.toi });
+    mo();
+    await Promise.all([luotSang, luotToi]);
+    expect(root.querySelectorAll('.mermaid-svg')).toHaveLength(1);
+    expect(root.querySelector('.mermaid-svg')).toHaveAttribute('data-toi', 'true');
+    expect(root.querySelector('[data-mermaid="dang-ve"]')).toBeNull();
+    expect(api.render).toHaveBeenCalledTimes(1);
+  });
 });
