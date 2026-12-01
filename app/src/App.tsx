@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { PageErrorBoundary } from './components/PageErrorBoundary';
 import { Sidebar } from './components/Sidebar';
 import { StorageBanner } from './components/StorageBanner';
 import { TopBar } from './components/TopBar';
@@ -140,9 +141,11 @@ function Shell() {
       <div className="layout">
         <Sidebar open={menuOpen} onNavigate={() => setMenuOpen(false)} />
         <main ref={mainRef} tabIndex={-1}>
-          <Suspense fallback={<p role="status">{tr('chung.dangTai')}</p>}>
-            <Page route={route} />
-          </Suspense>
+          <PageErrorBoundary key={key}>
+            <Suspense fallback={<p role="status">{tr('chung.dangTai')}</p>}>
+              <Page route={route} />
+            </Suspense>
+          </PageErrorBoundary>
         </main>
       </div>
     </>

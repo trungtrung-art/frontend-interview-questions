@@ -1,2 +1,101 @@
 # Thuật ngữ → định nghĩa. Mỗi thuật ngữ cần: vi, en, phat-am. Tuỳ chọn: day-du, vi-du.
 # Câu hỏi tham chiếu bằng [[Tên]]; thuật ngữ chưa có ở đây thì build sẽ báo lỗi.
+
+# --- perf-03 ---
+INP:
+  day-du: Interaction to Next Paint
+  vi: Độ trễ từ lúc người dùng tương tác tới khi khung hình kế tiếp được vẽ, lấy ở tương tác chậm nhất của trang
+  en: Responsiveness metric based on the slowest interaction, from input until the next frame is painted
+  phat-am: /aɪ ɛn ˈpiː/
+  vi-du: "Our p75 INP on the search page is in the needs-improvement range."
+p75:
+  day-du: 75th percentile
+  vi: Phân vị thứ 75, tức 75% số lần đo bằng hoặc tốt hơn giá trị này
+  en: The value that 75% of measurements are at or below
+  phat-am: /ˌpiː ˌsɛvənti ˈfaɪv/
+  vi-du: "Core Web Vitals are assessed at p75 of real page loads."
+Main thread:
+  vi: Luồng chính của trang, nơi chạy JavaScript, xử lý sự kiện, tính style, layout và paint
+  en: The page thread that runs JavaScript, handles events and does style, layout and paint
+  phat-am: /meɪn θrɛd/
+  vi-du: "The filter runs on the main thread, so the next keystroke has to wait."
+Long task:
+  vi: Một task chiếm luồng chính liên tục quá lâu, khiến trình duyệt không phản hồi được tương tác mới
+  en: A task that occupies the main thread long enough to delay responses to new input
+  phat-am: /lɔːŋ tæsk/
+  vi-du: "Each keystroke triggered a long task in the Performance panel."
+Debounce:
+  vi: Chỉ chạy một việc sau khi sự kiện ngừng lặp lại trong một khoảng chờ cố định
+  en: Run work only after events have stopped repeating for a fixed wait time
+  phat-am: /ˌdiːˈbaʊns/
+  vi-du: "We debounce the search request, not the input value."
+Virtualization:
+  day-du: List virtualization (windowing)
+  vi: Chỉ render các dòng đang nằm trong vùng nhìn thấy của một danh sách dài
+  en: Rendering only the rows of a long list that are currently in view
+  phat-am: /ˌvɜːrtʃuələˈzeɪʃən/
+  vi-du: "Virtualization cut the result list from thousands of DOM nodes to a few dozen."
+
+# --- ai-01 ---
+SSE:
+  day-du: Server-Sent Events
+  vi: Luồng sự kiện một chiều từ server tới trình duyệt qua một kết nối HTTP giữ mở
+  en: One-way stream of events from server to browser over a long-lived HTTP response
+  phat-am: /ˌɛs ɛs ˈiː/
+  vi-du: "The model's tokens arrive as SSE data lines."
+Token:
+  vi: Đơn vị văn bản mà mô hình ngôn ngữ đọc và sinh ra; chi phí thường tính theo số token
+  en: The unit of text a language model reads and generates; usage is usually billed per token
+  phat-am: /ˈtoʊkən/
+  vi-du: "If the server ignores the disconnect, it keeps generating tokens nobody will read."
+Streaming:
+  vi: Gửi phản hồi thành nhiều phần ngay khi có, thay vì đợi xong toàn bộ
+  en: Sending a response in pieces as they become available instead of all at once
+  phat-am: /ˈstriːmɪŋ/
+  vi-du: "Streaming makes the first words appear quickly."
+AbortController:
+  vi: API của trình duyệt và Node dùng để hủy một thao tác bất đồng bộ như fetch qua một AbortSignal
+  en: Web API, also in Node, that cancels async work such as fetch through an AbortSignal
+  phat-am: /əˈbɔːrt kənˈtroʊlər/
+  vi-du: "The Stop button calls abort() on the request's AbortController."
+
+# --- be-01 ---
+Kafka:
+  day-du: Apache Kafka
+  vi: Nền tảng lưu và truyền luồng sự kiện phân tán, lưu sự kiện dưới dạng log có thời hạn giữ
+  en: Distributed event streaming platform that stores events in retained, append-only logs
+  phat-am: /ˈkɑːfkə/
+Topic:
+  vi: Tên một luồng sự kiện trong Kafka; producer ghi vào, consumer đăng ký đọc
+  en: A named stream of events in Kafka that producers write to and consumers subscribe to
+  phat-am: /ˈtɒpɪk/
+Partition:
+  vi: Một phần của topic; sự kiện trong cùng partition được đọc đúng thứ tự đã ghi
+  en: A slice of a topic; events in one partition are read in the order they were written
+  phat-am: /pɑːrˈtɪʃən/
+Offset:
+  vi: Số thứ tự của một sự kiện trong partition, cũng là vị trí đọc mà consumer lưu lại
+  en: The position of an event in a partition, also the read position a consumer keeps
+  phat-am: /ˈɔːfsɛt/
+Consumer group:
+  vi: Nhóm consumer cùng chia nhau đọc một topic; mỗi nhóm nhận đủ mọi sự kiện
+  en: A set of consumers that share the reading of a topic; each group gets every event
+  phat-am: /kənˈsuːmər ɡruːp/
+Retention:
+  vi: Thời gian hoặc dung lượng mà Kafka giữ sự kiện, không phụ thuộc việc đã có ai đọc hay chưa
+  en: How long or how much data Kafka keeps, regardless of whether it has been consumed
+  phat-am: /rɪˈtɛnʃən/
+Replay:
+  vi: Đọc lại các sự kiện cũ bằng cách đưa vị trí đọc về một offset trước đó
+  en: Re-reading past events by moving the read position back to an earlier offset
+  phat-am: /ˈriːpleɪ/
+  vi-du: "After fixing the bug we replayed the last few days of events."
+Job queue:
+  vi: Hàng đợi công việc nền; mỗi job được một worker nhận, xác nhận xong thì bị xóa
+  en: A queue of background jobs; each job goes to one worker and is removed once acknowledged
+  phat-am: /dʒɒb kjuː/
+Dead-letter queue:
+  day-du: DLQ
+  vi: Hàng đợi chứa các message xử lý thất bại quá số lần cho phép, để xem xét sau
+  en: A queue that holds messages that failed processing too many times, for later inspection
+  phat-am: /ˌdɛd ˈlɛtər kjuː/

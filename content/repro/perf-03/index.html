@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Repro perf-03: gõ vào ô tìm kiếm</title>
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; margin: 1rem auto; max-width: 64rem; padding: 0 1rem; }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+  input { font: inherit; width: 100%; box-sizing: border-box; padding: 0.25rem; }
+  ul { height: 20rem; overflow: auto; border: 1px solid #888; margin: 0; padding: 0 0 0 2rem; }
+  output { font-weight: 700; }
+</style>
+</head>
+<body>
+<h1>Repro perf-03: gõ vào ô tìm kiếm</h1>
+<p>Danh sách có <span id="n"></span> mục.
+  Ô A lọc và vẽ lại toàn bộ kết quả ngay trong trình xử lý sự kiện <code>input</code>.
+  Ô B chỉ để trình duyệt cập nhật ô nhập; việc lọc được hoãn 150 ms (debounce) và chỉ vẽ 100 dòng đầu.</p>
+<p>Tương tác chậm nhất đo bằng Event Timing API:
+  A = <output id="a-max">0</output> ms, B = <output id="b-max">0</output> ms.
+  <button type="button" id="reset">Đặt lại số đo</button></p>
+<div class="cols">
+  <section>
+    <label for="a">A. Lọc đồng bộ, vẽ toàn bộ</label>
+    <input id="a" type="search" autocomplete="off">
+    <p id="a-count"></p>
+    <ul id="a-list"></ul>
+  </section>
+  <section>
+    <label for="b">B. Debounce, chỉ vẽ 100 dòng</label>
+    <input id="b" type="search" autocomplete="off">
+    <p id="b-count"></p>
+    <ul id="b-list"></ul>
+  </section>
+</div>
+<script>
+  const N = 20000;
+  const WORDS = ['react', 'render', 'input', 'memo', 'fiber', 'layout', 'paint', 'event',
+    'state', 'effect', 'query', 'cache', 'router', 'search', 'index', 'stream'];
+  const items = Array.from({ length: N }, (_, i) =>
+    `${WORDS[i % WORDS.length]} ${WORDS[(i * 7 + 3) % WORDS.length]} ${WORDS[(i * 13 + 5) % WORDS.length]} #${i}`);
+  const $ = (id) => document.getElementById(id);
+  $('n').textContent = String(N);
+
+  function filter(q) {
+    const s = q.trim().toLowerCase();
+    return s ? items.filter((x) => x.includes(s)) : items;
+  }
+  function renderList(ul, rows) {
+    // Chuỗi trong items do trang tự sinh nên không cần escape.
+    ul.innerHTML = rows.map((x) => `<li><span>${x}</span></li>`).join('');
+  }
+
+  // A: mọi việc nằm trong trình xử lý sự kiện → một task dài trên luồng chính cho mỗi phím.
+  $('a').addEventListener('input', () => {
+    const rows = filter($('a').value);
+    $('a-count').textContent = `${rows.length} kết quả`;
+    renderList($('a-list'), rows);
+  });
+
+  // B: trình xử lý sự kiện gần như rỗng; lọc sau 150 ms kể từ phím cuối và chỉ vẽ 100 dòng.
+  let timer;
+  $('b').addEventListener('input', () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      const rows = filter($('b').value);
+      $('b-count').textContent = `${rows.length} kết quả (vẽ ${Math.min(rows.length, 100)})`;
+      renderList($('b-list'), rows.slice(0, 100));
+    }, 150);
+  });
+
+  renderList($('a-list'), items);
+  $('a-count').textContent = `${N} kết quả`;
+  renderList($('b-list'), items.slice(0, 100));
+  $('b-count').textContent = `${N} kết quả (vẽ 100)`;
+
+  // Đo: lấy duration lớn nhất của các sự kiện thuộc một tương tác (interactionId khác 0), theo ô.
+  const max = { a: 0, b: 0 };
+  $('reset').addEventListener('click', () => {
+    max.a = 0; max.b = 0;
+    $('a-max').textContent = '0'; $('b-max').textContent = '0';
+  });
+  new PerformanceObserver((list) => {
+    for (const e of list.getEntries()) {
+      const id = e.target && e.target.id;
+      if (!e.interactionId || (id !== 'a' && id !== 'b')) continue;
+      max[id] = Math.max(max[id], Math.round(e.duration));
+      $(`${id}-max`).textContent = String(max[id]);
+    }
+  }).observe({ type: 'event', durationThreshold: 16, buffered: true });
+</script>
+</body>
+</html>

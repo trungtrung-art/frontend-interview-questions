@@ -11,5 +11,5 @@
     "skipLibCheck": true,
     "resolveJsonModule": true
   },
-  "include": ["scripts", "shared", "app", "vite.config.ts", "vitest.config.ts", "playwright.config.ts"]
+  "include": ["scripts", "shared", "app", "vite.config.ts", "vitest.config.ts", "playwright.config.ts", "playwright.noi-dung.config.ts"]
 }
