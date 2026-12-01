@@ -133,12 +133,18 @@ export interface KetQuaGopFile extends KetQuaGop {
 }
 
 /**
- * Gộp `content/.nhap/tu-vung-*.yaml` vào `content/tu-vung.yaml`. Chỉ ghi khi không có lỗi, rồi đọc lại
+ * Gộp `content/.nhap/tu-vung-*.yaml` (mọi `.yaml` trực tiếp trong `.nhap/`) vào `content/tu-vung.yaml`. Chỉ ghi khi không có lỗi, rồi đọc lại
  * bằng loadCatalog; đọc lại lỗi thì trả file cũ và không xóa gì. Thành công thì xóa các file nháp đã gộp.
  */
 export function gopTuVung(contentDir: string): KetQuaGopFile {
   const dirNhap = join(contentDir, '.nhap');
-  const ten = existsSync(dirNhap) ? readdirSync(dirNhap).filter((f) => f.startsWith('tu-vung-') && f.endsWith('.yaml')) : [];
+  // Mọi file .yaml trong .nhap/ đều là thuật ngữ nháp; sai tên thì gopTuVungText báo lỗi thay vì bỏ qua im lặng.
+  // File khác (kiem-*.json, cham-*.json, viet-*.md) và thư mục con (cho-quyet/) không liên quan.
+  const ten = existsSync(dirNhap)
+    ? readdirSync(dirNhap, { withFileTypes: true })
+        .filter((f) => f.isFile() && f.name.endsWith('.yaml'))
+        .map((f) => f.name)
+    : [];
   if (ten.length === 0) return { ok: true, them: [], boQua: [], errors: [], daXoa: [] };
 
   const pathChinh = join(contentDir, 'tu-vung.yaml');

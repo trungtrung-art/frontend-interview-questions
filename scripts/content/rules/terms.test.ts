@@ -24,4 +24,9 @@ describe('termsRule', () => {
       },
     ]);
   });
+
+  it('tên thuộc tính của Object.prototype không coi là đã định nghĩa', () => {
+    const errors = termsRule(parsed(validMd().replace('Chỉ số [[INP]]', 'Chỉ số [[constructor]]')), ctx());
+    expect(errors.map((e) => e.message)).toEqual(['Thuật ngữ [[constructor]] chưa có trong tu-vung.yaml']);
+  });
 });

@@ -83,6 +83,22 @@ describe('kiemCau', () => {
     expect(await run(dir, ['.nhap/tu-vung-mau-01.yaml'])).toEqual([]);
   });
 
+  it('thuật ngữ nháp chỉ khác hoa thường với thuật ngữ có sẵn là lỗi', { timeout: MERMAID_TIMEOUT }, async () => {
+    const nhap = 'inp:\n  vi: Độ trễ tương tác\n  en: Interaction latency\n  phat-am: /aɪ ɛn ˈpiː/\n';
+    const dir = content(validMd(), { 'ban-do/hieu-nang.yaml': BAN_DO, '.nhap/tu-vung-mau-01.yaml': nhap });
+    expect(await run(dir, ['.nhap/tu-vung-mau-01.yaml'])).toEqual([
+      '.nhap/tu-vung-mau-01.yaml:1 [tu-vung-nhap] Thuật ngữ "inp" chỉ khác hoa thường với "INP" (tu-vung.yaml); chọn một tên',
+    ]);
+  });
+
+  it('id của câu có trong bản đồ của mảng khác là lỗi', { timeout: MERMAID_TIMEOUT }, async () => {
+    const mang = `${MANG}- { id: backend, vi: Backend, en: Backend, nhom: loi-frontend, tang: sau, thu-tu: 6 }\n`;
+    const dir = content(validMd(), { 'mang.yaml': mang, 'ban-do/backend.yaml': BAN_DO });
+    expect(await run(dir)).toEqual([
+      'ban-do/backend.yaml:2 [ban-do] id "mau-01" trùng câu đã có cau-hoi/hieu-nang/mau-01.md thuộc mảng hieu-nang; đặt id khác',
+    ]);
+  });
+
   it('id trùng với một file câu khác', { timeout: MERMAID_TIMEOUT }, async () => {
     const dir = content(validMd(), { 'ban-do/hieu-nang.yaml': BAN_DO, 'cau-hoi/hieu-nang/khac.md': validMd() });
     expect(await run(dir)).toContain('cau-hoi/hieu-nang/mau-01.md:1 [id-trung] id "mau-01" đã dùng ở cau-hoi/hieu-nang/khac.md');

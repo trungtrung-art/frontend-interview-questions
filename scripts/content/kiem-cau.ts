@@ -38,6 +38,7 @@ export async function kiemCau({ contentDir, file, nhap }: KiemCauInput): Promise
   const { areas, glossary: goc, errors } = loadCatalog(contentDir);
 
   const glossary: Glossary = { ...goc };
+  const gocTheoChuThuong = new Map(Object.keys(goc).map((t) => [t.toLowerCase(), t]));
   for (const f of nhap) {
     const label = rel(contentDir, resolve(f));
     if (!existsSync(resolve(f))) {
@@ -47,7 +48,18 @@ export async function kiemCau({ contentDir, file, nhap }: KiemCauInput): Promise
     const r = docTuVungNhap(readFileSync(resolve(f), 'utf8'), label);
     errors.push(...r.errors);
     for (const m of r.muc) {
-      const daCo = goc[m.term];
+      const gan = gocTheoChuThuong.get(m.term.toLowerCase());
+      if (gan !== undefined && gan !== m.term) {
+        // Cùng thông báo với gop-tu-vung, để lỗi lộ ra ngay ở bước viết thay vì lúc gộp cuối lô.
+        errors.push({
+          file: label,
+          line: m.line,
+          rule: RULE_NHAP,
+          message: `Thuật ngữ "${m.term}" chỉ khác hoa thường với "${gan}" (tu-vung.yaml); chọn một tên`,
+        });
+        continue;
+      }
+      const daCo = Object.hasOwn(goc, m.term) ? goc[m.term] : undefined;
       const khac = daCo ? truongKhac(daCo, m.entry) : [];
       if (khac.length) {
         errors.push({
@@ -76,6 +88,19 @@ export async function kiemCau({ contentDir, file, nhap }: KiemCauInput): Promise
   const id = question.frontmatter.id;
   if (typeof id === 'string' && idKhac.has(id)) {
     errors.push({ file: target, line: 1, rule: 'id-trung', message: `id "${id}" đã dùng ở ${idKhac.get(id)}` });
+  }
+  // Mục bản đồ cùng id phải cùng mảng với câu; nếu không, `npm run content` sẽ báo lỗi này sau khi gộp.
+  // Thông báo giống kiemBanDo trong ban-do.ts.
+  const mang = question.frontmatter.mang;
+  for (const m of banDo.muc) {
+    if (m.id === id && m.mang !== mang) {
+      errors.push({
+        file: m.file,
+        line: m.line,
+        rule: 'ban-do',
+        message: `id "${m.id}" trùng câu đã có ${target} thuộc mảng ${String(mang)}; đặt id khác`,
+      });
+    }
   }
 
   const ctx: RuleContext = { contentDir, areas, glossary, allIds: new Set([...idKhac.keys(), ...banDo.ids]) };

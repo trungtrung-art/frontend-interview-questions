@@ -3,8 +3,19 @@ import { fileURLToPath } from 'node:url';
 import { formatError } from './build';
 import { gopTuVung } from './gop-tu-vung';
 
+/**
+ * Đường dẫn tính theo thư mục gốc repo (không theo thư mục hiện tại như kiem-cau): `npm run` luôn chạy ở gốc repo,
+ * nên `npm run gop-tu-vung -- content` và lệnh không tham số là một. Đường dẫn tuyệt đối thì dùng nguyên.
+ */
+const USAGE = 'Cách dùng: npm run gop-tu-vung -- [thư mục content, tính theo gốc repo; mặc định content]';
+
 const root = fileURLToPath(new URL('../../', import.meta.url));
-const contentDir = resolve(root, process.argv[2] ?? 'content');
+const arg = process.argv[2];
+if (arg === '-h' || arg === '--help' || process.argv.length > 3) {
+  console.log(USAGE);
+  process.exit(arg === '-h' || arg === '--help' ? 0 : 1);
+}
+const contentDir = resolve(root, arg ?? 'content');
 
 const kq = gopTuVung(contentDir);
 if (!kq.ok) {

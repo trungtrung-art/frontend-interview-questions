@@ -168,6 +168,25 @@ describe('gopTuVung (đọc ghi đĩa)', () => {
     expect(existsSync(join(d, '.nhap', 'tu-vung-x-01.yaml'))).toBe(true);
   });
 
+  it('file .yaml sai tên trong .nhap/ là lỗi; file .json và thư mục con thì bỏ qua', () => {
+    const d = dir({ 'tu-vung-js-01.yaml': NHAP_JS_01, 'tuvung-js-02.yaml': NHAP_JS_01, 'cham-js-01.json': '{}' });
+    mkdirSync(join(d, '.nhap', 'cho-quyet'));
+    writeFileSync(join(d, '.nhap', 'cho-quyet', 'tu-vung-x.yaml'), NHAP_JS_01);
+    const kq = gopTuVung(d);
+    expect(kq.ok).toBe(false);
+    expect(kq.errors.map(formatError)).toEqual([
+      '.nhap/tuvung-js-02.yaml [gop-tu-vung] Tên file nháp phải có dạng tu-vung-<id câu>.yaml',
+    ]);
+    expect(readFileSync(join(d, 'tu-vung.yaml'), 'utf8')).toBe(CHINH);
+    expect(existsSync(join(d, '.nhap', 'tu-vung-js-01.yaml'))).toBe(true);
+  });
+
+  it('chỉ có file .json và thư mục con trong .nhap/: không làm gì', () => {
+    const d = dir({ 'kiem-js-01.json': '{}' });
+    mkdirSync(join(d, '.nhap', 'cho-quyet'));
+    expect(gopTuVung(d)).toEqual({ ok: true, them: [], boQua: [], errors: [], daXoa: [] });
+  });
+
   it('không có thư mục .nhap/ hoặc không có file nháp: không làm gì', () => {
     const d = mkdtempSync(join(tmpdir(), 'gop-tu-vung-'));
     writeFileSync(join(d, 'tu-vung.yaml'), CHINH);
