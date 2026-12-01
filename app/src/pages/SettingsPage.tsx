@@ -1,11 +1,11 @@
-import { Download, Upload } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { Download, FileUp, Upload } from 'lucide-react';
+import { useId, useState, type FormEvent } from 'react';
 import { apDungSaoLuu, docSaoLuu, docText, taoSaoLuu, type CheDoNhap, type KetQuaDoc } from '../lib/backup';
 import { ngayDiaPhuong } from '../lib/dates';
 import type { GiaoDien, Lang } from '../lib/types';
 import { useProgress } from '../state/progress';
 import { useI18n, type Translate } from '../state/use-i18n';
-import { Button } from '../ui/Button';
+import { Button, lopNut } from '../ui/Button';
 import { Card } from '../ui/Card';
 import { PillGroup } from '../ui/PillGroup';
 import { Switch } from '../ui/Switch';
@@ -29,6 +29,9 @@ export function SettingsPage() {
   const [file, setFile] = useState<File | null>(null);
   const [cheDo, setCheDo] = useState<CheDoNhap>('gop');
   const [thongBao, setThongBao] = useState<{ loi: boolean; text: string } | null>(null);
+  const id = useId();
+  const nhanFileId = `${id}-nhan-file`;
+  const tenFileId = `${id}-ten-file`;
 
   const xuat = () => {
     const luc = now();
@@ -98,17 +101,37 @@ export function SettingsPage() {
         </p>
         <form onSubmit={(e) => void nhap(e)} className="flex flex-col gap-5">
           <p>
-            <label className="flex flex-col gap-1.5 font-semibold">
-              {tr('saoLuu.chonFile')}
-              <input
-                type="file"
-                accept="application/json,.json"
-                onChange={(e) => {
-                  setFile(e.target.files?.[0] ?? null);
-                  setThongBao(null);
-                }}
-                className="max-w-full text-sm font-normal text-chu-phu file:mr-3 file:cursor-pointer file:rounded-full file:border file:border-vien file:bg-be-mat file:px-3 file:py-1.5 file:font-semibold file:text-chu"
-              />
+            {/* Ô file thật ẩn bằng mắt (vẫn focus được, vẫn trong label nên bấm nút giả là mở hộp chọn file). */}
+            <label className="flex flex-col gap-1.5">
+              <span id={nhanFileId} className="font-semibold">
+                {tr('saoLuu.chonFile')}
+              </span>
+              <span className="flex flex-wrap items-center gap-3">
+                <input
+                  type="file"
+                  accept="application/json,.json"
+                  aria-labelledby={nhanFileId}
+                  aria-describedby={tenFileId}
+                  onChange={(e) => {
+                    setFile(e.target.files?.[0] ?? null);
+                    setThongBao(null);
+                  }}
+                  className="peer sr-only"
+                />
+                <span
+                  className={lopNut(
+                    'secondary',
+                    'sm',
+                    'peer-focus-visible:outline-3 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-thuong-hieu peer-focus-visible:transition-none',
+                  )}
+                >
+                  <FileUp aria-hidden="true" className="size-4" />
+                  {tr('saoLuu.nutChonFile')}
+                </span>
+                <span id={tenFileId} className="min-w-0 text-sm break-all text-chu-phu">
+                  {file?.name ?? tr('saoLuu.chuaCoFile')}
+                </span>
+              </span>
             </label>
           </p>
           <PillGroup<CheDoNhap>

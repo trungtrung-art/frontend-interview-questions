@@ -123,8 +123,9 @@ function Flashcards() {
 
   if (glossary.length === 0) return <p>{tr('tuVung.rong')}</p>;
   // Vùng status luôn là con đầu tiên của Card ở cả hai nhánh, để React giữ đúng phần tử đó khi hết thẻ.
+  // Còn thẻ thì chỉ trình đọc màn hình nghe "Còn N thẻ" (mắt đã thấy "Thẻ i / n"); hết thẻ thì hiện bình thường.
   const status = (
-    <p role="status" ref={statusRef} tabIndex={-1} className="text-sm font-semibold text-chu-phu">
+    <p role="status" ref={statusRef} tabIndex={-1} className={g ? 'sr-only' : 'text-sm font-semibold text-chu-phu'}>
       {g ? tr('tuVung.conLai', { n: hangDoi.length - viTri }) : tr('tuVung.het')}
     </p>
   );
@@ -132,7 +133,7 @@ function Flashcards() {
   return (
     <Card className="max-w-xl p-6 md:p-8">
       {status}
-      <p className="mt-1 text-sm text-chu-phu">{tr('tuVung.theThu', { i: viTri + 1, n: hangDoi.length })}</p>
+      <p className="text-sm font-semibold text-chu-phu">{tr('tuVung.theThu', { i: viTri + 1, n: hangDoi.length })}</p>
       <ProgressBar className="mt-2" value={viTri} max={hangDoi.length} />
       <p className="my-8 text-center text-4xl font-extrabold" lang="en">
         {g.term}

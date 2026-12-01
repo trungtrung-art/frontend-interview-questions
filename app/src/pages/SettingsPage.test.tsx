@@ -129,4 +129,13 @@ describe('SettingsPage', () => {
       'true',
     );
   });
+
+  it('ô chọn file: tên truy cập "File sao lưu", tên file đã chọn nằm trong mô tả', async () => {
+    const { user } = renderWithApp(<SettingsPage />);
+    const input = await screen.findByLabelText('File sao lưu');
+    expect(input).toHaveAccessibleName('File sao lưu');
+    expect(input).toHaveAccessibleDescription('Chưa chọn file');
+    await user.upload(input, fileSaoLuu({ 'fx-02': THE }));
+    expect(input).toHaveAccessibleDescription('sao-luu.json');
+  });
 });
