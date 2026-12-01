@@ -1,7 +1,7 @@
 import { BookA, CalendarCheck, GraduationCap, Languages, Menu, Search, Settings } from 'lucide-react';
 import { useRef, useState, type Ref } from 'react';
 import { navigate, toHash, useRoute } from '../lib/router';
-import { denHan } from '../lib/status';
+import { demHomNay } from '../lib/status';
 import { usePhimTim } from '../lib/use-phim-tim';
 import { useContent } from '../state/content';
 import { useProgress } from '../state/progress';
@@ -32,11 +32,9 @@ export function TopBar({
   const oTim = useRef<HTMLInputElement>(null);
   usePhimTim(oTim);
   const khac = lang === 'vi' ? 'en' : 'vi';
-  const soDenHan = denHan(
-    questions.map((x) => x.id),
-    tienDo,
-    homNay,
-  ).length;
+  // Cùng con số với thẻ hero trang Hôm nay: câu mới + câu ôn lại.
+  const dem = demHomNay(questions, tienDo, homNay);
+  const soHomNay = dem.moi + dem.onLai;
 
   return (
     <header className="sticky top-0 z-30 border-b border-vien/40 bg-be-mat">
@@ -98,15 +96,15 @@ export function TopBar({
           <a
             href={toHash({ name: 'hom-nay' })}
             aria-current={route.name === 'hom-nay' ? 'page' : undefined}
-            aria-describedby="dem-den-han"
+            aria-describedby="dem-hom-nay"
             className={LINK_NAV}
           >
             <CalendarCheck aria-hidden="true" className="size-4" />
             <span>{tr('nav.homNay')}</span>
-            <Badge aria-hidden="true">{soDenHan}</Badge>
+            <Badge aria-hidden="true">{soHomNay}</Badge>
           </a>
-          <span id="dem-den-han" hidden>
-            {tr('homNay.denHan', { n: soDenHan })}
+          <span id="dem-hom-nay" hidden>
+            {tr('homNay.tongViec', { n: soHomNay })}
           </span>
           <a
             href={toHash({ name: 'tu-vung', flashcard: false })}

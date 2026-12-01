@@ -40,12 +40,22 @@ describe('TopBar', () => {
     expect(ghiChu).toHaveFocus();
   });
 
-  it('huy hiệu Hôm nay: tên liên kết giữ nguyên, số câu đến hạn nằm ở phần mô tả', async () => {
+  it('huy hiệu Hôm nay: tên liên kết giữ nguyên, tổng câu hôm nay (mới + ôn lại) nằm ở phần mô tả', async () => {
     const store = createMemoryStore({
       tienDo: { 'fx-01': { soLanOn: 1, diemGanNhat: 2, khoangNgay: 3, hanOn: '2026-11-20', lichSu: [] } },
     });
     renderWithApp(thanhTren(), { store });
-    expect(await screen.findByRole('link', { name: 'Hôm nay' })).toHaveAccessibleDescription('1 câu đến hạn');
+    // Bộ mẫu có 3 câu: fx-01 đến hạn (1 ôn lại) + 2 câu chưa học = 3, khớp thẻ hero trang Hôm nay.
+    const link = await screen.findByRole('link', { name: 'Hôm nay' });
+    expect(link).toHaveAccessibleDescription('3 câu hôm nay');
+    expect(link).toHaveTextContent('3');
+  });
+
+  it('huy hiệu Hôm nay: chưa học gì vẫn đếm câu mới, không hiện 0', async () => {
+    renderWithApp(thanhTren());
+    const link = await screen.findByRole('link', { name: 'Hôm nay' });
+    expect(link).toHaveAccessibleDescription('3 câu hôm nay');
+    expect(link).toHaveTextContent('3');
   });
 
   it('đổi ngôn ngữ xong, focus vẫn ở nút đổi ngôn ngữ (WCAG 2.4.3)', async () => {
