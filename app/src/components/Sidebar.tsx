@@ -78,7 +78,7 @@ export function Sidebar({ open, onNavigate }: { open: boolean; onNavigate?: () =
                       <a
                         href={toHash({ name: 'mang', mang: a.id, tang: tang || undefined })}
                         aria-current={hienTai ? 'page' : undefined}
-                        className="min-w-0 flex-1 truncate text-sm font-semibold text-chu hover:text-thuong-hieu"
+                        className="line-clamp-2 min-w-0 flex-1 text-sm font-semibold text-chu no-underline hover:text-thuong-hieu hover:underline"
                       >
                         {a[lang]}
                       </a>

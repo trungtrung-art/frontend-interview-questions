@@ -12,7 +12,7 @@ import { cn } from '../ui/cn';
 import { Kbd } from '../ui/Kbd';
 
 const LINK_NAV =
-  'inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-semibold text-chu transition-colors duration-150 hover:bg-be-mat-2 aria-[current=page]:bg-thuong-hieu-nhat aria-[current=page]:text-thuong-hieu';
+  'inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-semibold text-chu no-underline transition-colors duration-150 hover:bg-be-mat-2 hover:underline aria-[current=page]:bg-thuong-hieu-nhat aria-[current=page]:text-thuong-hieu';
 
 /** Spec D1 mục 6.1: tên app, ô tìm lớn (phím /), Hôm nay · N, Từ vựng, Cài đặt, VI/EN, ô cho D2. */
 export function TopBar({
@@ -52,7 +52,7 @@ export function TopBar({
           <Menu aria-hidden="true" className="size-4" />
           {tr('nav.menu')}
         </button>
-        <a href={toHash({ name: 'hom-nay' })} className="flex items-center gap-2 font-extrabold text-chu">
+        <a href={toHash({ name: 'hom-nay' })} className="flex items-center gap-2 font-extrabold text-chu no-underline hover:underline">
           <span className="grid size-8 place-items-center rounded-xl bg-thuong-hieu text-tren-thuong-hieu">
             <GraduationCap aria-hidden="true" className="size-5" />
           </span>
