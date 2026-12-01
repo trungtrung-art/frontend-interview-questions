@@ -32,7 +32,7 @@ export function GradeButton({
       aria-describedby={id}
       onClick={onClick}
       className={cn(
-        'flex min-w-0 flex-1 cursor-pointer flex-col items-center gap-1 rounded-xl border-2 px-3 py-3 font-bold transition duration-150 hover:-translate-y-0.5 sm:py-4',
+        'flex min-w-0 flex-1 cursor-pointer flex-col items-center gap-1 rounded-xl border-2 px-3 py-3 font-bold transition duration-150 hover:-translate-y-0.5 motion-reduce:hover:translate-y-0 sm:py-4',
         LOP_DIEM[diem],
       )}
     >

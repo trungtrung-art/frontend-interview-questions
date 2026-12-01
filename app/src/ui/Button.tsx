@@ -12,7 +12,7 @@ const BIEN_THE: Record<BienTheNut, string> = {
   primary: 'border border-thuong-hieu bg-thuong-hieu text-tren-thuong-hieu shadow-the hover:shadow-noi',
   secondary: 'border border-vien bg-be-mat text-chu hover:bg-be-mat-2',
   ghost: 'border border-transparent text-chu hover:bg-be-mat-2',
-  'tren-mau': 'border border-be-mat bg-be-mat text-thuong-hieu shadow-the hover:bg-be-mat-2',
+  'tren-mau': 'border border-be-mat bg-be-mat text-thuong-hieu shadow-the hover:bg-be-mat-2 focus-visible:outline-be-mat',
 };
 
 const CO: Record<CoNut, string> = {

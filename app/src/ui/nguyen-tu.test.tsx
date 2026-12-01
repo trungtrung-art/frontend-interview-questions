@@ -40,7 +40,7 @@ describe('Button', () => {
     );
     const a = screen.getByRole('link', { name: 'Bắt đầu ôn' });
     expect(a).toHaveAttribute('href', '#/cau/fx-01');
-    expect(a).toHaveClass('bg-be-mat', 'text-thuong-hieu');
+    expect(a).toHaveClass('bg-be-mat', 'text-thuong-hieu', 'focus-visible:outline-be-mat');
   });
 });
 
