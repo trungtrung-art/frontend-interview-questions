@@ -16,6 +16,7 @@ import { Button } from '../ui/Button';
 import { Callout } from '../ui/Callout';
 import { Card } from '../ui/Card';
 import { Chip } from '../ui/Chip';
+import { cn } from '../ui/cn';
 import { EvidenceTag } from '../ui/EvidenceTag';
 import { ICON_MUC } from '../ui/icon-muc';
 
@@ -136,14 +137,16 @@ export function QuestionPage({ id }: { id: string }) {
 
       {sections.map((s) => {
         const Icon = ICON_MUC[s.key];
+        const laBay = s.key === 'bay';
         const noiDung = (
           <>
             <div className="mb-3 flex items-center gap-2">
-              <Icon aria-hidden="true" className="size-5 shrink-0 text-thuong-hieu" />
+              <Icon aria-hidden="true" className={cn('size-5 shrink-0', laBay ? 'text-diem-chua-dam' : 'text-thuong-hieu')} />
               <h2
                 id={`muc-${s.key}`}
                 ref={s.key === keyMucMoi ? dauMucMoi : undefined}
                 tabIndex={s.key === keyMucMoi ? -1 : undefined}
+                className={laBay ? 'text-diem-chua-dam' : undefined}
                 dangerouslySetInnerHTML={{ __html: s.tieuDe }}
               />
             </div>
@@ -169,7 +172,7 @@ export function QuestionPage({ id }: { id: string }) {
           </Button>
         </p>
       )}
-      {revealed && ketQua === null && <GradeButtons onGrade={grade} cu={the} sticky />}
+      {revealed && ketQua === null && <GradeButtons onGrade={grade} cu={the} sticky className="-mx-4 px-4 md:-mx-8 md:px-8" />}
       <p role="status" ref={vungKetQua} tabIndex={-1} className="mt-4 font-semibold">
         {ketQua && (
           <>

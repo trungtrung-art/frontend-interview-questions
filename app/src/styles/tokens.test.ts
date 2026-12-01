@@ -23,11 +23,11 @@ const BAT_BUOC = [
 /** [màu chữ, màu nền]: chữ thường, cần ≥ 4.5:1. Mỗi cặp ứng với một chỗ dùng thật trong giao diện. */
 const CAP_CHU: [string, string][] = [
   ['chu', 'nen'], ['chu', 'be-mat'], ['chu', 'be-mat-2'], ['chu', 'thuong-hieu-nhat'],
-  ['chu', 'diem-tam-nhat'], // nội dung trong Callout "Bẫy"
+  ['chu', 'diem-chua-nhat'], // nội dung trong Callout "Bẫy"
   ['chu', 'nhom-loi-nhat'], ['chu', 'nhom-ngoai-nhat'], ['chu', 'nhom-ai-nhat'],
   ['chu-phu', 'nen'], ['chu-phu', 'be-mat'], ['chu-phu', 'be-mat-2'], ['chu-phu', 'thuong-hieu-nhat'],
   ['thuong-hieu', 'nen'], ['thuong-hieu', 'be-mat'], ['thuong-hieu', 'be-mat-2'], ['thuong-hieu', 'thuong-hieu-nhat'],
-  ['thuong-hieu', 'diem-tam-nhat'], // liên kết trong Callout "Bẫy"
+  ['thuong-hieu', 'diem-chua-nhat'], // liên kết trong Callout "Bẫy"
   ['tren-thuong-hieu', 'thuong-hieu'],
   ['tren-thuong-hieu', 'nhom-ai-dam'], // đầu cuối của gradient thẻ hero
   ['canh-bao', 'canh-bao-nhat'],

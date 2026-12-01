@@ -15,10 +15,13 @@ export function GradeButtons({
   onGrade,
   cu,
   sticky = false,
+  className,
 }: {
   onGrade: (diem: Diem) => void;
   cu: TheOn | undefined;
   sticky?: boolean;
+  /** Lề/đệm theo bố cục của trang chứa (vd. lề âm để thanh dính tràn hết bề ngang thẻ). */
+  className?: string;
 }) {
   const { tr } = useI18n();
   const { now } = useProgress();
@@ -29,8 +32,8 @@ export function GradeButtons({
       aria-label={tr('cau.chamDiem')}
       className={cn(
         'flex gap-2 sm:gap-3',
-        sticky &&
-          'sticky bottom-0 z-20 -mx-4 mt-8 rounded-t-2xl border-t border-vien/40 bg-be-mat px-4 py-3 shadow-noi md:-mx-8 md:px-8',
+        sticky && 'sticky bottom-0 z-20 mt-8 rounded-t-2xl border-t border-vien/40 bg-be-mat py-3 shadow-noi',
+        className,
       )}
     >
       {DIEM.map((d) => (

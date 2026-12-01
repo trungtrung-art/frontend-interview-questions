@@ -112,7 +112,7 @@ describe('Callout, AreaIcon, EvidenceTag', () => {
     );
     const s = screen.getByRole('region', { name: 'Bẫy' });
     expect(s).toHaveAttribute('data-callout', 'bay');
-    expect(s).toHaveClass('bg-diem-tam-nhat');
+    expect(s).toHaveClass('border-diem-chua', 'bg-diem-chua-nhat');
   });
 
   it('AreaIcon là svg aria-hidden', () => {

@@ -4,7 +4,7 @@ import { cn } from './cn';
 export type BienTheCallout = 'bay' | 'tra-loi-mau';
 
 const LOP: Record<BienTheCallout, string> = {
-  bay: 'border-diem-tam bg-diem-tam-nhat',
+  bay: 'border-diem-chua bg-diem-chua-nhat',
   'tra-loi-mau': 'border-thuong-hieu bg-thuong-hieu-nhat',
 };
 

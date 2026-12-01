@@ -157,6 +157,7 @@ describe('QuestionPage', () => {
       'data-callout',
       'bay',
     );
+    expect(screen.getByRole('heading', { name: 'Bẫy: cách sửa hiển nhiên mà sai' })).toHaveClass('text-diem-chua-dam');
     expect(screen.getByRole('heading', { name: 'Trả lời mẫu 60 giây' }).closest('section')).toHaveAttribute(
       'data-callout',
       'tra-loi-mau',

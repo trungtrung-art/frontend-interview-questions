@@ -45,4 +45,15 @@ test('thanh chấm điểm dính đáy màn hình khi cuộn lên đầu câu', 
   await page.evaluate(() => window.scrollTo(0, 0));
   await expect(cham).toBeInViewport();
   expect(await cham.evaluate((el) => getComputedStyle(el).position)).toBe('sticky');
+
+  // Cuộn tới cuối: thanh về chỗ tự nhiên trong luồng, nằm trên mục Bằng chứng và không che nó.
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  const bangChung = page.locator('#muc-bang-chung');
+  await expect(bangChung).toBeInViewport();
+  await expect(async () => {
+    const thanh = await cham.boundingBox();
+    const muc = await bangChung.boundingBox();
+    expect(thanh && muc).toBeTruthy();
+    expect(thanh!.y + thanh!.height).toBeLessThanOrEqual(muc!.y);
+  }).toPass();
 });
