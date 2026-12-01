@@ -126,7 +126,7 @@ export function TopBar({
           </a>
         </nav>
         {/* D2 (game hóa) gắn nội dung vào đây. Rỗng thì không chiếm chỗ. */}
-        <div data-slot="gamification" className="empty:hidden" />
+        <div data-slot="gamification" data-vi-tri="thanh-tren" className="empty:hidden" />
         {/*
           Chỉ ngôn ngữ đích nằm trong nút: chữ nhìn thấy phải nằm trong tên nút (WCAG 2.5.3).
           Nút là MỘT phần tử cố định, chỉ đổi chữ và tên, nên đổi ngôn ngữ xong focus vẫn ở nút (WCAG 2.4.3).

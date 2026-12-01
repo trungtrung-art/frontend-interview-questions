@@ -6,7 +6,7 @@ export type BienTheNut = 'primary' | 'secondary' | 'ghost' | 'tren-mau';
 export type CoNut = 'sm' | 'md' | 'lg';
 
 const GOC =
-  'inline-flex cursor-pointer items-center justify-center gap-2 rounded-full font-semibold no-underline transition duration-150 disabled:cursor-not-allowed disabled:opacity-60';
+  'inline-flex cursor-pointer items-center justify-center gap-2 rounded-full font-semibold no-underline transition duration-150 focus-visible:transition-none disabled:cursor-not-allowed disabled:opacity-60';
 
 const BIEN_THE: Record<BienTheNut, string> = {
   primary: 'border border-thuong-hieu bg-thuong-hieu text-tren-thuong-hieu shadow-the hover:shadow-noi',

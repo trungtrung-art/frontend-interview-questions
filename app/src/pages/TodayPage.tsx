@@ -11,15 +11,16 @@ import { cn } from '../ui/cn';
 import { LOP_NHOM } from '../ui/mang-giao-dien';
 import { ProgressBar } from '../ui/ProgressBar';
 
-/** Route #/: thẻ hero (đến hạn, mới · ôn lại, Bắt đầu ôn), ô cho D2, lưới tiến độ theo mảng. */
+/** Route #/: thẻ hero (tổng việc hôm nay, mới · ôn lại, Bắt đầu ôn), ô cho D2, lưới tiến độ theo mảng. */
 export function TodayPage() {
   const { areas, areaById, questions } = useContent();
   const { tienDo, homNay } = useProgress();
   const { lang, tr } = useI18n();
   const ids = questions.map((q) => q.id);
-  const due = denHan(ids, tienDo, homNay);
-  const moi = chuaHoc(ids, tienDo);
   const dem = demHomNay(questions, tienDo, homNay);
+  const tong = dem.moi + dem.onLai;
+  // Ưu tiên câu đến hạn sớm nhất; không có thì câu mới đầu tiên.
+  const cauDau = tong > 0 ? (denHan(ids, tienDo, homNay)[0] ?? chuaHoc(ids, tienDo)[0]) : undefined;
   const rows = tienDoTheoMang(areas, questions, tienDo, homNay);
 
   return (
@@ -29,11 +30,11 @@ export function TodayPage() {
         <p>{tr('homNay.rong')}</p>
       ) : (
         <div className="rounded-2xl bg-linear-to-br from-thuong-hieu to-nhom-ai-dam p-6 text-tren-thuong-hieu shadow-noi md:p-8">
-          <p className="text-3xl font-extrabold md:text-4xl">{tr('homNay.denHan', { n: due.length })}</p>
+          <p className="text-3xl font-extrabold md:text-4xl">{tr('homNay.tongViec', { n: tong })}</p>
           <p className="mt-1 font-semibold">{tr('homNay.moiOnLai', { moi: dem.moi, onLai: dem.onLai })}</p>
-          {due.length > 0 ? (
+          {cauDau ? (
             <p className="mt-5">
-              <ButtonLink bienThe="tren-mau" co="lg" href={toHash({ name: 'cau', id: due[0] })}>
+              <ButtonLink bienThe="tren-mau" co="lg" href={toHash({ name: 'cau', id: cauDau })}>
                 <Play aria-hidden="true" className="size-5" />
                 {tr('homNay.batDau')}
               </ButtonLink>
@@ -41,23 +42,11 @@ export function TodayPage() {
           ) : (
             <p className="mt-5">{tr('homNay.xong')}</p>
           )}
-          {moi.length > 0 && (
-            <p className="mt-3 text-sm">
-              {tr('homNay.cauMoi', { n: moi.length })}
-              {' · '}
-              <a
-                className="font-bold text-tren-thuong-hieu underline underline-offset-2 focus-visible:outline-be-mat"
-                href={toHash({ name: 'cau', id: moi[0] })}
-              >
-                {tr('homNay.hocMoi')}
-              </a>
-            </p>
-          )}
         </div>
       )}
 
       {/* D2 (game hóa) gắn nội dung vào đây. Rỗng thì không chiếm chỗ. */}
-      <div data-slot="gamification" className="empty:hidden" />
+      <div data-slot="gamification" data-vi-tri="hom-nay" className="empty:hidden" />
 
       {questions.length > 0 && (
         <>

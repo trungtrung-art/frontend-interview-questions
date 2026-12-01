@@ -14,7 +14,7 @@ test('mở câu → hiện đáp án → chấm → tải lại vẫn còn tiế
   await expect(page.getByText(/Đã ôn 1 lần · hạn ôn \d{4}-\d{2}-\d{2}/)).toBeVisible();
 
   await page.goto('/#/');
-  await expect(page.getByText(/2 câu chưa học/)).toBeVisible();
+  await expect(page.getByText(/2 câu mới · 0 câu ôn lại/)).toBeVisible();
   await expect(page.getByRole('alert')).toHaveCount(0);
 });
 

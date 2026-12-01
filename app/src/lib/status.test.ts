@@ -64,4 +64,8 @@ describe('demHomNay', () => {
   it('không có câu nào', () => {
     expect(demHomNay([], {}, HOM_NAY)).toEqual({ moi: 0, onLai: 0 });
   });
+
+  it('hạn đúng ngày mai: chưa tính là câu ôn lại, cũng không phải câu mới', () => {
+    expect(demHomNay([{ id: 'a' }], { a: the('2026-11-27') }, HOM_NAY)).toEqual({ moi: 0, onLai: 0 });
+  });
 });
