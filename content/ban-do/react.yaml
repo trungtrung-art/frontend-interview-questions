@@ -5,12 +5,18 @@
 - id: react-01
   tang: sau
   nhom: reconciliation-va-key
-  tinh-huong: "Xóa một dòng ở giữa danh sách việc cần làm, ô nhập đang gõ dở và trạng thái checkbox nhảy sang dòng bên dưới. Danh sách đang dùng index làm key."
-  vi-sao-senior: "Phải giải thích được reconciliation ghép phần tử theo key và vị trí, chẩn đoán vì sao state cục bộ đi theo vị trí chứ không theo dữ liệu, và chọn được key ổn định khi dữ liệu không có id sẵn."
+  tinh-huong: "Danh sách công việc ảo hóa (chỉ render các dòng trong khung nhìn) cho kéo-thả sắp xếp lại, dữ liệu nhập từ file CSV không có id. Dùng index làm key thì sau khi kéo một dòng, ô ghi chú đang gõ dở và checkbox nằm sai dòng; bản sửa thử bằng key={Math.random()} thì mất hết nội dung đang nhập."
+  vi-sao-senior: "Phải chọn cách sinh key khi dữ liệu không có id và nói rõ đánh đổi: gán id một lần lúc nhập dữ liệu (crypto.randomUUID, bộ đếm), băm nội dung (trùng khi hai dòng giống nhau, đổi khi sửa nội dung) hay index (sai khi sắp lại). Phải đo hậu quả bằng Profiler (đếm component mount lại sau mỗi lần kéo-thả), kiểm tra thư viện ảo hóa lấy key từ đâu, và quyết định giữ state trong dòng hay nâng lên store theo id."
   dau-vet:
     - loai: nguon
       url: https://react.dev/learn/rendering-lists
       ghi-chu: "react.dev cảnh báo đúng lỗi dùng index làm key khi chèn, xóa, sắp lại. Trích: «Index as a key often leads to subtle and confusing bugs.»"
+    - loai: nguon
+      url: https://react.dev/learn/rendering-lists
+      ghi-chu: "Cùng trang nêu hậu quả của key sinh mỗi lần render và cách sinh key cho dữ liệu tạo cục bộ. Trích: «leading to all your components and DOM being recreated every time» và «use an incrementing counter, crypto.randomUUID() or a package like uuid when creating items»"
+    - loai: nguon
+      url: https://react.dev/reference/react/Profiler
+      ghi-chu: "Profiler cho biết cây vừa mount hay chỉ cập nhật, dùng để đếm số lần mount lại sau khi sắp xếp. Trích: «This lets you know whether the tree has just been mounted for the first time or re-rendered due to a change in props, state, or Hooks.»"
   lien-quan: [react-02]
   trang-thai: cho-viet
 - id: react-02
@@ -30,12 +36,15 @@
 - id: react-03
   tang: sau
   nhom: reconciliation-va-key
-  tinh-huong: "Ô input trong một form mất focus sau mỗi ký tự gõ. Component con chứa input được khai báo ngay bên trong thân component cha."
-  vi-sao-senior: "Phải chẩn đoán được rằng mỗi lần render tạo một kiểu component mới nên React hủy và mount lại cây con, phân biệt với lỗi key, và biết công cụ nào (DevTools highlight, log mount) để xác nhận."
+  tinh-huong: "Form hồ sơ nhiều bước trên production nhận báo lỗi không đều: đang gõ thì ô mất focus, một khối địa chỉ thỉnh thoảng trắng lại dữ liệu đã nhập. Code review không thấy key sai; trong form có nhiều component con được khai báo bên trong thân component cha để dùng chung closure."
+  vi-sao-senior: "Phải chẩn đoán bằng công cụ chứ không đoán: dùng React DevTools (highlight khi render) hoặc Profiler với phase mount, update để chứng minh cây con bị mount lại mỗi khi cha render, phân biệt với key đổi hay điều kiện render làm đổi vị trí. Sau đó chọn giữa tách component ra ngoài và truyền props, giữ closure nhưng gọi như hàm trả JSX, hay đưa state lên cha, và nêu cái giá của từng cách (truyền props dài, mất ranh giới component, mất khả năng memo)."
   dau-vet:
     - loai: nguon
       url: https://react.dev/learn/preserving-and-resetting-state
       ghi-chu: "react.dev có Pitfall riêng cho lỗi khai báo component lồng nhau làm mất state. Trích: «This is why you should not nest component function definitions.»"
+    - loai: nguon
+      url: https://react.dev/reference/react/Profiler
+      ghi-chu: "Tham số phase của onRender phân biệt mount với cập nhật, đủ để xác nhận cây con bị mount lại. Trích: «This lets you know whether the tree has just been mounted for the first time or re-rendered due to a change in props, state, or Hooks.»"
   lien-quan: [react-01]
   trang-thai: cho-viet
 - id: react-04
@@ -116,13 +125,16 @@
 - id: react-10
   tang: sau
   nhom: effect-va-cleanup
-  tinh-huong: "Ở môi trường dev, log cho thấy kết nối và request analytics bị gửi hai lần khi mount. Một thành viên muốn bỏ StrictMode cho yên."
-  vi-sao-senior: "Phải giải thích Strict Mode cố ý mount, unmount, mount lại để lộ effect thiếu cleanup, phân biệt lỗi thật với hành vi chỉ có ở dev, và biết cách sửa từng loại effect thay vì tắt Strict Mode."
+  tinh-huong: "Màn hình xác nhận đơn hàng có một effect khi mount làm ba việc: mở WebSocket theo dõi trạng thái đơn, gửi sự kiện analytics xem trang, và gọi API trừ điểm thưởng. Ở dev thấy cả ba chạy hai lần; một thành viên đề xuất tắt StrictMode, người khác đề xuất thêm ref cờ «đã chạy»."
+  vi-sao-senior: "Phải phân loại từng tác dụng phụ: kết nối cần cleanup đối xứng để chạy lại vô hại, analytics chấp nhận trùng ở dev hoặc chuyển sang sự kiện điều hướng, còn thao tác thay đổi dữ liệu (trừ điểm, thanh toán) không được nằm trong effect mà thuộc event handler, kèm chống gửi trùng ở server. Phải giải thích vì sao ref cờ chỉ che triệu chứng (rời trang rồi bấm Back thì effect vẫn chạy lại) và đánh đổi giữa sửa thiết kế với tắt kiểm tra."
   dau-vet:
     - loai: nguon
       url: https://react.dev/learn/synchronizing-with-effects
       ghi-chu: "react.dev giải thích vì sao effect chạy hai lần ở dev. Trích: «in development React remounts every component once immediately after its initial mount.»"
-  lien-quan: [react-09]
+    - loai: nguon
+      url: https://react.dev/learn/synchronizing-with-effects
+      ghi-chu: "Mục Not an Effect: Buying a product nói thao tác mua không thuộc effect, mục Sending analytics gợi ý nơi khác để gửi analytics. Trích: «However, this is also why you shouldn’t put this logic in an Effect.» và «You may also send analytics from the route change event handlers instead of Effects.»"
+  lien-quan: [react-09, react-24]
   trang-thai: cho-viet
 
 # Lô 2: react-11 → react-20
@@ -195,12 +207,18 @@
 - id: react-17
   tang: sau
   nhom: suspense
-  tinh-huong: "Một Client Component gọi use(fetch(url)) trực tiếp trong thân hàm. Fallback hiện đi hiện lại, nội dung không bao giờ xuất hiện."
-  vi-sao-senior: "Phải giải thích vì sao React không giữ state cho lần render bị suspend nên promise tạo mới liên tục, và chọn nơi tạo, cache promise (Server Component, thư viện, cache ngoài component)."
+  tinh-huong: "Đội chuyển trang chi tiết sản phẩm sang đọc dữ liệu bằng use() trong Suspense. Bản đầu gọi use(fetch(url)) trong Client Component và fallback nhấp nháy mãi; giờ phải quyết định promise được tạo ở Server Component, ở loader của router, hay trong một thư viện cache phía client."
+  vi-sao-senior: "Phải giải thích vì sao promise tạo trong render bị tạo lại, rồi so sánh ba nơi tạo promise: Server Component (bắt đầu tải sớm, nhưng giá trị phải serialize được và buộc dùng framework hỗ trợ RSC), loader của router (tải song song với tải code, gắn vào điều hướng), thư viện cache (có dedupe và invalidation nhưng thêm phụ thuộc và phải thiết kế key cache). Phải nói được khi dữ liệu đổi thì ai làm mất hiệu lực promise cũ, và mỗi lựa chọn ảnh hưởng thế nào tới waterfall."
   dau-vet:
     - loai: nguon
       url: https://react.dev/reference/react/use
       ghi-chu: "Pitfall trong tài liệu use. Trích: «Promises created during render are recreated on every render, which causes React to show the Suspense fallback repeatedly and prevents content from appearing.»"
+    - loai: nguon
+      url: https://react.dev/reference/react/use
+      ghi-chu: "Cùng trang nêu ràng buộc của hai nơi tạo promise: phải cache ở client, phải serialize được khi đi từ Server Component. Trích: «The Promise must be cached so that the same instance is reused across re-renders.» và «When passing a Promise from a Server Component to a Client Component, its resolved value must be serializable.»"
+    - loai: nguon
+      url: https://react.dev/reference/react/Suspense
+      ghi-chu: "Tài liệu Suspense giao việc tải dữ liệu cho framework hỗ trợ Suspense. Trích: «The exact way you load your data depends on your framework»"
   lien-quan: [react-15, react-16]
   trang-thai: cho-viet
 - id: react-18
@@ -349,11 +367,17 @@
 - id: react-30
   tang: sau
   nhom: kien-truc-component
-  tinh-huong: "Một widget lỗi làm trắng cả trang. Sau khi thêm error boundary ở gốc, lỗi trong onClick và trong callback setTimeout vẫn không được bắt."
-  vi-sao-senior: "Phải biết error boundary bắt được gì và không bắt được gì, thiết kế vị trí đặt boundary theo vùng giao diện, cách đưa lỗi bất đồng bộ vào boundary, và cách báo lỗi lên hệ thống giám sát."
+  tinh-huong: "Trang quản trị gồm bảng dữ liệu, biểu đồ và sidebar. Một biểu đồ lỗi khi render làm trắng cả trang, còn lỗi trong onClick lưu dữ liệu và trong callback setTimeout không vào boundary nào và không lên hệ thống giám sát; cần thiết kế lại cách bắt, báo và phục hồi lỗi."
+  vi-sao-senior: "Phải chọn mức chia boundary (gốc, theo route, theo widget), cân giữa hỏng một phần với số fallback phải thiết kế; nối onCaughtError và onUncaughtError của createRoot vào hệ thống giám sát kèm componentStack; chọn cách phục hồi (reset khi đổi route hay dữ liệu, nút thử lại); và quyết định lỗi event, async xử lý tại chỗ bằng try/catch kèm thông báo hay đưa vào boundary bằng cách set state rồi ném lại trong render."
   dau-vet:
     - loai: nguon
       url: https://react.dev/reference/react/Component
       ghi-chu: "Tài liệu error boundary liệt kê các loại lỗi không bắt được, gồm event handler và code bất đồng bộ. Trích: «Error boundaries do not catch errors for:»"
-  lien-quan: [react-29]
+    - loai: nguon
+      url: https://react.dev/reference/react-dom/client/createRoot
+      ghi-chu: "createRoot có hai callback để báo lỗi lên giám sát, tách lỗi đã bị boundary bắt với lỗi không ai bắt. Trích: «Callback called when React catches an error in an Error Boundary.» và «Callback called when an error is thrown and not caught by an Error Boundary.»"
+    - loai: nguon
+      url: https://github.com/bvaughn/react-error-boundary
+      ghi-chu: "Thư viện react-error-boundary (được react.dev nhắc tới) hỗ trợ reset boundary theo key. Trích: «When changed, these keys will reset a triggered error boundary.»"
+  lien-quan: [react-29, js-19]
   trang-thai: cho-viet

@@ -62,12 +62,15 @@
 - id: js-05
   tang: sau
   nhom: this-va-prototype
-  tinh-huong: "Một class service truyền method của nó vào addEventListener và vào thư viện bên thứ ba, rồi gặp lỗi đọc thuộc tính của undefined. Đội tranh luận giữa bind trong constructor và chuyển sang arrow function dạng class field."
-  vi-sao-senior: "Phải giải thích this được quyết định bởi cách gọi, rồi cân nhắc cái giá của arrow field (mỗi instance một hàm, không nằm trên prototype, khó override và khó spy trong test) so với bind, và chú ý tới việc gỡ listener cần đúng tham chiếu hàm."
+  tinh-huong: "Một lớp điều khiển được tạo cho từng ô của lưới dữ liệu (giả định của tình huống: hàng chục nghìn instance) và truyền method vào addEventListener nên mất this. Đội tranh luận giữa arrow function dạng class field, bind trong constructor, và một listener ủy quyền duy nhất ở cấp lưới."
+  vi-sao-senior: "Phải giải thích this do cách gọi quyết định, rồi đo chứ không đoán: so heap snapshot giữa các phương án, vì arrow field và bind đều tạo một hàm cho mỗi instance trong khi method trên prototype chỉ có một bản. Phải cân nhắc arrow field không nằm trên prototype nên lớp con không gọi được qua super và spy trên prototype trong test không bắt được, gỡ listener cần giữ đúng tham chiếu, còn ủy quyền sự kiện thì đổi lại bằng logic tìm đúng instance từ event.target."
   dau-vet:
     - loai: nguon
       url: https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/this
       ghi-chu: "MDN nói this của callback do nơi gọi quyết định. Trích: «When a function is passed as a callback, the value of this depends on how the callback is called»"
+    - loai: nguon
+      url: https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/this
+      ghi-chu: "Cùng trang nêu cái giá bộ nhớ của method tự bind và arrow function dạng class field. Trích: «each instance of the class will have its own copy of the method, which increases memory usage.»"
   lien-quan: [js-06, js-13]
   trang-thai: cho-viet
 - id: js-06
@@ -109,8 +112,8 @@
 - id: js-09
   tang: sau
   nhom: async-va-huy
-  tinh-huong: "Trang tổng quan gọi song song khoảng hai mươi API bằng Promise.all. Một API phụ lỗi là cả trang báo lỗi, trong khi các request khác vẫn tiếp tục chạy và tốn băng thông."
-  vi-sao-senior: "Phải chọn đúng giữa Promise.all, allSettled, any và race theo ngữ nghĩa nghiệp vụ, biết reject sớm không hủy các promise còn lại, và thiết kế giới hạn số request đồng thời cùng hủy phần còn lại khi cần."
+  tinh-huong: "Trang tổng quan gọi khoảng hai mươi API khi mở (con số là giả định của tình huống) bằng một Promise.all. Một API phụ lỗi là cả trang báo lỗi, bắn cùng lúc hết thì backend bị dồn tải, và người dùng rời trang thì các request vẫn chạy."
+  vi-sao-senior: "Phải chọn ngữ nghĩa theo nghiệp vụ (API bắt buộc dùng all, khối phụ dùng allSettled để hiển thị một phần), giới hạn số request đồng thời (hàng đợi tự viết hoặc thư viện kiểu p-limit) và đánh đổi thời gian tải tổng với tải lên backend, gắn timeout và hủy bằng AbortSignal.timeout kết hợp AbortSignal.any. Phải đo bằng waterfall của tab Network trước và sau, và biết reject sớm không tự hủy các request còn lại."
   dau-vet:
     - loai: nguon
       url: https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Promise/all
@@ -118,6 +121,12 @@
     - loai: nguon
       url: https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Promise/allSettled
       ghi-chu: "MDN nói khi nào nên dùng allSettled. Trích: «tasks that are not dependent on one another to complete successfully»"
+    - loai: nguon
+      url: https://github.com/sindresorhus/p-limit
+      ghi-chu: "Thư viện p-limit giới hạn số tác vụ async chạy cùng lúc, một phương án cho hàng đợi request. Trích: «async functions with limited concurrency»"
+    - loai: nguon
+      url: https://developer.mozilla.org/en-US/docs/Web/API/AbortSignal/any_static
+      ghi-chu: "MDN nêu giới hạn khi gộp signal hủy và timeout. Trích: «Aborting the returned signal does not abort the other input signals or cancel their timeouts.»"
   lien-quan: [js-10, js-20]
   trang-thai: cho-viet
 - id: js-10
@@ -183,13 +192,19 @@
 - id: js-15
   tang: sau
   nhom: gc-va-bo-nho
-  tinh-huong: "Một thư viện tooltip lưu metadata cho từng phần tử DOM trong một Map. Phần tử bị xóa khỏi trang nhưng metadata và cả phần tử vẫn còn trong heap."
-  vi-sao-senior: "Phải giải thích tham chiếu mạnh và yếu đối với GC, chọn WeakMap khi metadata gắn theo vòng đời đối tượng, và biết giới hạn của nó (không duyệt được, không đếm được, key phải là đối tượng)."
+  tinh-huong: "Một thư viện tooltip lưu metadata cho từng phần tử DOM trong một Map. Sau nhiều lần chuyển trang trong SPA, bộ nhớ của tab tăng dần; nghi phạm là các phần tử đã gỡ khỏi trang vẫn bị Map giữ lại."
+  vi-sao-senior: "Phải xác nhận rò rỉ bằng số liệu: chụp heap snapshot trước và sau một kịch bản lặp lại, dùng Comparison view và lọc phần tử detached để thấy retainer là Map, rồi đo lại sau khi đổi sang WeakMap. Phải biết cái giá của WeakMap: không duyệt, không đếm được nên mất khả năng dọn hàng loạt hay theo dõi số lượng, key phải là đối tượng; và cân nhắc phương án khác như gỡ metadata tường minh khi phần tử bị hủy."
   dau-vet:
     - loai: nguon
       url: https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/WeakMap
       ghi-chu: "MDN mô tả key của WeakMap không ngăn GC. Trích: «as a key in a WeakMap does not prevent the object from being garbage collected»"
-  lien-quan: [js-16, js-14]
+    - loai: nguon
+      url: https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/WeakMap
+      ghi-chu: "Cùng trang nêu giới hạn đổi lại: không lấy được danh sách key. Trích: «There is no method to obtain a list of the keys.»"
+    - loai: nguon
+      url: https://developer.chrome.com/docs/devtools/memory-problems/heap-snapshots
+      ghi-chu: "Tài liệu Chrome DevTools hướng dẫn so hai snapshot và tìm đối tượng bị node detached giữ. Trích: «The Comparison view lets you find leaked objects by comparing multiple snapshots to each other.» và «objects that are kept alive because a detached DOM node references them.»"
+  lien-quan: [js-16, js-14, js-11]
   trang-thai: cho-viet
 - id: js-16
   tang: sau
@@ -316,23 +331,29 @@
 - id: js-25
   tang: sau
   nhom: typescript-nang-cao
-  tinh-huong: "Response API được ép kiểu bằng as sang interface đã khai báo. Khi backend đổi một trường thành nullable, ứng dụng crash ở runtime dù tsc không báo lỗi nào."
-  vi-sao-senior: "Phải hiểu kiểu bị xóa khi biên dịch nên as không kiểm tra gì lúc chạy, chọn nơi validate ở biên (schema runtime, sinh kiểu từ hợp đồng API), và biết type predicate tự viết cũng có thể nói dối."
+  tinh-huong: "Response API được ép bằng as sang interface; backend đổi một trường thành nullable và ứng dụng crash ở runtime dù tsc không báo lỗi. Đội muốn thêm validate runtime nhưng tranh luận đặt ở BFF hay ở client, và lo thư viện schema làm nặng bundle cũng như chậm khi parse danh sách lớn."
+  vi-sao-senior: "Phải hiểu as không kiểm tra gì lúc chạy, rồi chọn nơi validate có tính chi phí: ở BFF (một chỗ, không tốn bundle, nhưng client vẫn phải tin BFF), ở client (bắt mọi nguồn nhưng thêm kích thước bundle và thời gian parse), hay sinh kiểu từ hợp đồng API kèm kiểm tra trong CI. Phải đo kích thước bundle và thời gian parse với payload thật, cân nhắc biến thể thư viện nhẹ hoặc chỉ validate phần dữ liệu dùng tới, và biết type predicate tự viết cũng có thể nói dối."
   dau-vet:
     - loai: nguon
       url: https://www.typescriptlang.org/docs/handbook/2/everyday-types.html
       ghi-chu: "Handbook nhắc as không có kiểm tra runtime. Trích: «there is no runtime checking associated with a type assertion»"
+    - loai: nguon
+      url: https://zod.dev/v4
+      ghi-chu: "Ghi chú phát hành Zod 4 coi kích thước bundle là tiêu chí chọn biến thể thư viện schema. Trích: «with uncommonly strict bundle size constraints should consider Zod Mini.»"
   lien-quan: [js-26]
   trang-thai: cho-viet
 - id: js-26
   tang: sau
   nhom: typescript-nang-cao
-  tinh-huong: "State tải dữ liệu được mô tả bằng các cờ isLoading, isError, data, error tách rời. Giao diện thỉnh thoảng hiện cả spinner lẫn thông báo lỗi, và thêm trạng thái mới thì sót chỗ xử lý."
-  vi-sao-senior: "Phải mô hình hóa trạng thái bằng discriminated union để trạng thái bất khả không biểu diễn được, dùng kiểm tra exhaustive với never để trình biên dịch chỉ ra chỗ sót, và cân nhắc chi phí chuyển đổi code cũ."
+  tinh-huong: "Store của luồng đặt hàng dùng các cờ isLoading, isError, isSubmitting, isSuccess cùng data, error tách rời và được hàng chục component đọc. Giao diện thỉnh thoảng hiện cả spinner lẫn lỗi; đội muốn chuyển sang discriminated union nhưng không thể sửa mọi chỗ trong một lần."
+  vi-sao-senior: "Phải mô hình hóa lại bằng union có trường status để trạng thái bất khả không biểu diễn được, rồi thiết kế chuyển dần: giữ selector cũ suy ra từ status cho code chưa chuyển, chuyển từng màn hình, đặt kiểm tra exhaustive bằng never để khi thêm trạng thái mới (ví dụ hủy đơn) trình biên dịch chỉ ra mọi chỗ sót. Phải cân nhắc chi phí: thời gian chuyển đổi, rủi ro hai nguồn sự thật trong giai đoạn chuyển, và chỗ exhaustive không giúp được (nhánh default nuốt trạng thái mới, dữ liệu server chưa validate)."
   dau-vet:
     - loai: nguon
       url: https://www.typescriptlang.org/docs/handbook/2/narrowing.html
       ghi-chu: "Mục Exhaustiveness checking dựa trên tính chất của never. Trích: «no type is assignable to never (except never itself)»"
+    - loai: nguon
+      url: https://www.typescriptlang.org/docs/handbook/2/narrowing.html
+      ghi-chu: "Cùng trang định nghĩa discriminated union dựa trên trường chung kiểu literal, chính là trường status khi chuyển đổi. Trích: «When every type in a union contains a common property with literal types, TypeScript considers that to be a discriminated union»"
   lien-quan: [js-25]
   trang-thai: cho-viet
 - id: js-27
@@ -352,12 +373,15 @@
 - id: js-28
   tang: sau
   nhom: typescript-nang-cao
-  tinh-huong: "Object cấu hình route được khai báo kiểu Record string. Gõ sai tên route không bị báo, còn đổi sang as const kèm as thì che mất lỗi thiếu trường."
-  vi-sao-senior: "Phải phân biệt chú thích kiểu, as và satisfies (kiểm tra mà không làm rộng kiểu), biết khi nào cần giữ kiểu literal, và chọn đúng công cụ cho object cấu hình dùng chung."
+  tinh-huong: "File cấu hình route và feature flag dùng chung cho nhiều đội, vài trăm mục (con số là giả định của tình huống). Khai báo Record string thì gõ sai tên flag không bị báo và mất kiểu literal để suy luận; đổi sang as const kèm as thì che lỗi thiếu trường; đội cần cả suy luận literal lẫn kiểm tra cấu trúc."
+  vi-sao-senior: "Phải chọn giữa chú thích kiểu (kiểm tra nhưng làm rộng kiểu, mất literal), as (tắt kiểm tra) và satisfies kết hợp as const (kiểm tra mà giữ literal), rồi tính cái giá khi refactor: đổi tên một flag thì lỗi hiện ở đâu, kiểu suy ra từ object lớn ảnh hưởng thời gian tsc và gợi ý editor thế nào (đo bằng tsc --extendedDiagnostics), và khi nào phải chuyển sang schema runtime vì cấu hình đến từ server."
   dau-vet:
     - loai: nguon
       url: https://www.typescriptlang.org/docs/handbook/release-notes/typescript-4-9.html
       ghi-chu: "Ghi chú phát hành 4.9 mô tả satisfies. Trích: «without changing the resulting type of that expression»"
+    - loai: nguon
+      url: https://www.typescriptlang.org/docs/handbook/release-notes/typescript-4-9.html
+      ghi-chu: "Cùng trang nêu cái giá của chú thích kiểu: bắt được lỗi gõ sai nhưng mất thông tin kiểu. Trích: «but we’d lose the information about each property»"
   lien-quan: [js-29]
   trang-thai: cho-viet
 - id: js-29
