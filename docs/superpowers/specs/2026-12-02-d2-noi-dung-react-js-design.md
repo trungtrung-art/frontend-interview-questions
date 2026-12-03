@@ -111,6 +111,8 @@ Cách làm giống các lần kiểm chứng ở dự án con 1:
 
 Đầu ra là `content/.nhap/kiem-<id>.json`. Câu chỉ đạt khi không còn mục nào SAI, THIẾU NGUỒN hay LỆCH.
 
+Điều chỉnh sau câu thử react-09 (khoảng 1,16 triệu token, khoảng 5 giờ cho một câu): khẳng định được kê theo **đoạn có bằng chứng** chứ không theo từng câu, tức mỗi cặp (đoạn, `eN`) cần một khẳng định trích câu then chốt của đoạn (gộp được nhiều `eN` khi trích chứa đủ các `{eN}`), vai kiểm vẫn đọc hết đoạn và báo SAI nếu bất kỳ ý nào sai, và đối chiếu nguồn bằng bản `tai-nguon` thay vì `curl` lại từng trích; các lớp chặn còn giữ: phủ đủ mọi `eN`, trích bài nguyên văn, đối ứng VI/EN, trích nguồn bắt buộc và phải có trên trang đã tải, schema, đúng câu và vòng.
+
 ## 7. Bước 3: Nhà tuyển dụng
 
 Agent đóng vai một Lead Frontend đang phỏng vấn ứng viên Senior. Người này đã tự xử lý những sự cố như trong đề.

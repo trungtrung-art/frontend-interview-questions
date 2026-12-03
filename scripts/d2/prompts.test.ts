@@ -88,6 +88,24 @@ describe('prompt 4 vai', () => {
     expect(doc('prompt-kiem.md')).toContain('npm run d2 -- tai-nguon {{ID}}');
   });
 
+  it('vai kiểm: khẳng định theo đoạn có bằng chứng, đọc hết đoạn, grep trên bản tai-nguon thay vì curl lại từng trích', () => {
+    const text = doc('prompt-kiem.md');
+    expect(text).toContain('**Khẳng định theo đoạn có bằng chứng.**');
+    expect(text).toContain('**Đọc hết đoạn**');
+    expect(text).toContain('**ít nhất một khẳng định cho mỗi `eN` khác nhau**');
+    expect(text).toContain('mỗi cặp (đoạn, `eN`)');
+    expect(text).toContain('`content/.nhap/nguon/{{ID}}/` (trang nguồn đã tải bằng `tai-nguon`)');
+    expect(text).toContain('**Chỉ dùng `curl` hoặc WebFetch cho bằng chứng mà `_ket-qua.json` báo lỗi**');
+    for (const cu of ['60%', 'Mọi câu văn có `{eN}`', 'phải được đối chiếu bằng `curl`']) expect(text, cu).not.toContain(cu);
+    // Khớp luật gộp của doi-chieu.
+    expect(text).toContain('**ít nhất một mảnh ≥ 20 ký tự lấy từ chính trang của từng nguồn**');
+    expect(text).toContain('**Không gộp** nguồn đã tải với bằng chứng `chay`');
+    expect(text).toContain('thêm khẳng định cho cùng đoạn** (mỗi khẳng định tối đa 2 mảnh trích mỗi bằng chứng)');
+    expect(text).toContain('kể cả khi chỉ có một `eN`');
+    expect(text).toContain('mảnh ≥ 40 ký tự có trên **chính** file `<eN>.txt` của nó và không có trên mọi trang đã tải khác của câu');
+    expect(text).toContain('ba dấu chấm `...` **không** phải dấu nối');
+  });
+
   it('độ dài trả lời mẫu: vai viết và nhà tuyển dụng dùng cùng ngưỡng 150 từ', () => {
     expect(doc('prompt-viet.md')).toContain('120–150 từ ở bản EN');
     const ntd = doc('prompt-nha-tuyen-dung.md');
@@ -165,11 +183,13 @@ describe('kịch bản lô lo.workflow.js', () => {
     id, vong: 0, fileCau: `content/cau-hoi/react/${id}.md`, thuMucRepro: '', fileTuVungNhap: '',
     kiemCauDat: dat, kiemCauOutput: dat ? '✓' : '✗ lỗi kiem-cau', reproDat: true, tomTatSua: '',
   });
-  const kiem = (id: string, ketQua = 'DAT', o: { trichNguon?: string; tomTat?: string } = {}) => ({
+  /** Đoạn có bằng chứng duy nhất của bài giả; báo cáo kiểm giả có một khẳng định (theo đoạn) cho nó. */
+  const CAU_E1 = 'Đoạn giả có một bằng chứng {e1}.';
+  const kiem = (id: string, ketQua = 'DAT', o: { trichNguon?: string; tomTat?: string; bangChung?: string[] } = {}) => ({
     id, vong: 0, phienBan: [], ketLuan: ketQua === 'DAT' ? 'DAT' : 'TRUOT', tomTat: o.tomTat ?? '',
     bangChungDaKiem: [{ id: 'e1', loai: 'nguon', moDuoc: true, trich: 'trích nguyên văn đủ dài từ nguồn' }],
     khangDinh: [
-      { stt: 1, ngonNgu: 'vi', dong: 1, trichBai: 'x', bangChung: 'e1', doiUng: 0, ketQua, nguon: 'https://x', trichNguon: o.trichNguon ?? 'x', lyDo: '', deXuat: '' },
+      { stt: 1, ngonNgu: 'vi', dong: 1, trichBai: CAU_E1, bangChung: o.bangChung ?? ['e1'], doiUng: 0, ketQua, nguon: 'https://x', trichNguon: o.trichNguon ?? 'x', lyDo: '', deXuat: '' },
     ],
   });
   /** Số câu hỏi dồn trả lời được mặc định khớp điểm tiêu chí 5 (4 → 3/3, 3 → 2/3, còn lại → 1/3). */
@@ -183,8 +203,8 @@ describe('kịch bản lô lo.workflow.js', () => {
     };
   };
   const DC_SACH = { kiem: [], cham: [] };
-  /** Bài giả: mọi trích dẫn 'x' của báo cáo giả đều có trong bài, và bài có đúng một bằng chứng e1 loại nguon. */
-  const BAI_GIA = ['---', 'id: x', '---', '', ':::vi', 'x', ':::', '', ':::bang-chung', '- id: e1', '  loai: nguon', '  url: https://x', ':::', ''].join('\n');
+  /** Bài giả: mọi trích dẫn 'x' của báo cáo giả đều có trong bài; một đoạn có {e1} (bằng chứng duy nhất, loại nguon). */
+  const BAI_GIA = ['---', 'id: x', '---', '', ':::vi', 'x', '', CAU_E1, ':::', '', ':::bang-chung', '- id: e1', '  loai: nguon', '  url: https://x', ':::', ''].join('\n');
   /** Phần thêm cho agent Đối chiếu giả: lỗi cộng thêm (giả lập trích dẫn không có trong bài thật) hoặc ghi đè phán quyết. */
   type DcThem = { kiem?: string[]; cham?: string[]; ghiDe?: Partial<PhanQuyet>; dong?: string; dongDocLai?: string };
 
@@ -355,6 +375,13 @@ describe('kịch bản lô lo.workflow.js', () => {
     expect(kq.ketQua[0]).toMatchObject({ trangThai: 'can-nguoi-quyet', soVongSua: 0 });
     expect(kq.ketQua[0].lyDo).toContain('không hợp lệ');
     expect(nhan.filter((l) => l.startsWith('Viết'))).toHaveLength(1);
+  });
+
+  it('báo cáo kiểm thiếu khẳng định cho một đoạn có {eN} (quy tắc theo đoạn): kiểm lại với lỗi nêu đoạn', async () => {
+    const { nhan, prompt, kq } = await chay(['e-03'], (id, _v, lai) => [viet(id), kiem(id, 'DAT', { bangChung: lai ? ['e1'] : [] }), cham(id, [4, 4, 3, 3, 3, 3])]);
+    expect(nhan).toContain('Kiểm sự thật e-03 · vòng 0 · lại');
+    expect(prompt('Kiểm sự thật e-03 · vòng 0 · lại')).toContain('đoạn có bằng chứng thiếu khẳng định cho e1');
+    expect(kq.ketQua[0].trangThai).toBe('xong');
   });
 
   it('báo cáo kiểm thiếu bằng chứng (đối chiếu báo) hoặc DAT với nguồn mà trichNguon rỗng: kiểm lại', async () => {

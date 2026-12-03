@@ -33,6 +33,19 @@ describe('vanBanTuHtml', () => {
   });
 });
 
+describe('vanBanTuHtml: bỏ khung trang', () => {
+  it('bỏ nội dung nav, header, footer, aside và phần tử role navigation/banner/contentinfo', () => {
+    const html =
+      '<body><header><a href="/">React</a> v19.3 Search</header><nav>Learn Reference Community Blog</nav>' +
+      '<div role="navigation">Menu phụ</div><div class="x" role="banner">Biểu ngữ</div>' +
+      '<main><h1>useEffect</h1><p>React will call your cleanup function before the Effect runs again.</p>' +
+      '<aside>On this page</aside></main><div role="contentinfo">Bản quyền</div><footer>Copyright Meta</footer></body>';
+    const t = vanBanTuHtml(html);
+    expect(t).toContain('useEffect React will call your cleanup function before the Effect runs again.');
+    for (const khung of ['Search', 'Learn Reference', 'Menu phụ', 'Biểu ngữ', 'On this page', 'Bản quyền', 'Copyright']) expect(t, khung).not.toContain(khung);
+  });
+});
+
 describe('taiNguon', () => {
   const BAI = `---
 id: react-01

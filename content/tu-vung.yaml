@@ -99,3 +99,27 @@ Dead-letter queue:
   vi: Hàng đợi chứa các message xử lý thất bại quá số lần cho phép, để xem xét sau
   en: A queue that holds messages that failed processing too many times, for later inspection
   phat-am: /ˌdɛd ˈlɛtər kjuː/
+
+# --- react-09 ---
+Cleanup:
+  day-du: Effect cleanup function
+  vi: Hàm mà effect trả về, React gọi nó với giá trị cũ trước khi chạy lại effect và khi component bị gỡ
+  en: The function an Effect returns, which React calls with the old values before re-running the Effect and on unmount
+  phat-am: /ˈkliːnʌp/
+  vi-du: "The cleanup sets ignore to true so the old response is dropped."
+# --- react-09 (nháp, chờ gộp vào tu-vung.yaml) ---
+Race condition:
+  vi: Lỗi xảy ra khi kết quả phụ thuộc vào thứ tự hoàn thành của các thao tác chạy song song, ví dụ response về không theo thứ tự gửi
+  en: A bug where the outcome depends on which of several concurrent operations finishes first, such as responses arriving out of order
+  phat-am: /reɪs kənˈdɪʃən/
+  vi-du: "The stale product appears because of a race condition between two fetches."
+Stale closure:
+  vi: Closure giữ giá trị của lần render cũ nên đọc phải state hoặc props đã lỗi thời
+  en: A closure that captured values from an earlier render and reads outdated state or props
+  phat-am: /steɪl ˈkloʊʒər/
+  vi-du: "Comparing against productId inside the callback reads a stale closure, so the check always passes."
+Strict Mode:
+  vi: Chế độ chỉ có ở development của React, cố ý chạy thêm một vòng setup và cleanup của effect để lộ lỗi thiếu cleanup
+  en: A development-only React mode that runs an extra Effect setup and cleanup cycle to surface missing cleanup
+  phat-am: /strɪkt moʊd/
+  vi-du: "Under Strict Mode you see two fetches in the Network tab on mount."

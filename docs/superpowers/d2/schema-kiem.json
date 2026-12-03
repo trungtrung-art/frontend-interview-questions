@@ -69,7 +69,11 @@
             "minLength": 1
           },
           "bangChung": {
-            "type": "string"
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^e[0-9]+$"
+            }
           },
           "doiUng": {
             "type": "integer",
