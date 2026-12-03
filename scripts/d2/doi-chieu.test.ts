@@ -1,8 +1,10 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { cauCoBangChung, coTrongBai, doiChieu, doiChieuCham, doiChieuKiem, doiChieuVai, parseDoiChieuArgs, phanQuyet } from './doi-chieu';
+import { parseQuestion } from '../content/parse-question';
+import { maskCode } from '../content/prose';
+import { coTrongBai, doanVan, doiChieu, doiChieuCham, doiChieuKiem, doiChieuVai, parseDoiChieuArgs, phanQuyet } from './doi-chieu';
 
 const BAI = `---
 id: react-01
@@ -42,7 +44,13 @@ const kd = (o: Record<string, unknown> = {}) => ({
   stt: 1, ngonNgu: 'vi', dong: 9, trichBai: 'Giả sử danh sách có hàng nghìn dòng {e2}.', bangChung: 'e2', doiUng: 3,
   ketQua: 'DAT', nguon: '', trichNguon: '', lyDo: 'số giả định', deXuat: '', ...o,
 });
-/** Bốn khẳng định phủ đủ bốn câu có {eN} của BAI. */
+/** Đoạn văn có bằng chứng của BAI, rút gọn như trong thông báo lỗi. */
+const rutGon = (s: string) => (s.length > 60 ? `${s.slice(0, 60)}…` : s);
+const DOAN_VI = rutGon('Giả sử danh sách có hàng nghìn dòng {e2}. useMemo chỉ là tối ưu hiệu năng, và [[React]] có thể bỏ giá trị đã nhớ {e1}.');
+const DOAN_EN = rutGon('Suppose the list has thousands of rows {e2}. The repro counts one render per keystroke {e3}.');
+const thieu = (ids: string, nn: string, muc: string, dong: number, doan: string) =>
+  `đoạn có bằng chứng thiếu khẳng định cho ${ids} (${nn}, mục "${muc}", dòng ${dong}): "${doan}"`;
+/** Bốn khẳng định theo câu (dạng báo cáo cũ): phủ đủ mọi cặp (đoạn, eN) của BAI. */
 const KD_DU = () => [
   kd(),
   kd({ stt: 2, dong: 11, trichBai: 'giá trị đã nhớ {e1}.', bangChung: 'e1', doiUng: 0, nguon: 'https://react.dev/reference/react/useMemo', trichNguon: TRICH_REACT, lyDo: '' }),
@@ -134,14 +142,76 @@ describe('câu trong bài có sẵn dấu …', () => {
   });
 });
 
-describe('cauCoBangChung', () => {
-  it('tách câu có {eN} ở cả hai khối theo đúng ranh giới câu của quy tắc con số', () => {
-    expect(cauCoBangChung(BAI).map((c) => [c.ngonNgu, c.dong, c.cau])).toEqual([
-      ['vi', 9, 'Giả sử danh sách có hàng nghìn dòng {e2}.'],
-      ['vi', 11, 'giá trị đã nhớ {e1}.'],
-      ['en', 17, 'Suppose the list has thousands of rows {e2}.'],
-      ['en', 17, 'The repro counts one render per keystroke {e3}.'],
+describe('doanVan', () => {
+  const NL = String.fromCharCode(10);
+  const BAI_DOAN = [
+    '---', 'id: x', '---', '',
+    ':::vi',
+    '# Tiêu đề {e9}',
+    '## Mục một',
+    'Dòng đầu của đoạn {e1}',
+    'vẫn là đoạn đó {e2}.',
+    '',
+    'Đoạn sau dẫn vào danh sách:',
+    '- Mục thứ nhất {e1}',
+    '  nối dòng của mục thứ nhất.',
+    '1. Mục đánh số {e3}',
+    '',
+    '```js',
+    'const a = "{e7}";',
+    '```',
+    '',
+    '```mermaid',
+    'flowchart TD',
+    '  A["{e8}"] --> B',
+    '```',
+    '## Mục hai',
+    '| Cột | Nguồn |',
+    '|---|---|',
+    '| Hàng một | có {e4} |',
+    '| Hàng hai | `{e5}` trong code |',
+    '> Trích dẫn dòng một {e5}',
+    '> dòng hai.',
+    'Văn sau trích dẫn.',
+    ':::',
+    '',
+    ':::en',
+    '## Section',
+    'English paragraph {e1}.',
+    ':::',
+    '',
+  ].join(NL);
+
+  it('tách theo dòng trống, mục danh sách, hàng bảng, blockquote; bỏ code và mermaid; ghi mục ##', () => {
+    expect(doanVan(BAI_DOAN).map((d) => [d.ngonNgu, d.loai, d.muc, d.dong, d.van, d.ids])).toEqual([
+      ['vi', 'tieu-de', '', 6, '# Tiêu đề {e9}', ['e9']],
+      ['vi', 'tieu-de', 'Mục một', 7, '## Mục một', []],
+      ['vi', 'van', 'Mục một', 8, 'Dòng đầu của đoạn {e1} vẫn là đoạn đó {e2}.', ['e1', 'e2']],
+      ['vi', 'van', 'Mục một', 11, 'Đoạn sau dẫn vào danh sách:', []],
+      ['vi', 'muc-ds', 'Mục một', 12, '- Mục thứ nhất {e1} nối dòng của mục thứ nhất.', ['e1']],
+      ['vi', 'muc-ds', 'Mục một', 14, '1. Mục đánh số {e3}', ['e3']],
+      ['vi', 'tieu-de', 'Mục hai', 24, '## Mục hai', []],
+      ['vi', 'bang', 'Mục hai', 25, '| Cột | Nguồn |', []],
+      ['vi', 'bang', 'Mục hai', 27, '| Hàng một | có {e4} |', ['e4']],
+      ['vi', 'bang', 'Mục hai', 28, '| Hàng hai | `{e5}` trong code |', []],
+      ['vi', 'trich-dan', 'Mục hai', 29, '> Trích dẫn dòng một {e5} > dòng hai.', ['e5']],
+      ['vi', 'van', 'Mục hai', 31, 'Văn sau trích dẫn.', []],
+      ['en', 'tieu-de', 'Section', 35, '## Section', []],
+      ['en', 'van', 'Section', 36, 'English paragraph {e1}.', ['e1']],
     ]);
+  });
+
+  it('câu thật: mọi {eN} ngoài code đều thuộc đúng một đoạn, không đoạn nào chứa code fence', () => {
+    for (const f of ['hieu-nang/perf-03', 'ai-features/ai-01', 'backend/be-01', 'react/react-09']) {
+      const bai = readFileSync(new URL(`../../content/cau-hoi/${f}.md`, import.meta.url), 'utf8');
+      const ds = doanVan(bai);
+      const { question } = parseQuestion('cau.md', bai);
+      const tong = (['vi', 'en'] as const).reduce((n, nn) => n + [...maskCode(question.blocks[nn]!.content).matchAll(/\{e\d+\}/g)].length, 0);
+      const trongDoan = ds.reduce((n, d) => n + [...maskCode(d.van).matchAll(/\{e\d+\}/g)].length, 0);
+      expect(trongDoan, f).toBe(tong);
+      expect(ds.some((d) => d.van.includes('```')), f).toBe(false);
+      expect(ds.filter((d) => d.ids.length).length, f).toBeGreaterThan(10);
+    }
   });
 });
 
@@ -172,7 +242,7 @@ describe('doiChieuKiem', () => {
     expect(loi).toEqual([
       'khangDinh 1: trichBai không có nguyên văn trong bài',
       'khangDinh 1: bangChung "e7" không có trong bài',
-      'câu có bằng chứng chưa được khẳng định nào phủ (vi, dòng 9): "Giả sử danh sách có hàng nghìn dòng {e2}."',
+      thieu('e2', 'vi', 'Tình huống', 9, DOAN_VI),
     ]);
   });
 
@@ -183,25 +253,65 @@ describe('doiChieuKiem', () => {
     }));
     expect(loi).toEqual([
       'bangChungDaKiem: e1 (nguon) cần trich nguyên văn ≥ 20 ký tự từ nguồn',
-      'câu có bằng chứng chưa được khẳng định nào phủ (vi, dòng 11): "giá trị đã nhớ {e1}."',
-      'câu có bằng chứng chưa được khẳng định nào phủ (en, dòng 17): "Suppose the list has thousands of rows {e2}."',
-      'câu có bằng chứng chưa được khẳng định nào phủ (en, dòng 17): "The repro counts one render per keystroke {e3}."',
+      thieu('e1', 'vi', 'Tình huống', 9, DOAN_VI),
+      thieu('e2, e3', 'en', 'Scenario', 17, DOAN_EN),
     ]);
   });
 
-  it('đoạn trích phủ câu phải ≥ 60% độ dài câu (hoặc là nguyên câu)', () => {
-    // Câu en dòng 17 dài 44 ký tự: 30 ký tự (68%) phủ được, 20 ký tự (45%) không.
-    expect(doiChieuKiem(BAI, kiem({ khangDinh: kdSua(2, { trichBai: 'Suppose the list has thousands' }) }))).toEqual([]);
-    expect(doiChieuKiem(BAI, kiem({ khangDinh: kdSua(2, { trichBai: 'Suppose the list has' }) }))).toEqual([
-      'câu có bằng chứng chưa được khẳng định nào phủ (en, dòng 17): "Suppose the list has thousands of rows {e2}."',
+  it('không còn ngưỡng 60% độ dài câu: trích ≥ 20 ký tự nằm trong đoạn là đủ', () => {
+    expect(doiChieuKiem(BAI, kiem({ khangDinh: kdSua(2, { trichBai: 'Suppose the list has' }) }))).toEqual([]);
+  });
+
+  it('(a) đoạn có e2, e3 mà chỉ có khẳng định cho e2: lỗi nêu đoạn và e3', () => {
+    expect(doiChieuKiem(BAI, kiem({ khangDinh: KD_DU().slice(0, 3) }))).toEqual([thieu('e3', 'en', 'Scenario', 17, DOAN_EN)]);
+  });
+
+  it('(b) một khẳng định gắn [e2, e3] với trích chứa cả hai {eN}: đạt', () => {
+    const gop = kd({
+      stt: 3, ngonNgu: 'en', dong: 17, trichBai: 'Suppose the list has thousands of rows {e2}. The repro counts one render per keystroke {e3}.',
+      bangChung: ['e2', 'e3'], doiUng: 1, nguon: 'content/repro/react-01/run.mjs', trichNguon: '✓ 1 render mỗi phím',
+    });
+    expect(doiChieuKiem(BAI, kiem({ khangDinh: [...KD_DU().slice(0, 2), gop] }))).toEqual([]);
+    // Gắn nhiều eN mà trích thiếu một {eN}: không hợp lệ, và không tính phủ eN đó.
+    const thieuDau = { ...gop, trichBai: 'Suppose the list has thousands of rows {e2}.' };
+    expect(doiChieuKiem(BAI, kiem({ khangDinh: [...KD_DU().slice(0, 2), thieuDau] }))).toEqual([
+      'khangDinh 3: gắn nhiều bằng chứng (e2, e3) nhưng trichBai thiếu {e3}',
+      thieu('e3', 'en', 'Scenario', 17, DOAN_EN),
     ]);
+  });
+
+  it('(c) trích nằm ở đoạn khác (cùng hoặc khác ngôn ngữ) thì không tính cho đoạn này', () => {
+    const NL = String.fromCharCode(10);
+    const BAI2 = ['---', 'id: x', '---', '', ':::vi', '## Mục', 'Đoạn một nói rằng X là đúng {e1}.', '', 'Đoạn hai lại nhắc tới X lần nữa {e1}.', ':::', '',
+      ':::bang-chung', '- id: e1', '  loai: chua-kiem', '  ghi-chu: x', ':::', ''].join(NL);
+    const k = (trichBai: string, ngonNgu = 'vi') => ({ stt: 1, ngonNgu, trichBai, bangChung: 'e1', doiUng: 0, ketQua: 'DAT', trichNguon: '' });
+    const bc = [{ id: 'e1', loai: 'chua-kiem', trich: 'x' }];
+    expect(doiChieuKiem(BAI2, { bangChungDaKiem: bc, khangDinh: [k('Đoạn một nói rằng X là đúng {e1}.')] })).toEqual([
+      'đoạn có bằng chứng thiếu khẳng định cho e1 (vi, mục "Mục", dòng 9): "Đoạn hai lại nhắc tới X lần nữa {e1}."',
+    ]);
+    // Trích đúng chữ của đoạn vi nhưng ghi ngonNgu en: không phủ đoạn vi.
+    expect(doiChieuKiem(BAI, kiem({ khangDinh: kdSua(0, { ngonNgu: 'en', doiUng: 0 }) }))).toEqual([
+      'khangDinh 3: doiUng 1 trỏ tới khẳng định cùng ngôn ngữ (en)',
+      thieu('e2', 'vi', 'Tình huống', 9, DOAN_VI),
+    ]);
+    // Khẳng định ghi bangChung khác eN của đoạn: không tính.
+    expect(doiChieuKiem(BAI, kiem({ khangDinh: kdSua(3, { bangChung: 'e2', trichNguon: '' }) }))).toEqual([thieu('e3', 'en', 'Scenario', 17, DOAN_EN)]);
+  });
+
+  it('(d) báo cáo cũ theo câu, thừa khẳng định, bangChung chuỗi rỗng: vẫn hợp lệ', () => {
+    const thua = [...KD_DU(), kd({ stt: 5, dong: 10, trichBai: 'useMemo chỉ là tối ưu hiệu năng', bangChung: '', doiUng: 0, lyDo: 'không có eN' })];
+    expect(doiChieuKiem(BAI, kiem({ khangDinh: thua }))).toEqual([]);
+    expect(phanQuyet(BAI, kiem({ khangDinh: thua }), undefined).loi.kiem).toEqual([]);
+    // Dạng mới (mảng) qua schema và phán quyết cũng được.
+    const mang = KD_DU().map((x) => ({ ...x, bangChung: x.bangChung ? [x.bangChung] : [] }));
+    expect(phanQuyet(BAI, kiem({ khangDinh: mang }), undefined)).toMatchObject({ kiemDat: true, loi: { kiem: [] } });
   });
 
   it('trích ngắn hơn 20 ký tự (không phải nguyên câu) vừa không hợp lệ vừa không phủ câu', () => {
     const loi = doiChieuKiem(BAI, kiem({ khangDinh: kdSua(0, { trichBai: 'Giả sử' }) }));
     expect(loi).toEqual([
       'khangDinh 1: trichBai không có nguyên văn trong bài',
-      'câu có bằng chứng chưa được khẳng định nào phủ (vi, dòng 9): "Giả sử danh sách có hàng nghìn dòng {e2}."',
+      thieu('e2', 'vi', 'Tình huống', 9, DOAN_VI),
     ]);
   });
 
@@ -281,6 +391,10 @@ describe('phanQuyet: ngưỡng đạt chỉ định nghĩa ở đây', () => {
     expect(p.loi.kiem).toEqual(['khangDinh 2: DAT với bằng chứng nguon e1 nhưng trichNguon rỗng']);
     const p2 = phanQuyet(BAI, kiem({ khangDinh: kdSua(3, { trichNguon: '' }) }), phieu([4, 4, 3, 3, 3, 3]));
     expect(p2.loi.kiem).toEqual(['khangDinh 4: DAT với bằng chứng chay e3 nhưng trichNguon rỗng']);
+    // Gắn nhiều eN: chỉ cần một eN là nguon/chay là phải có trichNguon.
+    const gop = { trichBai: 'Suppose the list has thousands of rows {e2}. The repro counts one render per keystroke {e3}.', bangChung: ['e2', 'e3'], trichNguon: '' };
+    const p3 = phanQuyet(BAI, kiem({ khangDinh: [...KD_DU().slice(0, 2), kd({ stt: 3, ngonNgu: 'en', doiUng: 1, ...gop })] }), undefined);
+    expect(p3.loi.kiem).toEqual(['khangDinh 3: DAT với bằng chứng chay e3 nhưng trichNguon rỗng']);
   });
 
   it('chấm: tiêu chí 5 lệch số câu hỏi dồn, tongDiem ghi sai, tiêu chí lặp số là phiếu hỏng', () => {
@@ -308,6 +422,9 @@ describe('phanQuyet: ngưỡng đạt chỉ định nghĩa ở đây', () => {
     const bia = phanQuyet(BAI, kiem({ khangDinh: kdSua(1, { trichNguon: 'React always caches every value forever.' }) }), phieu([4, 4, 3, 3, 3, 3]), { trang });
     expect(bia.kiemDat).toBe(false);
     expect(bia.loi.kiem).toEqual(['khangDinh 2: trích nguồn không có trên trang đã tải (e1): "React always caches every value forever."']);
+    // bangChung dạng mảng được kiểm y như chuỗi.
+    const biaMang = phanQuyet(BAI, kiem({ khangDinh: kdSua(1, { bangChung: ['e1'], trichNguon: 'React always caches every value forever.' }) }), undefined, { trang });
+    expect(biaMang.loi.kiem).toEqual(bia.loi.kiem);
     // Nháy cong, dash trong trích được chuẩn hóa giống trang.
     const C = (n: number) => String.fromCharCode(n);
     const trang2 = new Map([['e1', "React's cache - kept " + 'x'.repeat(10)]]);
@@ -349,7 +466,7 @@ describe('doiChieu (đọc đĩa)', () => {
       loi: {
         kiem: [
           'khangDinh 3: trichBai không có nguyên văn trong bài',
-          'câu có bằng chứng chưa được khẳng định nào phủ (en, dòng 17): "Suppose the list has thousands of rows {e2}."',
+          thieu('e2', 'en', 'Scenario', 17, DOAN_EN),
         ],
         cham: [],
       },

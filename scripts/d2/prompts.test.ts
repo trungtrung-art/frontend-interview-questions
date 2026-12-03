@@ -165,11 +165,13 @@ describe('kịch bản lô lo.workflow.js', () => {
     id, vong: 0, fileCau: `content/cau-hoi/react/${id}.md`, thuMucRepro: '', fileTuVungNhap: '',
     kiemCauDat: dat, kiemCauOutput: dat ? '✓' : '✗ lỗi kiem-cau', reproDat: true, tomTatSua: '',
   });
-  const kiem = (id: string, ketQua = 'DAT', o: { trichNguon?: string; tomTat?: string } = {}) => ({
+  /** Đoạn có bằng chứng duy nhất của bài giả; báo cáo kiểm giả có một khẳng định (theo đoạn) cho nó. */
+  const CAU_E1 = 'Đoạn giả có một bằng chứng {e1}.';
+  const kiem = (id: string, ketQua = 'DAT', o: { trichNguon?: string; tomTat?: string; bangChung?: string[] } = {}) => ({
     id, vong: 0, phienBan: [], ketLuan: ketQua === 'DAT' ? 'DAT' : 'TRUOT', tomTat: o.tomTat ?? '',
     bangChungDaKiem: [{ id: 'e1', loai: 'nguon', moDuoc: true, trich: 'trích nguyên văn đủ dài từ nguồn' }],
     khangDinh: [
-      { stt: 1, ngonNgu: 'vi', dong: 1, trichBai: 'x', bangChung: 'e1', doiUng: 0, ketQua, nguon: 'https://x', trichNguon: o.trichNguon ?? 'x', lyDo: '', deXuat: '' },
+      { stt: 1, ngonNgu: 'vi', dong: 1, trichBai: CAU_E1, bangChung: o.bangChung ?? ['e1'], doiUng: 0, ketQua, nguon: 'https://x', trichNguon: o.trichNguon ?? 'x', lyDo: '', deXuat: '' },
     ],
   });
   /** Số câu hỏi dồn trả lời được mặc định khớp điểm tiêu chí 5 (4 → 3/3, 3 → 2/3, còn lại → 1/3). */
@@ -183,8 +185,8 @@ describe('kịch bản lô lo.workflow.js', () => {
     };
   };
   const DC_SACH = { kiem: [], cham: [] };
-  /** Bài giả: mọi trích dẫn 'x' của báo cáo giả đều có trong bài, và bài có đúng một bằng chứng e1 loại nguon. */
-  const BAI_GIA = ['---', 'id: x', '---', '', ':::vi', 'x', ':::', '', ':::bang-chung', '- id: e1', '  loai: nguon', '  url: https://x', ':::', ''].join('\n');
+  /** Bài giả: mọi trích dẫn 'x' của báo cáo giả đều có trong bài; một đoạn có {e1} (bằng chứng duy nhất, loại nguon). */
+  const BAI_GIA = ['---', 'id: x', '---', '', ':::vi', 'x', '', CAU_E1, ':::', '', ':::bang-chung', '- id: e1', '  loai: nguon', '  url: https://x', ':::', ''].join('\n');
   /** Phần thêm cho agent Đối chiếu giả: lỗi cộng thêm (giả lập trích dẫn không có trong bài thật) hoặc ghi đè phán quyết. */
   type DcThem = { kiem?: string[]; cham?: string[]; ghiDe?: Partial<PhanQuyet>; dong?: string; dongDocLai?: string };
 
@@ -355,6 +357,13 @@ describe('kịch bản lô lo.workflow.js', () => {
     expect(kq.ketQua[0]).toMatchObject({ trangThai: 'can-nguoi-quyet', soVongSua: 0 });
     expect(kq.ketQua[0].lyDo).toContain('không hợp lệ');
     expect(nhan.filter((l) => l.startsWith('Viết'))).toHaveLength(1);
+  });
+
+  it('báo cáo kiểm thiếu khẳng định cho một đoạn có {eN} (quy tắc theo đoạn): kiểm lại với lỗi nêu đoạn', async () => {
+    const { nhan, prompt, kq } = await chay(['e-03'], (id, _v, lai) => [viet(id), kiem(id, 'DAT', { bangChung: lai ? ['e1'] : [] }), cham(id, [4, 4, 3, 3, 3, 3])]);
+    expect(nhan).toContain('Kiểm sự thật e-03 · vòng 0 · lại');
+    expect(prompt('Kiểm sự thật e-03 · vòng 0 · lại')).toContain('đoạn có bằng chứng thiếu khẳng định cho e1');
+    expect(kq.ketQua[0].trangThai).toBe('xong');
   });
 
   it('báo cáo kiểm thiếu bằng chứng (đối chiếu báo) hoặc DAT với nguồn mà trichNguon rỗng: kiểm lại', async () => {
