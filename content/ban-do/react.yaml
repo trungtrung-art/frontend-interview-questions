@@ -1,0 +1,359 @@
+# Bản đồ chủ đề mảng react. Lập ngày 2026-12-03. Spec D2 mục 4.
+# Phiên bản hiện hành tại ngày lập: React 19.3 (react.dev/blog/2026/09/09/react-19-3).
+
+# Lô 1: react-01 → react-10
+- id: react-01
+  tang: sau
+  nhom: reconciliation-va-key
+  tinh-huong: "Xóa một dòng ở giữa danh sách việc cần làm, ô nhập đang gõ dở và trạng thái checkbox nhảy sang dòng bên dưới. Danh sách đang dùng index làm key."
+  vi-sao-senior: "Phải giải thích được reconciliation ghép phần tử theo key và vị trí, chẩn đoán vì sao state cục bộ đi theo vị trí chứ không theo dữ liệu, và chọn được key ổn định khi dữ liệu không có id sẵn."
+  dau-vet:
+    - loai: nguon
+      url: https://react.dev/learn/rendering-lists
+      ghi-chu: "react.dev cảnh báo đúng lỗi dùng index làm key khi chèn, xóa, sắp lại. Trích: «Index as a key often leads to subtle and confusing bugs.»"
+  lien-quan: [react-02]
+  trang-thai: cho-viet
+- id: react-02
+  tang: sau
+  nhom: reconciliation-va-key
+  tinh-huong: "Chuyển từ hồ sơ người A sang người B, ô bình luận vẫn giữ nội dung đang gõ cho người A. Code hiện tại xóa state bằng một useEffect theo userId."
+  vi-sao-senior: "Phải biết React giữ state khi cùng component ở cùng vị trí, chọn giữa reset bằng key, điều chỉnh state trong render hay nâng state lên, và nói được cái giá của việc reset trong effect (render thừa với giá trị cũ)."
+  dau-vet:
+    - loai: nguon
+      url: https://react.dev/learn/you-might-not-need-an-effect
+      ghi-chu: "Mục Resetting all state when a prop changes mô tả đúng tình huống này và khuyên dùng key thay cho effect. Trích: «ProfilePage and its children will first render with the stale value, and then render again.»"
+    - loai: nguon
+      url: https://react.dev/learn/preserving-and-resetting-state
+      ghi-chu: "Tài liệu về giữ và reset state theo vị trí trong cây. Trích: «Resetting state with a key is particularly useful when dealing with forms.»"
+  lien-quan: [react-01, react-11]
+  trang-thai: cho-viet
+- id: react-03
+  tang: sau
+  nhom: reconciliation-va-key
+  tinh-huong: "Ô input trong một form mất focus sau mỗi ký tự gõ. Component con chứa input được khai báo ngay bên trong thân component cha."
+  vi-sao-senior: "Phải chẩn đoán được rằng mỗi lần render tạo một kiểu component mới nên React hủy và mount lại cây con, phân biệt với lỗi key, và biết công cụ nào (DevTools highlight, log mount) để xác nhận."
+  dau-vet:
+    - loai: nguon
+      url: https://react.dev/learn/preserving-and-resetting-state
+      ghi-chu: "react.dev có Pitfall riêng cho lỗi khai báo component lồng nhau làm mất state. Trích: «This is why you should not nest component function definitions.»"
+  lien-quan: [react-01]
+  trang-thai: cho-viet
+- id: react-04
+  tang: sau
+  nhom: render-va-memo
+  tinh-huong: "Đã bọc component danh sách bằng memo nhưng Profiler vẫn cho thấy nó render lại mỗi lần cha cập nhật. Cha truyền vào một object style và một hàm onSelect viết inline."
+  vi-sao-senior: "Phải đọc được Profiler (vì sao render, mất bao lâu), nhận ra prop đổi tham chiếu mỗi render làm memo vô dụng, và chọn giữa useMemo/useCallback, tách state xuống thấp hay truyền children, thay vì rải memo khắp nơi."
+  dau-vet:
+    - loai: nguon
+      url: https://react.dev/reference/react/memo
+      ghi-chu: "Tài liệu memo cảnh báo đúng trường hợp prop luôn khác tham chiếu. Trích: «memo is completely useless if the props passed to your component are always different, such as if you pass an object or a plain function defined during rendering.»"
+    - loai: nguon
+      url: https://react.dev/reference/react/Profiler
+      ghi-chu: "Muốn đo trên production phải dùng bản build có profiling. Trích: «it is disabled in the production build by default.»"
+  lien-quan: [react-05, react-20, perf-03]
+  trang-thai: cho-viet
+- id: react-05
+  tang: sau
+  nhom: render-va-memo
+  tinh-huong: "Codebase có useMemo và useCallback ở gần như mọi component, một số chỗ code sai nếu bỏ memo. Nhóm đang cân nhắc bật React Compiler cho dự án hiện có."
+  vi-sao-senior: "Phải phân biệt memo để tối ưu với memo để che lỗi logic, nêu được điều kiện để Compiler an toàn (tuân thủ Rules of React), và lên kế hoạch bật dần, đo trước và sau, thay vì bật toàn bộ một lần."
+  dau-vet:
+    - loai: nguon
+      url: https://react.dev/reference/react/useMemo
+      ghi-chu: "react.dev nói memo chỉ là tối ưu, không được là điều kiện để code chạy đúng. Trích: «If your code doesn’t work without it, find the underlying problem and fix it first.»"
+    - loai: nguon
+      url: https://react.dev/learn/react-compiler/introduction
+      ghi-chu: "Mức an toàn khi bật Compiler phụ thuộc chất lượng codebase. Trích: «will depend on the health of your codebase and how well you’ve followed the Rules of React.»"
+    - loai: nguon
+      url: https://react.dev/learn/react-compiler/incremental-adoption
+      ghi-chu: "Hướng dẫn chính thức bật Compiler từng phần. Trích: «This guide shows you how to gradually roll out the compiler in existing projects.»"
+  lien-quan: [react-04, react-07]
+  trang-thai: cho-viet
+- id: react-06
+  tang: sau
+  nhom: hooks-va-stale-closure
+  tinh-huong: "Bộ đếm dùng setInterval trong useEffect với mảng dependency rỗng chỉ tăng lên 1 rồi đứng yên. Thêm count vào dependency thì interval bị hủy và tạo lại liên tục."
+  vi-sao-senior: "Phải giải thích được closure giữ giá trị của lần render tạo ra nó, và chọn đúng giữa updater function, useRef, useEffectEvent hay đổi thiết kế, kèm cái giá của từng cách."
+  dau-vet:
+    - loai: nguon
+      url: https://react.dev/reference/react/useEffect
+      ghi-chu: "Mục Updating state based on previous state from an Effect mô tả đúng thế kẹt này. Trích: «However, that causes the Effect to cleanup and setup again every time the count changes.»"
+  lien-quan: [react-07, react-08]
+  trang-thai: cho-viet
+- id: react-07
+  tang: sau
+  nhom: hooks-va-stale-closure
+  tinh-huong: "Một effect kết nối WebSocket chạy lại sau mỗi render vì dependency là object options tạo trong thân component. Có người đề xuất thêm dòng tắt cảnh báo exhaustive-deps."
+  vi-sao-senior: "Phải giải thích vì sao tắt lint sinh lỗi closure cũ khó tìm, và biết các cách bỏ dependency đúng: chuyển object vào trong effect, tách giá trị nguyên thủy, dùng Effect Event."
+  dau-vet:
+    - loai: nguon
+      url: https://react.dev/learn/removing-effect-dependencies
+      ghi-chu: "react.dev có Deep Dive vì sao tắt linter dependency nguy hiểm. Trích: «Suppressing the linter leads to very unintuitive bugs that are hard to find and fix.»"
+  lien-quan: [react-06, react-08]
+  trang-thai: cho-viet
+- id: react-08
+  tang: sau
+  nhom: hooks-va-stale-closure
+  tinh-huong: "Effect kết nối phòng chat cần gửi log analytics kèm theme hiện tại. Thêm theme vào dependency thì mỗi lần đổi theme lại ngắt và kết nối lại phòng chat."
+  vi-sao-senior: "Phải tách được phần phản ứng (reactive) với phần chỉ cần đọc giá trị mới nhất, biết khi nào dùng useEffectEvent và giới hạn của nó (không gọi trong render, không đưa vào dependency)."
+  dau-vet:
+    - loai: nguon
+      url: https://react.dev/reference/react/useEffectEvent
+      ghi-chu: "Tài liệu useEffectEvent mô tả Effect Event đọc giá trị mới nhất mà không đồng bộ lại effect. Trích: «without re-synchronizing your Effect, so they’re excluded from Effect dependencies.»"
+  lien-quan: [react-06, react-07]
+  trang-thai: cho-viet
+- id: react-09
+  tang: sau
+  nhom: effect-va-cleanup
+  tinh-huong: "Trang chi tiết sản phẩm đôi khi hiện dữ liệu của sản phẩm trước khi người dùng bấm chuyển nhanh giữa các sản phẩm. Dữ liệu được fetch trong useEffect theo productId."
+  vi-sao-senior: "Phải chẩn đoán được race condition do response về không theo thứ tự gửi, chọn giữa cờ ignore, AbortController hay thư viện có cache, và nói được vì sao chỉ hủy hiển thị khác với hủy request."
+  dau-vet:
+    - loai: nguon
+      url: https://react.dev/reference/react/useEffect
+      ghi-chu: "Ví dụ fetch trong tài liệu useEffect dùng cờ ignore trong cleanup để chống race condition. Trích: «network responses may arrive in a different order than you sent them.»"
+  lien-quan: [react-10, react-23, ai-01]
+  trang-thai: cho-viet
+- id: react-10
+  tang: sau
+  nhom: effect-va-cleanup
+  tinh-huong: "Ở môi trường dev, log cho thấy kết nối và request analytics bị gửi hai lần khi mount. Một thành viên muốn bỏ StrictMode cho yên."
+  vi-sao-senior: "Phải giải thích Strict Mode cố ý mount, unmount, mount lại để lộ effect thiếu cleanup, phân biệt lỗi thật với hành vi chỉ có ở dev, và biết cách sửa từng loại effect thay vì tắt Strict Mode."
+  dau-vet:
+    - loai: nguon
+      url: https://react.dev/learn/synchronizing-with-effects
+      ghi-chu: "react.dev giải thích vì sao effect chạy hai lần ở dev. Trích: «in development React remounts every component once immediately after its initial mount.»"
+  lien-quan: [react-09]
+  trang-thai: cho-viet
+
+# Lô 2: react-11 → react-20
+- id: react-11
+  tang: sau
+  nhom: effect-va-cleanup
+  tinh-huong: "Một màn hình có chuỗi nhiều useEffect, effect này set state để kích hoạt effect kia, nhằm tính tổng tiền và trạng thái nút. Màn hình nháy giá trị cũ rồi mới đúng."
+  vi-sao-senior: "Phải nhận ra state dẫn xuất không cần effect, giải thích vòng render thừa, và biết chuyển logic về tính trong render hoặc vào event handler."
+  dau-vet:
+    - loai: nguon
+      url: https://react.dev/learn/you-might-not-need-an-effect
+      ghi-chu: "react.dev cảnh báo dùng effect để cập nhật state dẫn xuất gây thêm một lượt render với giá trị cũ. Trích: «it does an entire render pass with a stale value for fullName, then immediately re-renders with the updated value.»"
+  lien-quan: [react-02, react-10]
+  trang-thai: cho-viet
+- id: react-12
+  tang: sau
+  nhom: concurrent-va-transition
+  tinh-huong: "Gõ vào ô lọc một danh sách lớn thấy khựng. Một người đề xuất debounce, người khác đề xuất useDeferredValue."
+  vi-sao-senior: "Phải so sánh được debounce (trễ cố định, giảm số lần làm) với useDeferredValue (render nền, ngắt được, theo tốc độ máy), biết khi nào cần cả hai (gọi mạng), và đo lại bằng INP."
+  dau-vet:
+    - loai: nguon
+      url: https://react.dev/reference/react/useDeferredValue
+      ghi-chu: "Deep Dive so sánh deferred value với debounce và throttle. Trích: «Unlike debouncing or throttling, it doesn’t require choosing any fixed delay.»"
+  lien-quan: [react-13, perf-03]
+  trang-thai: cho-viet
+- id: react-13
+  tang: sau
+  nhom: concurrent-va-transition
+  tinh-huong: "Bấm chuyển sang một tab nặng làm cả giao diện đứng, không bấm được tab khác. Thử bọc setState của ô input bằng startTransition thì ô input bị lag ký tự."
+  vi-sao-senior: "Phải phân loại cập nhật khẩn cấp và không khẩn cấp, biết transition không dùng được cho input có kiểm soát, và biết tách state hiển thị input khỏi state kích hoạt render nặng."
+  dau-vet:
+    - loai: nguon
+      url: https://react.dev/reference/react/useTransition
+      ghi-chu: "Mục Caveats của startTransition nêu đúng giới hạn với input. Trích: «Transition updates can’t be used to control text inputs.»"
+  lien-quan: [react-12, react-14]
+  trang-thai: cho-viet
+- id: react-14
+  tang: sau
+  nhom: concurrent-va-transition
+  tinh-huong: "Một hàm async được truyền vào startTransition. Cập nhật state sau await lại không được coi là transition, và kết quả của các lần bấm liên tiếp hiển thị lẫn thứ tự."
+  vi-sao-senior: "Phải biết giới hạn hiện tại của transition với await, cách bọc lại startTransition sau await, và cách xử lý thứ tự khi nhiều action chạy chồng (bỏ kết quả cũ, dùng useActionState xếp hàng)."
+  dau-vet:
+    - loai: nguon
+      url: https://react.dev/reference/react/useTransition
+      ghi-chu: "Caveats ghi rõ đây là giới hạn đã biết. Trích: «You must wrap any state updates after any async requests in another startTransition to mark them as Transitions.»"
+  lien-quan: [react-13, react-24]
+  trang-thai: cho-viet
+- id: react-15
+  tang: sau
+  nhom: suspense
+  tinh-huong: "Bấm sang trang kế tiếp của danh sách, toàn bộ bảng đang hiển thị bị thay bằng spinner của Suspense rồi mới hiện dữ liệu mới."
+  vi-sao-senior: "Phải giải thích vì sao boundary đã hiện nội dung lại quay về fallback, dùng transition để giữ nội dung cũ, và chọn chỗ đặt boundary cùng chỉ báo đang tải phù hợp."
+  dau-vet:
+    - loai: nguon
+      url: https://react.dev/reference/react/Suspense
+      ghi-chu: "Tài liệu Suspense, mục Troubleshooting How do I prevent the UI from being replaced by a fallback during an update? (ví dụ chính là bấm trang kế tiếp). Trích: «During a Transition, React will wait until enough data has loaded to prevent an unwanted fallback from appearing»"
+  lien-quan: [react-13, react-16]
+  trang-thai: cho-viet
+- id: react-16
+  tang: sau
+  nhom: suspense
+  tinh-huong: "Trang dashboard tải chậm: component cha fetch xong mới render các widget con, mỗi widget lại tự fetch dữ liệu của mình."
+  vi-sao-senior: "Phải nhận ra network waterfall, chọn giữa đưa yêu cầu dữ liệu lên route, preload, fetch song song hay Server Components, và cân nhắc cách sắp Suspense boundary để hiện nội dung cùng lúc hay lần lượt."
+  dau-vet:
+    - loai: nguon
+      url: https://react.dev/reference/react/useEffect
+      ghi-chu: "Deep Dive về fetch trong effect mô tả đúng waterfall cha con. Trích: «You render the parent component, it fetches some data, renders the child components, and then they start fetching their data.»"
+  lien-quan: [react-09, react-15, react-17]
+  trang-thai: cho-viet
+- id: react-17
+  tang: sau
+  nhom: suspense
+  tinh-huong: "Một Client Component gọi use(fetch(url)) trực tiếp trong thân hàm. Fallback hiện đi hiện lại, nội dung không bao giờ xuất hiện."
+  vi-sao-senior: "Phải giải thích vì sao React không giữ state cho lần render bị suspend nên promise tạo mới liên tục, và chọn nơi tạo, cache promise (Server Component, thư viện, cache ngoài component)."
+  dau-vet:
+    - loai: nguon
+      url: https://react.dev/reference/react/use
+      ghi-chu: "Pitfall trong tài liệu use. Trích: «Promises created during render are recreated on every render, which causes React to show the Suspense fallback repeatedly and prevents content from appearing.»"
+  lien-quan: [react-15, react-16]
+  trang-thai: cho-viet
+- id: react-18
+  tang: sau
+  nhom: rsc-ssr-hydration
+  tinh-huong: "Sau khi bật SSR, console báo lỗi hydration mismatch ở phần hiển thị giờ cập nhật cuối và ở một khối chỉ render khi có window."
+  vi-sao-senior: "Phải tìm nguồn khác biệt giữa server và client (thời gian, locale, API trình duyệt, extension), chọn giữa render hai lượt, suppressHydrationWarning cho chỗ không tránh được, hay đẩy về client, và biết vì sao không được che lỗi bừa."
+  dau-vet:
+    - loai: nguon
+      url: https://react.dev/reference/react-dom/client/hydrateRoot
+      ghi-chu: "Caveats của hydrateRoot yêu cầu nội dung khớp với HTML từ server. Trích: «You should treat mismatches as bugs and fix them.»"
+  lien-quan: [react-19]
+  trang-thai: cho-viet
+- id: react-19
+  tang: sau
+  nhom: rsc-ssr-hydration
+  tinh-huong: "Trong ứng dụng dùng Server Components, bundle client phình to sau khi một file layout được thêm \"use client\". Một chỗ khác báo lỗi khi truyền hàm từ Server Component xuống Client Component."
+  vi-sao-senior: "Phải hiểu \"use client\" đánh dấu ranh giới module chứ không phải từng component, biết những gì serialize được qua ranh giới, và thiết kế để đẩy ranh giới xuống lá, truyền Server Component qua children."
+  dau-vet:
+    - loai: nguon
+      url: https://react.dev/reference/rsc/use-client
+      ghi-chu: "Tài liệu \"use client\" nêu ràng buộc về props qua ranh giới. Trích: «Prop values passed from a Server Component to Client Component must be serializable.»"
+  lien-quan: [react-18, react-20, react-29]
+  trang-thai: cho-viet
+- id: react-20
+  tang: sau
+  nhom: rsc-ssr-hydration
+  tinh-huong: "Một Server Function xóa bài viết chỉ được gọi từ nút ở trang quản trị nên không kiểm tra quyền. Cùng lúc có thông báo lỗ hổng nghiêm trọng trong React Server Components cần vá."
+  vi-sao-senior: "Phải coi Server Function là endpoint công khai: kiểm tra xác thực, phân quyền, validate đối số; đồng thời biết quy trình phản ứng khi có lỗ hổng ở framework (xác định phiên bản bị ảnh hưởng, nâng cấp, kiểm tra lại)."
+  dau-vet:
+    - loai: nguon
+      url: https://react.dev/reference/rsc/use-server
+      ghi-chu: "Caveats của \"use server\". Trích: «Always treat arguments to Server Functions as untrusted input and authorize any mutations.»"
+    - loai: nguon
+      url: https://react.dev/blog/2025/12/03/critical-security-vulnerability-in-react-server-components
+      ghi-chu: "Thông báo bảo mật của nhóm React ngày 2025-12-03 về lỗ hổng ở endpoint Server Function. Trích: «There is an unauthenticated remote code execution vulnerability in React Server Components.»"
+  lien-quan: [react-19, react-24]
+  trang-thai: cho-viet
+
+# Lô 3: react-21 → react-30
+- id: react-21
+  tang: sau
+  nhom: quan-ly-state
+  tinh-huong: "Ứng dụng đặt user, theme và giỏ hàng vào một Context duy nhất ở gốc. Mỗi lần đổi route hoặc thêm món vào giỏ, rất nhiều component không liên quan render lại."
+  vi-sao-senior: "Phải chẩn đoán được value của provider đổi tham chiếu, chọn giữa memo hóa value, tách context theo tần suất thay đổi, hay chuyển sang store ngoài có selector, và đo trước sau bằng Profiler."
+  dau-vet:
+    - loai: nguon
+      url: https://react.dev/reference/react/useContext
+      ghi-chu: "Mục Optimizing re-renders when passing objects and functions. Trích: «so React will also have to re-render all components deep in the tree that call useContext(AuthContext).»"
+  lien-quan: [react-04, react-22, react-29]
+  trang-thai: cho-viet
+- id: react-22
+  tang: sau
+  nhom: quan-ly-state
+  tinh-huong: "Một store tự viết đọc trong useEffect và useState để đồng bộ vào component. Khi chuyển sang dùng useSyncExternalStore thì gặp lỗi render vô hạn vì getSnapshot trả object mới mỗi lần."
+  vi-sao-senior: "Phải hiểu vì sao đọc store ngoài qua effect có thể gây tearing trong render đồng thời, và viết getSnapshot đúng (trả snapshot bất biến, cache khi không đổi), kèm getServerSnapshot cho SSR."
+  dau-vet:
+    - loai: nguon
+      url: https://react.dev/reference/react/useSyncExternalStore
+      ghi-chu: "Caveats yêu cầu snapshot bất biến. Trích: «If the underlying store has mutable data, return a new immutable snapshot if the data has changed.»"
+  lien-quan: [react-21]
+  trang-thai: cho-viet
+- id: react-23
+  tang: sau
+  nhom: quan-ly-state
+  tinh-huong: "Dữ liệu từ API được fetch trong effect rồi chép vào store toàn cục. Quay lại trang cũ phải tải lại từ đầu, hai màn hình cùng hiển thị một bản ghi lại lệch nhau sau khi sửa."
+  vi-sao-senior: "Phải phân biệt server state với client state, nêu được các việc một lớp cache cần làm (khử trùng request, cache, làm mới, invalidation), và chọn giữa thư viện server state, framework hay tự xây."
+  dau-vet:
+    - loai: nguon
+      url: https://react.dev/reference/react/useEffect
+      ghi-chu: "Deep Dive về các phương án thay cho fetch trong effect. Trích: «Fetching directly in Effects usually means you don’t preload or cache data.»"
+  lien-quan: [react-09, react-16, react-21]
+  trang-thai: cho-viet
+- id: react-24
+  tang: sau
+  nhom: form
+  tinh-huong: "Người dùng bấm nút Gửi của form thanh toán hai lần, server nhận hai đơn. Nút disabled được điều khiển bằng một state tự quản lý và đôi khi không cập nhật kịp."
+  vi-sao-senior: "Phải dùng được Actions, useActionState và useFormStatus để có trạng thái pending đáng tin, hiểu cách React xếp hàng các lần dispatch, và vẫn đòi chống trùng ở server (idempotency) vì client không đủ."
+  dau-vet:
+    - loai: nguon
+      url: https://react.dev/reference/react/useActionState
+      ghi-chu: "Caveats của useActionState mô tả cách xếp hàng. Trích: «React queues and executes multiple calls to dispatchAction sequentially.»"
+    - loai: nguon
+      url: https://react.dev/reference/react-dom/hooks/useFormStatus
+      ghi-chu: "Giới hạn vị trí gọi hook, một bẫy hay gặp khi gọi ngay trong component render form. Trích: «Hook must be called from a component that is rendered inside a»"
+  lien-quan: [react-14, react-25]
+  trang-thai: cho-viet
+- id: react-25
+  tang: sau
+  nhom: form
+  tinh-huong: "Nút thích bài viết cập nhật ngay trên giao diện trước khi server trả lời. Khi request lỗi, giao diện cần quay về trạng thái đúng và báo cho người dùng."
+  vi-sao-senior: "Phải thiết kế optimistic update với useOptimistic: nguồn sự thật là gì, điều gì xảy ra khi action lỗi, xử lý nhiều thao tác chồng nhau, và khi nào không nên dùng optimistic."
+  dau-vet:
+    - loai: nguon
+      url: https://react.dev/reference/react/useOptimistic
+      ghi-chu: "Deep Dive How optimistic state works, mục khi Action lỗi. Trích: «If the Action throws an error, the Transition still ends»"
+  lien-quan: [react-24]
+  trang-thai: cho-viet
+- id: react-26
+  tang: sau
+  nhom: a11y
+  tinh-huong: "Trang tìm kiếm cập nhật kết quả bất đồng bộ và ứng dụng điều hướng phía client. Người dùng trình đọc màn hình không biết kết quả đã đổi hay đã sang trang mới."
+  vi-sao-senior: "Phải thiết kế thông báo cho công nghệ hỗ trợ: dùng live region đúng mức (polite hay assertive), chuyển focus khi đổi route, và kiểm bằng trình đọc màn hình thật thay vì chỉ dựa vào lint."
+  dau-vet:
+    - loai: nguon
+      url: https://developer.mozilla.org/en-US/docs/Web/Accessibility/ARIA/Guides/Live_regions
+      ghi-chu: "MDN mô tả live region và mức ưu tiên thông báo. Trích: «is used to set the priority with which screen reader should treat updates to live regions»"
+  lien-quan: [react-27]
+  trang-thai: cho-viet
+- id: react-27
+  tang: sau
+  nhom: a11y
+  tinh-huong: "Modal tự làm bằng div: bấm Tab thì focus chạy ra nội dung phía sau, đóng modal thì focus không quay về nút đã mở nó."
+  vi-sao-senior: "Phải chọn giữa phần tử dialog gốc với showModal, thư viện có sẵn hay tự làm focus trap, nắm vai trò ARIA cần có, và quản lý focus khi mở, đóng bằng ref."
+  dau-vet:
+    - loai: nguon
+      url: https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/dialog
+      ghi-chu: "MDN về phần tử dialog và hành vi modal. Trích: «Modal dialog boxes block interaction with other UI elements, making the rest of the page inert»"
+  lien-quan: [react-26, react-29]
+  trang-thai: cho-viet
+- id: react-28
+  tang: sau
+  nhom: testing
+  tinh-huong: "Sau một lần refactor không đổi hành vi, hàng chục test component vỡ vì test kiểm state nội bộ và tên hàm con. Test khác in cảnh báo update chưa được bọc trong act."
+  vi-sao-senior: "Phải viết test theo hành vi người dùng thấy (truy vấn theo role, label), giải thích act để làm gì và vì sao Testing Library đã bọc sẵn, và chọn cách mock mạng ở tầng request thay vì mock hook."
+  dau-vet:
+    - loai: nguon
+      url: https://react.dev/reference/react/act
+      ghi-chu: "Tài liệu act giải thích vì sao cần bọc render và cập nhật. Trích: «This makes your test run closer to how React works in the browser.»"
+    - loai: nguon
+      url: https://testing-library.com/docs/guiding-principles
+      ghi-chu: "Nguyên tắc của Testing Library về test giống cách phần mềm được dùng. Trích: «The more your tests resemble the way your software is used, the more»"
+  lien-quan: [react-29]
+  trang-thai: cho-viet
+- id: react-29
+  tang: sau
+  nhom: kien-truc-component
+  tinh-huong: "Một prop user được truyền qua năm tầng component chỉ để tầng cuối dùng. Một người muốn tạo Context ngay, người khác đề xuất composition."
+  vi-sao-senior: "Phải cân nhắc prop drilling, truyền JSX qua children (composition), compound component và Context, nói được cái giá của mỗi cách (phụ thuộc ẩn, render lại, khó test)."
+  dau-vet:
+    - loai: nguon
+      url: https://react.dev/learn/passing-data-deeply-with-context
+      ghi-chu: "react.dev khuyên thử props và composition trước khi dùng context. Trích: «Before you use context, try passing props or passing JSX as children.»"
+  lien-quan: [react-21, react-30]
+  trang-thai: cho-viet
+- id: react-30
+  tang: sau
+  nhom: kien-truc-component
+  tinh-huong: "Một widget lỗi làm trắng cả trang. Sau khi thêm error boundary ở gốc, lỗi trong onClick và trong callback setTimeout vẫn không được bắt."
+  vi-sao-senior: "Phải biết error boundary bắt được gì và không bắt được gì, thiết kế vị trí đặt boundary theo vùng giao diện, cách đưa lỗi bất đồng bộ vào boundary, và cách báo lỗi lên hệ thống giám sát."
+  dau-vet:
+    - loai: nguon
+      url: https://react.dev/reference/react/Component
+      ghi-chu: "Tài liệu error boundary liệt kê các loại lỗi không bắt được, gồm event handler và code bất đồng bộ. Trích: «Error boundaries do not catch errors for:»"
+  lien-quan: [react-29]
+  trang-thai: cho-viet

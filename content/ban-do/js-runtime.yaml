@@ -1,0 +1,387 @@
+# Bản đồ chủ đề mảng js-runtime. Lập ngày 2026-12-03. Spec D2 mục 4.
+# Phiên bản hiện hành tại ngày lập: Node 26 (Lithium, dòng LTS, v26.14.0 theo nodejs.org/en/about/previous-releases),
+# TypeScript 7.0 (phát hành 2026-07-08, devblogs.microsoft.com/typescript/announcing-typescript-7-0), ECMAScript 2026 (ECMA-262 ấn bản 17, tháng 6/2026).
+
+# Lô 1: js-01 → js-10
+- id: js-01
+  tang: sau
+  nhom: event-loop-va-microtask
+  tinh-huong: "Sau khi chuyển một vòng xử lý dữ liệu sang chuỗi Promise để «không chặn UI», trang vẫn đứng hình khi tải danh sách lớn. Performance panel cho thấy một task dài liền mạch, không có frame nào được vẽ ở giữa."
+  vi-sao-senior: "Phải giải thích được microtask chạy hết hàng đợi trước khi trình duyệt tới bước render, đọc được long task trong Performance panel, và chọn giữa chia nhỏ bằng scheduler.yield hay setTimeout, requestIdleCallback hoặc chuyển sang Worker, kèm cái giá của từng cách."
+  dau-vet:
+    - loai: nguon
+      url: https://developer.mozilla.org/en-US/docs/Web/API/HTML_DOM_API/Microtask_guide
+      ghi-chu: "MDN cảnh báo microtask có thể giữ event loop mãi trong hàng đợi microtask. Trích: «the event loop continues processing microtasks until the queue is empty»"
+    - loai: nguon
+      url: https://web.dev/articles/optimize-long-tasks
+      ghi-chu: "web.dev định nghĩa long task và giới thiệu scheduler.yield để nhường main thread. Trích: «Any task that takes longer than 50 milliseconds is a long task.»"
+  lien-quan: [js-02, perf-03]
+  trang-thai: cho-viet
+- id: js-02
+  tang: sau
+  nhom: event-loop-va-microtask
+  tinh-huong: "Người dùng nhập một file CSV vài chục MB để xem trước. Thanh tiến trình không nhúc nhích cho tới khi xử lý xong, nút Hủy không bấm được."
+  vi-sao-senior: "Phải chọn giữa chia nhỏ công việc trên main thread và chuyển sang Web Worker, tính được chi phí sao chép dữ liệu qua postMessage, biết khi nào dùng transferable object, và thiết kế cách hủy cũng như báo tiến trình từ Worker về."
+  dau-vet:
+    - loai: nguon
+      url: https://developer.mozilla.org/en-US/docs/Web/API/Web_Workers_API/Using_web_workers
+      ghi-chu: "MDN mô tả Worker chạy script ở luồng nền. Trích: «The worker thread can perform tasks without interfering with the user interface.»"
+    - loai: nguon
+      url: https://developer.mozilla.org/en-US/docs/Web/API/Web_Workers_API/Transferable_objects
+      ghi-chu: "Chuyển ArrayBuffer giữa các luồng mà không sao chép. Trích: «is literally moved between contexts in a fast and efficient zero-copy operation»"
+    - loai: nguon
+      url: https://developer.mozilla.org/en-US/docs/Web/API/Scheduler/yield
+      ghi-chu: "Phương án ở lại main thread và nhường lượt. Trích: «This allows long-running work to be broken up so the browser»"
+  lien-quan: [js-01]
+  trang-thai: cho-viet
+- id: js-03
+  tang: sau
+  nhom: event-loop-va-microtask
+  tinh-huong: "Một service Node xử lý hàng đợi nội bộ bằng cách gọi lại process.nextTick sau mỗi phần tử. Khi hàng đợi dài, health check và các request HTTP khác bị timeout dù CPU không quá tải."
+  vi-sao-senior: "Phải nắm thứ tự các phase của event loop Node, phân biệt nextTick, microtask của Promise và setImmediate, chẩn đoán được I/O bị bỏ đói, và chọn cách nhường lượt phù hợp."
+  dau-vet:
+    - loai: nguon
+      url: https://nodejs.org/en/learn/asynchronous-work/event-loop-timers-and-nexttick
+      ghi-chu: "Tài liệu Node cảnh báo nextTick đệ quy làm đói I/O. Trích: «recursive process.nextTick() calls, which prevents the event loop»"
+  lien-quan: [js-04, js-01]
+  trang-thai: cho-viet
+- id: js-04
+  tang: sau
+  nhom: event-loop-va-microtask
+  tinh-huong: "API Node của lớp BFF có p99 tăng vọt theo từng đợt. Profiling cho thấy một regex kiểm tra input và một lần JSON.parse payload lớn chiếm trọn event loop trong lúc đó."
+  vi-sao-senior: "Phải đo được độ trễ event loop, khoanh vùng hàm chặn bằng CPU profile, nhận ra rủi ro ReDoS từ input người dùng, và chọn giữa chia nhỏ việc, worker_threads hay giới hạn kích thước input."
+  dau-vet:
+    - loai: nguon
+      url: https://nodejs.org/en/learn/asynchronous-work/dont-block-the-event-loop
+      ghi-chu: "Hướng dẫn chính thức của Node nêu regex dễ tổn thương là cách chặn event loop phổ biến. Trích: «One common way to block the Event Loop disastrously is by using a»"
+    - loai: nguon
+      url: https://nodejs.org/en/learn/asynchronous-work/dont-block-the-event-loop
+      ghi-chu: "Cùng trang, hậu quả lên thông lượng. Trích: «the throughput (requests/second) of your server will suffer»"
+  lien-quan: [js-03]
+  trang-thai: cho-viet
+- id: js-05
+  tang: sau
+  nhom: this-va-prototype
+  tinh-huong: "Một class service truyền method của nó vào addEventListener và vào thư viện bên thứ ba, rồi gặp lỗi đọc thuộc tính của undefined. Đội tranh luận giữa bind trong constructor và chuyển sang arrow function dạng class field."
+  vi-sao-senior: "Phải giải thích this được quyết định bởi cách gọi, rồi cân nhắc cái giá của arrow field (mỗi instance một hàm, không nằm trên prototype, khó override và khó spy trong test) so với bind, và chú ý tới việc gỡ listener cần đúng tham chiếu hàm."
+  dau-vet:
+    - loai: nguon
+      url: https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/this
+      ghi-chu: "MDN nói this của callback do nơi gọi quyết định. Trích: «When a function is passed as a callback, the value of this depends on how the callback is called»"
+  lien-quan: [js-06, js-13]
+  trang-thai: cho-viet
+- id: js-06
+  tang: sau
+  nhom: this-va-prototype
+  tinh-huong: "Sau khi nâng target của TypeScript, một lớp con khai báo lại field mà lớp cha định nghĩa bằng getter và setter. Setter của lớp cha không còn chạy và giá trị khởi tạo bị mất."
+  vi-sao-senior: "Phải biết class field theo chuẩn dùng ngữ nghĩa define chứ không phải gán, hiểu useDefineForClassFields đổi hành vi runtime chứ không chỉ đổi kiểu, và lên được kế hoạch nâng cấp có kiểm thử cho các lớp kế thừa."
+  dau-vet:
+    - loai: nguon
+      url: https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Classes/Public_class_fields
+      ghi-chu: "MDN nêu đúng hệ quả này. Trích: «field declarations in derived classes do not invoke setters in the base class»"
+    - loai: nguon
+      url: https://www.typescriptlang.org/tsconfig/useDefineForClassFields.html
+      ghi-chu: "Tài liệu tsconfig nói hành vi runtime của chuẩn khác với cách TypeScript từng biên dịch. Trích: «The latest version of the upcoming specification has a different runtime behavior»"
+  lien-quan: [js-05, js-27]
+  trang-thai: cho-viet
+- id: js-07
+  tang: sau
+  nhom: this-va-prototype
+  tinh-huong: "Codebase cũ có file polyfill tự thêm method vào Array.prototype. Sau khi trình duyệt hỗ trợ một method chuẩn cùng tên, một số màn hình cho kết quả sai, chỉ trên trình duyệt mới."
+  vi-sao-senior: "Phải hiểu chuỗi prototype và vì sao sửa built-in là rủi ro dài hạn, chẩn đoán xung đột giữa bản tự viết và bản chuẩn, và chọn cách thay thế (hàm tiện ích thuần, polyfill có kiểm tra chuẩn) cùng lộ trình gỡ."
+  dau-vet:
+    - loai: nguon
+      url: https://developer.chrome.com/blog/smooshgate
+      ghi-chu: "Bài của nhóm Chrome về việc Array.prototype.flatten phải đổi tên vì MooTools tự thêm method cùng tên. Trích: «the problematic code is part of the widespread MooTools»"
+  lien-quan: [js-05]
+  trang-thai: cho-viet
+- id: js-08
+  tang: sau
+  nhom: async-va-huy
+  tinh-huong: "Ô gợi ý tìm kiếm gọi API theo mỗi lần gõ. Thỉnh thoảng danh sách hiển thị kết quả của từ khóa cũ vì response cũ về sau response mới."
+  vi-sao-senior: "Phải chẩn đoán race condition giữa các request, chọn giữa hủy bằng AbortController, đánh số request hay debounce, và biết hủy ở client không dừng việc đã chạy ở server."
+  dau-vet:
+    - loai: nguon
+      url: https://developer.mozilla.org/en-US/docs/Web/API/AbortController
+      ghi-chu: "MDN mô tả AbortController dùng để hủy request. Trích: «allows you to abort one or more Web requests as and when desired»"
+  lien-quan: [js-10, react-09, ai-01]
+  trang-thai: cho-viet
+- id: js-09
+  tang: sau
+  nhom: async-va-huy
+  tinh-huong: "Trang tổng quan gọi song song khoảng hai mươi API bằng Promise.all. Một API phụ lỗi là cả trang báo lỗi, trong khi các request khác vẫn tiếp tục chạy và tốn băng thông."
+  vi-sao-senior: "Phải chọn đúng giữa Promise.all, allSettled, any và race theo ngữ nghĩa nghiệp vụ, biết reject sớm không hủy các promise còn lại, và thiết kế giới hạn số request đồng thời cùng hủy phần còn lại khi cần."
+  dau-vet:
+    - loai: nguon
+      url: https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Promise/all
+      ghi-chu: "MDN mô tả hành vi reject sớm. Trích: «It rejects when any of the input's promises rejects, with this first rejection reason.»"
+    - loai: nguon
+      url: https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Promise/allSettled
+      ghi-chu: "MDN nói khi nào nên dùng allSettled. Trích: «tasks that are not dependent on one another to complete successfully»"
+  lien-quan: [js-10, js-20]
+  trang-thai: cho-viet
+- id: js-10
+  tang: sau
+  nhom: async-va-huy
+  tinh-huong: "Một hàm tải dữ liệu cần vừa có timeout vừa hủy được khi người dùng rời trang. Code hiện tại dùng Promise.race với setTimeout, timer không bao giờ được xóa và request vẫn chạy sau khi hết giờ."
+  vi-sao-senior: "Phải thiết kế việc hủy xuyên qua nhiều tầng bằng AbortSignal, kết hợp nhiều nguồn hủy, phân biệt lỗi do timeout với lỗi do người dùng hủy để xử lý và báo cáo khác nhau, và gỡ listener trên signal sống lâu."
+  dau-vet:
+    - loai: nguon
+      url: https://developer.mozilla.org/en-US/docs/Web/API/AbortSignal/timeout_static
+      ghi-chu: "AbortSignal.timeout báo lỗi riêng khi hết giờ. Trích: «The signal aborts with a TimeoutError DOMException on timeout.»"
+    - loai: nguon
+      url: https://developer.mozilla.org/en-US/docs/Web/API/AbortSignal/any_static
+      ghi-chu: "Gộp nhiều signal thành một. Trích: «The returned abort signal is aborted when any of the input iterable abort signals are aborted.»"
+  lien-quan: [js-08, ai-01]
+  trang-thai: cho-viet
+
+# Lô 2: js-11 → js-20
+- id: js-11
+  tang: sau
+  nhom: closure-va-ro-ri-bo-nho
+  tinh-huong: "Dashboard nội bộ được mở cả ngày, sau vài giờ tab chậm dần rồi bị trình duyệt báo hết bộ nhớ. Mỗi lần mở rồi đóng một panel chi tiết, heap lại tăng thêm một chút."
+  vi-sao-senior: "Phải dựng được quy trình tái hiện, chụp nhiều heap snapshot và so sánh, đọc Retainers để tìm ai đang giữ detached DOM, phân biệt rò rỉ thật với cache có chủ đích, và kiểm lại sau khi sửa."
+  dau-vet:
+    - loai: nguon
+      url: https://developer.chrome.com/docs/devtools/memory-problems
+      ghi-chu: "Tài liệu Chrome DevTools nêu detached DOM là nguyên nhân rò rỉ phổ biến. Trích: «Detached DOM nodes are a common cause of memory leaks.»"
+  lien-quan: [js-12, js-13, js-17]
+  trang-thai: cho-viet
+- id: js-12
+  tang: sau
+  nhom: closure-va-ro-ri-bo-nho
+  tinh-huong: "Heap snapshot cho thấy một mảng dữ liệu lớn vẫn bị giữ, dù hàm duy nhất dùng tới nó đã xong. Retainer dẫn về một closure nhỏ đăng ký làm callback sống lâu, closure này không hề đọc mảng đó."
+  vi-sao-senior: "Phải hiểu các closure tạo trong cùng một hàm có thể dùng chung context, nên một closure sống lâu giữ luôn biến chỉ closure khác dùng, đọc được chuỗi Context trong Retainers, và sửa bằng cách tách phạm vi hoặc xóa tham chiếu."
+  dau-vet:
+    - loai: nguon
+      url: https://developer.chrome.com/docs/devtools/memory-problems/heap-snapshots
+      ghi-chu: "DevTools có bộ lọc riêng cho biến closure bị giữ trong context chung. Trích: «dead context fields kept alive by sibling long-lived closures even though no live closure accesses them»"
+  lien-quan: [js-11]
+  trang-thai: cho-viet
+- id: js-13
+  tang: sau
+  nhom: closure-va-ro-ri-bo-nho
+  tinh-huong: "Một module không dùng framework đăng ký listener scroll, resize, interval và kết nối WebSocket khi khởi tạo widget. Widget được tạo lại mỗi lần đổi route nhưng không có hàm hủy đầy đủ."
+  vi-sao-senior: "Phải thiết kế vòng đời có dọn dẹp, gom việc gỡ nhiều listener vào một AbortSignal, nhận ra listener và timer giữ closure lẫn DOM, và viết được cách kiểm chứng rằng dọn dẹp đã đủ."
+  dau-vet:
+    - loai: nguon
+      url: https://developer.mozilla.org/en-US/docs/Web/API/EventTarget/addEventListener
+      ghi-chu: "Tùy chọn signal của addEventListener cho phép gỡ listener hàng loạt. Trích: «The listener will be removed when the abort() method of the AbortController which owns the AbortSignal is called.»"
+  lien-quan: [js-11, js-08]
+  trang-thai: cho-viet
+- id: js-14
+  tang: sau
+  nhom: closure-va-ro-ri-bo-nho
+  tinh-huong: "Server render của ứng dụng bị khởi động lại vì hết bộ nhớ sau vài ngày chạy. Nghi phạm là một Map cache khai báo ở cấp module, key theo URL có query string."
+  vi-sao-senior: "Phải lấy được heap snapshot từ process production mà không làm sập nó, đọc snapshot để xác nhận nghi phạm, và chọn giữa LRU có giới hạn, TTL hay bỏ cache, kèm cảnh báo về rò rỉ dữ liệu giữa các request."
+  dau-vet:
+    - loai: nguon
+      url: https://nodejs.org/en/learn/diagnostics/memory/using-heap-snapshot
+      ghi-chu: "Hướng dẫn chẩn đoán của Node có lưu ý riêng khi chụp heap snapshot trên production. Trích: «take a heap snapshot in production, make sure the process»"
+  lien-quan: [js-11, js-15]
+  trang-thai: cho-viet
+- id: js-15
+  tang: sau
+  nhom: gc-va-bo-nho
+  tinh-huong: "Một thư viện tooltip lưu metadata cho từng phần tử DOM trong một Map. Phần tử bị xóa khỏi trang nhưng metadata và cả phần tử vẫn còn trong heap."
+  vi-sao-senior: "Phải giải thích tham chiếu mạnh và yếu đối với GC, chọn WeakMap khi metadata gắn theo vòng đời đối tượng, và biết giới hạn của nó (không duyệt được, không đếm được, key phải là đối tượng)."
+  dau-vet:
+    - loai: nguon
+      url: https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/WeakMap
+      ghi-chu: "MDN mô tả key của WeakMap không ngăn GC. Trích: «as a key in a WeakMap does not prevent the object from being garbage collected»"
+  lien-quan: [js-16, js-14]
+  trang-thai: cho-viet
+- id: js-16
+  tang: sau
+  nhom: gc-va-bo-nho
+  tinh-huong: "Một đồng nghiệp đề xuất cache ảnh đã giải mã bằng WeakRef và dùng FinalizationRegistry để đóng kết nối cùng giải phóng tài nguyên khi đối tượng bị thu gom."
+  vi-sao-senior: "Phải biết GC không đảm bảo thời điểm, callback dọn dẹp có thể chạy muộn hoặc không chạy, nên không đặt logic quan trọng vào đó, và đề xuất cách thay thế (giải phóng tường minh, LRU có kích thước)."
+  dau-vet:
+    - loai: nguon
+      url: https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/WeakRef
+      ghi-chu: "MDN có mục Avoid where possible cho WeakRef. Trích: «Correct use of WeakRef takes careful thought»"
+    - loai: nguon
+      url: https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/FinalizationRegistry
+      ghi-chu: "Callback dọn dẹp luôn chạy sau, không đồng bộ với việc thu gom. Trích: «the cleanup callback will never be called synchronously»"
+  lien-quan: [js-15]
+  trang-thai: cho-viet
+- id: js-17
+  tang: sau
+  nhom: gc-va-bo-nho
+  tinh-huong: "Rò rỉ bộ nhớ chỉ xuất hiện ở người dùng thật với phiên dài, không tái hiện được trên máy dev. Đội muốn đo bộ nhớ ngoài production để phát hiện bản phát hành làm tăng bộ nhớ."
+  vi-sao-senior: "Phải chọn API đo phù hợp và hiểu điều kiện của nó (cross-origin isolation), biết giới hạn của số đo bộ nhớ (nhiễu, lấy mẫu, phụ thuộc trình duyệt), và thiết kế cách so sánh giữa các phiên bản thay vì nhìn một con số."
+  dau-vet:
+    - loai: nguon
+      url: https://web.dev/articles/monitor-total-page-memory-usage
+      ghi-chu: "web.dev hướng dẫn đo bộ nhớ trên production để bắt hồi quy. Trích: «Learn how to measure memory usage of your web page in production to detect regressions.»"
+    - loai: nguon
+      url: https://web.dev/articles/monitor-total-page-memory-usage
+      ghi-chu: "Cùng trang, điều kiện để dùng API. Trích: «It relies on cross-origin isolation»"
+  lien-quan: [js-11]
+  trang-thai: cho-viet
+- id: js-18
+  tang: sau
+  nhom: xu-ly-loi
+  tinh-huong: "Sau khi nâng phiên bản Node, server thỉnh thoảng tự thoát. Log cho thấy một promise bị reject mà không có ai bắt, ở một đoạn code gọi hàm async mà không await."
+  vi-sao-senior: "Phải biết hành vi mặc định khi có unhandled rejection, tìm ra promise trôi nổi, và cân nhắc giữa bắt toàn cục để ghi log rồi tắt có kiểm soát hay để process sống tiếp trong trạng thái không chắc chắn."
+  dau-vet:
+    - loai: nguon
+      url: https://nodejs.org/api/cli.html
+      ghi-chu: "Lịch sử của cờ --unhandled-rejections ghi chế độ mặc định đổi từ v15. Trích: «Changed default mode to throw.»"
+  lien-quan: [js-19, js-09]
+  trang-thai: cho-viet
+- id: js-19
+  tang: sau
+  nhom: xu-ly-loi
+  tinh-huong: "Công cụ theo dõi lỗi phía client chỉ nhận được lỗi đồng bộ. Lỗi trong hàm async không thấy đâu, còn lỗi từ script tải qua CDN chỉ hiện dòng Script error, không có stack."
+  vi-sao-senior: "Phải biết sự kiện error không bắt promise bị reject, bổ sung unhandledrejection, hiểu vì sao script khác origin bị ẩn chi tiết lỗi và cần thuộc tính crossorigin cùng header CORS, và phân tầng nơi bắt lỗi trong ứng dụng."
+  dau-vet:
+    - loai: nguon
+      url: https://developer.mozilla.org/en-US/docs/Web/API/Window/error_event
+      ghi-chu: "MDN nói sự kiện error chỉ dành cho lỗi đồng bộ. Trích: «This event is only generated for script errors thrown synchronously»"
+    - loai: nguon
+      url: https://developer.mozilla.org/en-US/docs/Web/API/Window/unhandledrejection_event
+      ghi-chu: "Sự kiện riêng cho promise bị reject không có handler. Trích: «has no rejection handler is rejected»"
+    - loai: nguon
+      url: https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/script
+      ghi-chu: "Script không qua kiểm tra CORS chỉ báo rất ít thông tin lỗi. Trích: «pass minimal information to the window.onerror»"
+  lien-quan: [js-18, react-30]
+  trang-thai: cho-viet
+- id: js-20
+  tang: sau
+  nhom: xu-ly-loi
+  tinh-huong: "Lỗi báo về hệ thống giám sát chỉ có dòng chung chung từ tầng service, mất stack gốc từ tầng gọi API. Khi gửi object lỗi lên server bằng JSON thì nhận được một object rỗng."
+  vi-sao-senior: "Phải thiết kế việc bọc lỗi giữ nguyên nguyên nhân gốc qua nhiều tầng, xử lý lỗi gộp từ nhiều promise, và biết cách tuần tự hóa lỗi đúng để không mất message, stack và cause."
+  dau-vet:
+    - loai: nguon
+      url: https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Error/cause
+      ghi-chu: "MDN mô tả cause dùng khi bắt rồi ném lại lỗi. Trích: «in order to still have access to the original error»"
+    - loai: nguon
+      url: https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/AggregateError
+      ghi-chu: "Lỗi gộp từ nhiều thao tác, ví dụ Promise.any. Trích: «when several errors need to be wrapped in a single error»"
+    - loai: nguon
+      url: https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Error
+      ghi-chu: "Error sao chép được bằng structured clone, khác với JSON. Trích: «Error is a serializable object, so it can be cloned with structuredClone()»"
+  lien-quan: [js-18, js-09]
+  trang-thai: cho-viet
+
+# Lô 3: js-21 → js-30
+- id: js-21
+  tang: sau
+  nhom: module-esm
+  tinh-huong: "Một thư viện nội bộ phát hành cả bản ESM lẫn CommonJS. Trong ứng dụng, kiểm tra instanceof lớp lỗi của thư viện trả về false, và store singleton của thư viện bị khởi tạo hai lần."
+  vi-sao-senior: "Phải chẩn đoán được một package bị nạp hai bản qua import và require, chọn cách đóng gói (chỉ ESM, wrapper ESM bọc CommonJS, hay hai bản đầy đủ), và tính tới require(esm) đã ổn định ở Node hiện hành."
+  dau-vet:
+    - loai: nguon
+      url: https://github.com/nodejs/package-examples/blob/main/guide/07-dual-packages/README.md
+      ghi-chu: "Hướng dẫn trong kho nodejs/package-examples (tài liệu packages của Node trỏ tới kho này ở mục Dual CommonJS/ES module packages) mô tả dual package hazard. Trích: «If the package main export is a constructor»"
+    - loai: nguon
+      url: https://nodejs.org/api/modules.html
+      ghi-chu: "Mục Loading ECMAScript modules using require() ghi trong lịch sử phiên bản v25.4.0. Trích: «This feature is no longer experimental.»"
+  lien-quan: [js-22, js-24]
+  trang-thai: cho-viet
+- id: js-22
+  tang: sau
+  nhom: module-esm
+  tinh-huong: "Bundle phình to dù chỉ import vài hàm từ thư viện tiện ích. Bundle analyzer cho thấy cả thư viện bị kéo vào, qua một barrel file export tất cả."
+  vi-sao-senior: "Phải hiểu tree shaking dựa vào cấu trúc tĩnh của ESM, chẩn đoán vì sao bị chặn (CommonJS, side effect, barrel file), đánh giá rủi ro khi khai báo sideEffects false, và đo lại bằng analyzer sau khi sửa."
+  dau-vet:
+    - loai: nguon
+      url: https://webpack.js.org/guides/tree-shaking/
+      ghi-chu: "Tài liệu webpack giải thích tree shaking và có mục Common Pitfalls with Side Effects. Trích: «It relies on the static structure of ES2015 module syntax»"
+  lien-quan: [js-21, js-23]
+  trang-thai: cho-viet
+- id: js-23
+  tang: sau
+  nhom: module-esm
+  tinh-huong: "Ngay sau mỗi lần deploy, công cụ theo dõi lỗi ghi nhận hàng loạt lỗi không tải được module động từ những người dùng đang mở tab cũ."
+  vi-sao-senior: "Phải giải thích vì sao tab cũ trỏ tới chunk đã bị xóa, chọn giữa giữ asset cũ một thời gian, bắt lỗi tải để reload có kiểm soát hay báo phiên bản mới, và tránh vòng reload vô hạn."
+  dau-vet:
+    - loai: nguon
+      url: https://vite.dev/guide/build
+      ghi-chu: "Mục Load Error Handling của Vite nói đúng nguyên nhân. Trích: «When a new deployment occurs, the hosting service may delete the assets from previous deployments.»"
+  lien-quan: [js-22]
+  trang-thai: cho-viet
+- id: js-24
+  tang: sau
+  nhom: module-esm
+  tinh-huong: "Ứng dụng báo ReferenceError truy cập biến trước khi khởi tạo, nhưng chỉ khi vào từ một route nhất định. Hai module import lẫn nhau qua một file index."
+  vi-sao-senior: "Phải hiểu thứ tự đánh giá module khi có vòng phụ thuộc và vì sao binding chưa khởi tạo, dùng công cụ phát hiện vòng, và chọn cách phá vòng (tách module chung, đảo hướng phụ thuộc, import động) thay vì đổi thứ tự import cho chạy được."
+  dau-vet:
+    - loai: nguon
+      url: https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Statements/import
+      ghi-chu: "MDN mô tả binding có thể chưa khởi tạo khi import vòng. Trích: «With cyclic imports, an imported module may not have finished evaluating, so an imported binding may still be uninitialized.»"
+  lien-quan: [js-21]
+  trang-thai: cho-viet
+- id: js-25
+  tang: sau
+  nhom: typescript-nang-cao
+  tinh-huong: "Response API được ép kiểu bằng as sang interface đã khai báo. Khi backend đổi một trường thành nullable, ứng dụng crash ở runtime dù tsc không báo lỗi nào."
+  vi-sao-senior: "Phải hiểu kiểu bị xóa khi biên dịch nên as không kiểm tra gì lúc chạy, chọn nơi validate ở biên (schema runtime, sinh kiểu từ hợp đồng API), và biết type predicate tự viết cũng có thể nói dối."
+  dau-vet:
+    - loai: nguon
+      url: https://www.typescriptlang.org/docs/handbook/2/everyday-types.html
+      ghi-chu: "Handbook nhắc as không có kiểm tra runtime. Trích: «there is no runtime checking associated with a type assertion»"
+  lien-quan: [js-26]
+  trang-thai: cho-viet
+- id: js-26
+  tang: sau
+  nhom: typescript-nang-cao
+  tinh-huong: "State tải dữ liệu được mô tả bằng các cờ isLoading, isError, data, error tách rời. Giao diện thỉnh thoảng hiện cả spinner lẫn thông báo lỗi, và thêm trạng thái mới thì sót chỗ xử lý."
+  vi-sao-senior: "Phải mô hình hóa trạng thái bằng discriminated union để trạng thái bất khả không biểu diễn được, dùng kiểm tra exhaustive với never để trình biên dịch chỉ ra chỗ sót, và cân nhắc chi phí chuyển đổi code cũ."
+  dau-vet:
+    - loai: nguon
+      url: https://www.typescriptlang.org/docs/handbook/2/narrowing.html
+      ghi-chu: "Mục Exhaustiveness checking dựa trên tính chất của never. Trích: «no type is assignable to never (except never itself)»"
+  lien-quan: [js-25]
+  trang-thai: cho-viet
+- id: js-27
+  tang: sau
+  nhom: typescript-nang-cao
+  tinh-huong: "Dự án lớn cần nâng lên TypeScript 7.0, nơi strict bật mặc định. tsc báo hàng nghìn lỗi, phần lớn liên quan null và undefined."
+  vi-sao-senior: "Phải lên chiến lược nâng cấp dần (giữ cấu hình tường minh, bật từng cờ, khoanh theo thư mục, chặn lỗi mới trong CI), ưu tiên chỗ có rủi ro runtime thật, và cân nhắc thêm noUncheckedIndexedAccess cùng cái giá của nó."
+  dau-vet:
+    - loai: nguon
+      url: https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/
+      ghi-chu: "Thông báo phát hành TypeScript 7.0 liệt kê thay đổi mặc định. Trích: «strict is true by default.»"
+    - loai: nguon
+      url: https://www.typescriptlang.org/tsconfig/noUncheckedIndexedAccess.html
+      ghi-chu: "Cờ siết truy cập theo index. Trích: «Turning on noUncheckedIndexedAccess will add undefined to any un-declared field in the type.»"
+  lien-quan: [js-25, js-06]
+  trang-thai: cho-viet
+- id: js-28
+  tang: sau
+  nhom: typescript-nang-cao
+  tinh-huong: "Object cấu hình route được khai báo kiểu Record string. Gõ sai tên route không bị báo, còn đổi sang as const kèm as thì che mất lỗi thiếu trường."
+  vi-sao-senior: "Phải phân biệt chú thích kiểu, as và satisfies (kiểm tra mà không làm rộng kiểu), biết khi nào cần giữ kiểu literal, và chọn đúng công cụ cho object cấu hình dùng chung."
+  dau-vet:
+    - loai: nguon
+      url: https://www.typescriptlang.org/docs/handbook/release-notes/typescript-4-9.html
+      ghi-chu: "Ghi chú phát hành 4.9 mô tả satisfies. Trích: «without changing the resulting type of that expression»"
+  lien-quan: [js-29]
+  trang-thai: cho-viet
+- id: js-29
+  tang: sau
+  nhom: generic
+  tinh-huong: "Hàm generic tạo state machine nhận danh sách trạng thái và trạng thái ban đầu. Truyền sai trạng thái ban đầu không bị báo lỗi vì TypeScript suy luận kiểu từ chính đối số sai."
+  vi-sao-senior: "Phải hiểu TypeScript chọn ứng viên suy luận từ những vị trí nào, dùng ràng buộc extends, const type parameter và NoInfer để điều khiển suy luận, và giữ API dễ dùng cho người gọi."
+  dau-vet:
+    - loai: nguon
+      url: https://www.typescriptlang.org/docs/handbook/release-notes/typescript-5-4.html
+      ghi-chu: "Ghi chú phát hành 5.4 giới thiệu NoInfer cho đúng vấn đề này. Trích: «gives a signal to TypeScript not to dig in and match against the inner types»"
+  lien-quan: [js-28, js-30]
+  trang-thai: cho-viet
+- id: js-30
+  tang: sau
+  nhom: generic
+  tinh-huong: "Một API client tự sinh kiểu response từ map route bằng mapped type và conditional type lồng nhau. Gợi ý trong editor chậm hẳn và CI typecheck mất nhiều thời gian hơn sau mỗi lần thêm route."
+  vi-sao-senior: "Phải đo được trình biên dịch tốn thời gian ở đâu, nhận ra kiểu điều kiện tính lại nhiều lần hay intersection phức tạp, và đánh đổi giữa độ chính xác của kiểu với tốc độ (đặt tên kiểu trung gian, dùng interface, sinh code)."
+  dau-vet:
+    - loai: nguon
+      url: https://github.com/microsoft/TypeScript/wiki/Performance
+      ghi-chu: "Wiki hiệu năng của TypeScript nói về chi phí của conditional type. Trích: «every time foo is called, TypeScript has to re-run the conditional type»"
+    - loai: nguon
+      url: https://github.com/microsoft/TypeScript/wiki/Performance
+      ghi-chu: "Cùng trang có mục Preferring Interfaces Over Intersections. Trích: «Preferring Interfaces Over Intersections»"
+  lien-quan: [js-29]
+  trang-thai: cho-viet
