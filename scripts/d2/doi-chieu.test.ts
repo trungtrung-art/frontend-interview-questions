@@ -559,8 +559,15 @@ describe('phanQuyet: ngưỡng đạt chỉ định nghĩa ở đây', () => {
     });
 
     it('tấn công của reviewer (thu4): chữ khung react.dev thật cho e1, e2, e3 bị bắt', () => {
-      const P = new URL('../../content/.nhap/nguon/react-09/', import.meta.url);
-      const that = new Map(['e1', 'e2', 'e3'].map((e) => [e, readFileSync(new URL(`${e}.txt`, P), 'utf8')]));
+      // Mô phỏng bản tải react.dev cũ còn chữ khung trang (thanh điều hướng, ví dụ code chung) ở đầu mỗi trang.
+      // Không đọc content/.nhap/ vì thư mục đó bị gitignore, CI không có.
+      const khungThat = 'React v 19.3 Search⌘CtrlK Learn Reference Community Blog GitHub. export default function App() { return null; }';
+      const rieng: Record<string, string> = {
+        e1: 'Effects let you specify side effects that are caused by rendering itself, rather than by a particular event.',
+        e2: 'React will call your cleanup function each time before the Effect runs again, and one final time when the component unmounts.',
+        e3: 'If your Effect fetches something, the cleanup function should either abort the fetch or ignore its result.',
+      };
+      const that = new Map(['e1', 'e2', 'e3'].map((e) => [e, `${khungThat} ${rieng[e]} ${khungThat}`]));
       for (const tn of ['Learn Reference Community Blog', 'React v 19.3 Search⌘CtrlK Learn … export default function App', 'React will call your cleanup function']) {
         const l = bao(tn, ['e1', 'e2', 'e3'], that);
         for (const e of ['e1', 'e2', 'e3']) expect(l.some((x) => x.includes(`(${e})`) || x.includes(`trang ${e} `)), `${tn} / ${e}`).toBe(true);
