@@ -194,11 +194,22 @@ describe('doanVan', () => {
       ['vi', 'bang', 'Mục hai', 25, '| Cột | Nguồn |', []],
       ['vi', 'bang', 'Mục hai', 27, '| Hàng một | có {e4} |', ['e4']],
       ['vi', 'bang', 'Mục hai', 28, '| Hàng hai | `{e5}` trong code |', []],
-      ['vi', 'trich-dan', 'Mục hai', 29, '> Trích dẫn dòng một {e5} > dòng hai.', ['e5']],
+      ['vi', 'trich-dan', 'Mục hai', 29, 'Trích dẫn dòng một {e5} dòng hai.', ['e5']],
       ['vi', 'van', 'Mục hai', 31, 'Văn sau trích dẫn.', []],
       ['en', 'tieu-de', 'Section', 35, '## Section', []],
       ['en', 'van', 'Section', 36, 'English paragraph {e1}.', ['e1']],
     ]);
+  });
+
+  it('blockquote nhiều dòng: trích vắt dòng không cần chép dấu >, chép kèm > vẫn được', () => {
+    const NL = String.fromCharCode(10);
+    const BQ = ['---', 'id: x', '---', '', ':::vi', '## Mục', '> Trích dẫn dòng một nói về X {e1}', '> và dòng hai nói tiếp.', ':::', '',
+      ':::bang-chung', '- id: e1', '  loai: chua-kiem', '  ghi-chu: x', ':::', ''].join(NL);
+    expect(coTrongBai('nói về X {e1} và dòng hai nói tiếp.', BQ)).toBe(true);
+    expect(coTrongBai('nói về X {e1} > và dòng hai nói tiếp.', BQ)).toBe(true);
+    const k = (trichBai: string) => ({ bangChungDaKiem: [{ id: 'e1', loai: 'chua-kiem', trich: 'x' }], khangDinh: [{ stt: 1, ngonNgu: 'vi', trichBai, bangChung: ['e1'], doiUng: 0, ketQua: 'DAT', trichNguon: '' }] });
+    expect(doiChieuKiem(BQ, k('nói về X {e1} và dòng hai nói tiếp.'))).toEqual([]);
+    expect(doiChieuKiem(BQ, k('> Trích dẫn dòng một nói về X {e1}'))).toEqual([]);
   });
 
   it('câu thật: mọi {eN} ngoài code đều thuộc đúng một đoạn, không đoạn nào chứa code fence', () => {
@@ -258,8 +269,15 @@ describe('doiChieuKiem', () => {
     ]);
   });
 
-  it('không còn ngưỡng 60% độ dài câu: trích ≥ 20 ký tự nằm trong đoạn là đủ', () => {
-    expect(doiChieuKiem(BAI, kiem({ khangDinh: kdSua(2, { trichBai: 'Suppose the list has' }) }))).toEqual([]);
+  it('không còn ngưỡng 60% độ dài câu: trích ≥ 20 ký tự nằm trong đoạn, chứa {eN}, là đủ', () => {
+    expect(doiChieuKiem(BAI, kiem({ khangDinh: kdSua(2, { trichBai: 'thousands of rows {e2}.' }) }))).toEqual([]);
+  });
+
+  it('mọi khẳng định (kể cả một eN): eN ghi trong bangChung phải có {eN} trong trichBai, không thì lỗi và không tính phủ', () => {
+    expect(doiChieuKiem(BAI, kiem({ khangDinh: kdSua(2, { trichBai: 'Suppose the list has thousands' }) }))).toEqual([
+      'khangDinh 3: bangChung ghi e2 nhưng trichBai không chứa {e2}',
+      thieu('e2', 'en', 'Scenario', 17, DOAN_EN),
+    ]);
   });
 
   it('(a) đoạn có e2, e3 mà chỉ có khẳng định cho e2: lỗi nêu đoạn và e3', () => {
@@ -275,7 +293,7 @@ describe('doiChieuKiem', () => {
     // Gắn nhiều eN mà trích thiếu một {eN}: không hợp lệ, và không tính phủ eN đó.
     const thieuDau = { ...gop, trichBai: 'Suppose the list has thousands of rows {e2}.' };
     expect(doiChieuKiem(BAI, kiem({ khangDinh: [...KD_DU().slice(0, 2), thieuDau] }))).toEqual([
-      'khangDinh 3: gắn nhiều bằng chứng (e2, e3) nhưng trichBai thiếu {e3}',
+      'khangDinh 3: bangChung ghi e3 nhưng trichBai không chứa {e3}',
       thieu('e3', 'en', 'Scenario', 17, DOAN_EN),
     ]);
   });
@@ -295,7 +313,10 @@ describe('doiChieuKiem', () => {
       thieu('e2', 'vi', 'Tình huống', 9, DOAN_VI),
     ]);
     // Khẳng định ghi bangChung khác eN của đoạn: không tính.
-    expect(doiChieuKiem(BAI, kiem({ khangDinh: kdSua(3, { bangChung: 'e2', trichNguon: '' }) }))).toEqual([thieu('e3', 'en', 'Scenario', 17, DOAN_EN)]);
+    expect(doiChieuKiem(BAI, kiem({ khangDinh: kdSua(3, { bangChung: 'e2', trichNguon: '' }) }))).toEqual([
+      'khangDinh 4: bangChung ghi e2 nhưng trichBai không chứa {e2}',
+      thieu('e3', 'en', 'Scenario', 17, DOAN_EN),
+    ]);
   });
 
   it('(d) báo cáo cũ theo câu, thừa khẳng định, bangChung chuỗi rỗng: vẫn hợp lệ', () => {
@@ -311,6 +332,7 @@ describe('doiChieuKiem', () => {
     const loi = doiChieuKiem(BAI, kiem({ khangDinh: kdSua(0, { trichBai: 'Giả sử' }) }));
     expect(loi).toEqual([
       'khangDinh 1: trichBai không có nguyên văn trong bài',
+      'khangDinh 1: bangChung ghi e2 nhưng trichBai không chứa {e2}',
       thieu('e2', 'vi', 'Tình huống', 9, DOAN_VI),
     ]);
   });
@@ -437,6 +459,76 @@ describe('phanQuyet: ngưỡng đạt chỉ định nghĩa ở đây', () => {
     expect(phanQuyet(BAI, kiem(), phieu([4, 4, 3, 3, 3, 3]), { trang }).tomTatKiem).not.toContain('không kiểm được tự động');
   });
 
+  describe('gộp khẳng định: mỗi nguồn đã tải phải có mảnh trích riêng', () => {
+    const NL = String.fromCharCode(10);
+    const CAU_VI = 'React làm A {e1}, làm B {e2}, làm C {e3}, làm D {e4} và chạy E {e5}.';
+    const CAU_EN = 'React does A {e1}, B {e2}, C {e3}, D {e4} and runs E {e5}.';
+    const BAI_N = ['---', 'id: x', '---', '', ':::vi', '## Mục', CAU_VI, ':::', '', ':::en', '## Section', CAU_EN, ':::', '', ':::bang-chung',
+      ...[1, 2, 3, 4].flatMap((i) => [`- id: e${i}`, '  loai: nguon', `  url: https://x/${i}`]), '- id: e5', '  loai: chay', '  repro: repro/x/', ':::', ''].join(NL);
+    const TEN = ['một', 'hai', 'ba', 'bốn'];
+    const MANH = (i: number) => `Trang ${TEN[i - 1]} nói rằng React làm việc số ${i}`;
+    const trang = new Map([1, 2, 3, 4].map((i) => [`e${i}`, `Đầu trang. ${MANH(i)} rất tốt. Cuối trang.`]));
+    const REPRO = '✓ chạy E cho kết quả đúng như kỳ vọng';
+    const k = (stt: number, ngonNgu: string, bangChung: string[], trichNguon: string, doiUng: number) => ({
+      stt, ngonNgu, dong: 7, trichBai: ngonNgu === 'vi' ? CAU_VI : CAU_EN, bangChung, doiUng, ketQua: 'DAT', nguon: 'x', trichNguon, lyDo: '', deXuat: '',
+    });
+    const bao = (vi: ReturnType<typeof k>[], en: ReturnType<typeof k>[]) => ({
+      id: 'x', vong: 0, phienBan: [], ketLuan: 'DAT', tomTat: '',
+      bangChungDaKiem: [1, 2, 3, 4, 5].map((i) => ({ id: `e${i}`, loai: i === 5 ? 'chay' : 'nguon', moDuoc: true, trich: i === 5 ? REPRO : MANH(i) })),
+      khangDinh: [...vi, ...en],
+    });
+    const DUNG = [1, 2, 3, 4].map(MANH).join(' … ');
+    /** Báo cáo đúng: vi gộp e1–e4 (mỗi nguồn một mảnh), e5 riêng; en y vậy. Thay khẳng định vi đầu bằng `vi0`. */
+    const voi = (vi0: ReturnType<typeof k>) =>
+      bao([vi0, k(2, 'vi', ['e5'], REPRO, 4)], [k(3, 'en', ['e1', 'e2', 'e3', 'e4'], DUNG, 1), k(4, 'en', ['e5'], REPRO, 2)]);
+    const loi = (vi0: ReturnType<typeof k>, t = trang) => phanQuyet(BAI_N, voi(vi0), undefined, { trang: t }).loi.kiem;
+
+    it('đúng: gộp e1–e4 với một mảnh trên trang của từng nguồn', () => {
+      expect(loi(k(1, 'vi', ['e1', 'e2', 'e3', 'e4'], DUNG, 3))).toEqual([]);
+    });
+
+    it('gộp [e1, e2, e3] với trichNguon "React": lỗi mảnh ngắn và thiếu mảnh trên trang từng nguồn', () => {
+      const l = loi(k(1, 'vi', ['e1', 'e2', 'e3'], 'React', 3));
+      expect(l).toContain('khangDinh 1: mảnh trichNguon ngắn hơn 20 ký tự: "React"');
+      for (const e of ['e1', 'e2', 'e3']) expect(l).toContain(`khangDinh 1: trích nguồn không có trên trang đã tải (${e}): "React"`);
+    });
+
+    it('gộp [e1..e4] với mảnh đúng cho e1 cộng "React": lỗi cho e2, e3, e4', () => {
+      const tn = `${MANH(1)} … React`;
+      const l = loi(k(1, 'vi', ['e1', 'e2', 'e3', 'e4'], tn, 3));
+      expect(l).toContain('khangDinh 1: mảnh trichNguon ngắn hơn 20 ký tự: "React"');
+      expect(l).not.toContain(`khangDinh 1: trích nguồn không có trên trang đã tải (e1): "${tn}"`);
+      for (const e of ['e2', 'e3', 'e4']) expect(l).toContain(`khangDinh 1: trích nguồn không có trên trang đã tải (${e}): "${tn}"`);
+    });
+
+    it('gộp nguồn đã tải với chay (kèm mảnh bịa) hoặc với nguồn chưa tải được: lỗi "tách khẳng định"', () => {
+      const bia = `${MANH(1)} … Đoạn bịa không có trên trang nào cả`;
+      expect(loi(k(1, 'vi', ['e1', 'e2', 'e3', 'e4', 'e5'], bia, 3))).toContain(
+        'khangDinh 1: gộp nguồn đã tải (e1, e2, e3, e4) với e5 (chay) — tách khẳng định',
+      );
+      const thieuE4 = new Map([...trang].filter(([e]) => e !== 'e4'));
+      expect(loi(k(1, 'vi', ['e1', 'e2', 'e3', 'e4'], DUNG, 3), thieuE4)).toContain(
+        'khangDinh 1: gộp nguồn đã tải (e1, e2, e3) với e4 (nguon chưa tải được) — tách khẳng định',
+      );
+    });
+
+    it('mảnh nằm trên trang nhưng không thuộc nguồn nào của khẳng định, hoặc quá 2 mảnh mỗi bằng chứng: lỗi', () => {
+      const tn = `${MANH(1)} … ${MANH(2)} … ${MANH(3)}`;
+      const vi = [k(1, 'vi', ['e1'], tn, 3), k(5, 'vi', ['e2', 'e3', 'e4'], [2, 3, 4].map(MANH).join(' … '), 0), k(2, 'vi', ['e5'], REPRO, 4)];
+      const l = phanQuyet(BAI_N, bao(vi, [k(3, 'en', ['e1', 'e2', 'e3', 'e4'], DUNG, 1), k(4, 'en', ['e5'], REPRO, 2)]), undefined, { trang }).loi.kiem;
+      expect(l).toContain('khangDinh 1: trichNguon có 3 mảnh, tối đa 2 cho mỗi bằng chứng (1)');
+      expect(l).toContain(`khangDinh 1: mảnh trích nguồn không có trên trang của bằng chứng nào (e1): "${MANH(2)}"`);
+    });
+  });
+
+  it('schema: bangChung là mảng eN; chuỗi của báo cáo cũ được chuẩn hóa trước khi kiểm', () => {
+    expect(phanQuyet(BAI, kiem(), undefined).loi.kiem).toEqual([]);
+    const mang = KD_DU().map((x) => ({ ...x, bangChung: x.bangChung ? [x.bangChung] : [] }));
+    expect(phanQuyet(BAI, kiem({ khangDinh: mang }), undefined).loi.kiem).toEqual([]);
+    expect(phanQuyet(BAI, kiem({ khangDinh: kdSua(0, { bangChung: ['x2'] }) }), undefined).loi.kiem[0]).toContain('sai schema-kiem.json');
+    expect(phanQuyet(BAI, kiem({ khangDinh: kdSua(0, { bangChung: 7 }) }), undefined).loi.kiem[0]).toContain('sai schema-kiem.json');
+  });
+
   it('có vòng và id mong đợi: báo cáo vòng khác là "báo cáo cũ", id khác là "sai câu"', () => {
     const p = phanQuyet(BAI, kiem({ vong: 0 }), phieu([4, 4, 3, 3, 3, 3], { id: 'react-02', vong: 1 }), { id: 'react-01', vong: 1 });
     expect(p.loi.kiem).toEqual(['báo cáo cũ: vong 0 nhưng đang ở vòng 1']);
@@ -466,6 +558,7 @@ describe('doiChieu (đọc đĩa)', () => {
       loi: {
         kiem: [
           'khangDinh 3: trichBai không có nguyên văn trong bài',
+          'khangDinh 3: bangChung ghi e2 nhưng trichBai không chứa {e2}',
           thieu('e2', 'en', 'Scenario', 17, DOAN_EN),
         ],
         cham: [],

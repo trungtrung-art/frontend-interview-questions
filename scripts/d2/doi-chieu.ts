@@ -18,14 +18,25 @@ import { chuanHoaNguon, docTrangDaTai } from './tai-nguon';
 
 type Vai = 'kiem' | 'cham';
 
+interface KhangDinh {
+  stt: number;
+  ngonNgu: string;
+  trichBai: string;
+  /** Các `eN` khẳng định này phủ; mỗi `eN` phải có `{eN}` trong `trichBai`. */
+  bangChung: string[];
+  doiUng: number;
+  ketQua: string;
+  trichNguon: string;
+}
 interface KiemJson {
   id: string;
   vong: number;
   bangChungDaKiem: { id: string; loai: string; trich: string }[];
-  /** `bangChung`: một `eN` (chuỗi, `""` nếu không có; dạng báo cáo cũ) hoặc mảng `eN` (một khẳng định phủ nhiều bằng chứng của cùng đoạn). */
-  khangDinh: { stt: number; ngonNgu: string; trichBai: string; bangChung: string | string[]; doiUng: number; ketQua: string; trichNguon: string }[];
+  khangDinh: KhangDinh[];
   phienBan: unknown[];
 }
+/** Khẳng định khi gọi thẳng `doiChieuKiem`: chấp nhận cả `bangChung` dạng chuỗi của báo cáo cũ. */
+type KhangDinhVao = Omit<KhangDinh, 'bangChung'> & { bangChung: string | string[] };
 interface ChamJson {
   id: string;
   vong: number;
@@ -50,7 +61,14 @@ const tachManh = (trich: string) =>
  * (dấu `…` ở đầu hoặc cuối không tính là ghép); mỗi đoạn ≥ 20 ký tự, trừ khi đoạn bằng nguyên một câu của bài.
  */
 export function coTrongBai(trich: string, bai: string): boolean {
-  const b = chuanHoa(bai);
+  // Trích vắt dòng trong blockquote không cần chép dấu `>` đầu dòng; chép kèm cũng được.
+  return coTrongVan(trich, chuanHoa(bai), bai) || coTrongVan(trich, chuanHoa(boTrichDan(bai)), bai);
+}
+
+/** Bỏ dấu `>` đầu dòng của blockquote. */
+const boTrichDan = (s: string) => s.replace(/^[ \t]*>[ \t]?/gm, '');
+
+function coTrongVan(trich: string, b: string, bai: string): boolean {
   // Cả trích (kể cả khi chính câu trong bài có dấu …) có nguyên văn trong bài thì hợp lệ.
   const ca = chuanHoa(trich);
   if (ca && b.includes(ca) && (ca.length >= DOAN_TOI_THIEU || cauCuaBai(bai).has(boDauDong(ca)))) return true;
@@ -92,8 +110,10 @@ export interface Doan {
   muc: string;
   /** Dòng đầu của đoạn trong file. */
   dong: number;
-  /** Văn bản gốc của đoạn (kể cả inline code), đã gộp khoảng trắng. */
+  /** Văn bản của đoạn (kể cả inline code), đã gộp khoảng trắng; blockquote đã bỏ dấu `>` đầu dòng. */
   van: string;
+  /** Như `van` nhưng giữ dấu `>` của blockquote (trích chép kèm `>` vẫn tính). */
+  vanGoc: string;
   /** Các `eN` khác nhau xuất hiện ngoài code trong đoạn, theo thứ tự gặp. */
   ids: string[];
 }
@@ -123,7 +143,10 @@ export function doanVan(bai: string): Doan[] {
       if (!dang) return;
       const dongChe = che.slice(dang.tu, dang.den + 1).join('\n');
       const ids = [...new Set([...dongChe.matchAll(new RegExp(EV_REF_RE.source, 'g'))].map((m) => m[1]))];
-      out.push({ ngonNgu, loai: dang.loai, muc, dong: b.startLine + dang.tu, van: chuanHoa(goc.slice(dang.tu, dang.den + 1).join('\n')), ids });
+      const tho = goc.slice(dang.tu, dang.den + 1).join('\n');
+      const vanGoc = chuanHoa(tho);
+      const van = dang.loai === 'trich-dan' ? chuanHoa(boTrichDan(tho)) : vanGoc;
+      out.push({ ngonNgu, loai: dang.loai, muc, dong: b.startLine + dang.tu, van, vanGoc, ids });
       dang = undefined;
     };
     const moi = (loai: LoaiDoan, i: number) => {
@@ -169,6 +192,9 @@ function trongDoan(trich: string, van: string): boolean {
 /** Danh sách `eN` của một khẳng định, chấp nhận cả dạng chuỗi cũ. */
 const dsBangChung = (k: { bangChung: string | string[] }): string[] =>
   (Array.isArray(k.bangChung) ? k.bangChung : [k.bangChung]).map((x) => x.trim()).filter(Boolean);
+/** Các `eN` của khẳng định mà `trichBai` thật sự chứa `{eN}`: chỉ những eN này được tính phủ và đối chiếu nguồn. */
+const bangChungCoTrich = (k: { bangChung: string | string[]; trichBai: string }): string[] =>
+  dsBangChung(k).filter((e) => k.trichBai.includes(`{${e}}`));
 
 const rutGon = (s: string) => (s.length > 60 ? `${s.slice(0, 60)}…` : s);
 
@@ -187,7 +213,7 @@ function bangChungCuaBai(bai: string): Map<string, string> | string {
   }
 }
 
-export function doiChieuKiem(bai: string, kiem: Pick<KiemJson, 'bangChungDaKiem' | 'khangDinh'>): string[] {
+export function doiChieuKiem(bai: string, kiem: Pick<KiemJson, 'bangChungDaKiem'> & { khangDinh: KhangDinhVao[] }): string[] {
   const bc = bangChungCuaBai(bai);
   if (typeof bc === 'string') return [bc];
   const loi: string[] = [];
@@ -202,10 +228,9 @@ export function doiChieuKiem(bai: string, kiem: Pick<KiemJson, 'bangChungDaKiem'
   for (const k of kiem.khangDinh) {
     if (!coTrongBai(k.trichBai, bai)) loi.push(`khangDinh ${k.stt}: trichBai không có nguyên văn trong bài`);
     const ds = dsBangChung(k);
-    for (const e of ds) if (!bc.has(e)) loi.push(`khangDinh ${k.stt}: bangChung "${e}" không có trong bài`);
-    if (ds.length > 1) {
-      const thieu = ds.filter((e) => !k.trichBai.includes(`{${e}}`));
-      if (thieu.length) loi.push(`khangDinh ${k.stt}: gắn nhiều bằng chứng (${ds.join(', ')}) nhưng trichBai thiếu ${thieu.map((e) => `{${e}}`).join(', ')}`);
+    for (const e of ds) {
+      if (!bc.has(e)) loi.push(`khangDinh ${k.stt}: bangChung "${e}" không có trong bài`);
+      else if (!k.trichBai.includes(`{${e}}`)) loi.push(`khangDinh ${k.stt}: bangChung ghi ${e} nhưng trichBai không chứa {${e}}`);
     }
     if (k.doiUng !== 0) {
       const d = theoStt.get(k.doiUng);
@@ -214,15 +239,11 @@ export function doiChieuKiem(bai: string, kiem: Pick<KiemJson, 'bangChungDaKiem'
     }
   }
   // Phủ theo đoạn: mỗi cặp (đoạn, eN) cần một khẳng định cùng ngôn ngữ, trích hợp lệ nằm trong đoạn, ghi eN đó
-  // trong bangChung. Khẳng định gắn nhiều eN chỉ tính cho các eN mà trích của nó chứa `{eN}`.
-  const hopLe = kiem.khangDinh
-    .filter((k) => coTrongBai(k.trichBai, bai))
-    .map((k) => {
-      const ds = dsBangChung(k);
-      return { k, ds: ds.length > 1 ? ds.filter((e) => k.trichBai.includes(`{${e}}`)) : ds };
-    });
+  // trong bangChung. Khẳng định chỉ tính cho các eN mà trích của nó chứa `{eN}`.
+  const hopLe = kiem.khangDinh.filter((k) => coTrongBai(k.trichBai, bai)).map((k) => ({ k, ds: bangChungCoTrich(k) }));
   for (const d of doanVan(bai)) {
-    const thieu = d.ids.filter((e) => !hopLe.some(({ k, ds }) => k.ngonNgu === d.ngonNgu && ds.includes(e) && trongDoan(k.trichBai, d.van)));
+    const trong = (t: string) => trongDoan(t, d.van) || trongDoan(t, d.vanGoc);
+    const thieu = d.ids.filter((e) => !hopLe.some(({ k, ds }) => k.ngonNgu === d.ngonNgu && ds.includes(e) && trong(k.trichBai)));
     if (thieu.length) loi.push(`đoạn có bằng chứng thiếu khẳng định cho ${thieu.join(', ')} (${d.ngonNgu}, mục "${d.muc}", dòng ${d.dong}): "${rutGon(d.van)}"`);
   }
   return loi;
@@ -284,32 +305,19 @@ function loiMongDoi(x: { id: string; vong: number }, md: MongDoi): string[] {
 
 function phanQuyetKiem(bai: string, raw: unknown, md: MongDoi): { dat: boolean; loi: string[]; tomTat: string } {
   if (raw === undefined) return { dat: false, loi: ['chưa có báo cáo kiểm sự thật'], tomTat: '' };
-  const r = schema().kiem.safeParse(raw);
+  const r = schema().kiem.safeParse(chuanHoaBaoCaoCu(raw));
   if (!r.success) return { dat: false, loi: loiSchema('kiem', r), tomTat: '' };
   const k = r.data as KiemJson;
   const loi = [...loiMongDoi(k, md), ...doiChieuKiem(bai, k)];
   const loai = new Map(k.bangChungDaKiem.map((x) => [x.id, x.loai]));
   for (const x of k.khangDinh) {
-    const e = dsBangChung(x).find((id) => loai.get(id) === 'nguon' || loai.get(id) === 'chay');
+    const e = x.bangChung.find((id) => loai.get(id) === 'nguon' || loai.get(id) === 'chay');
     if (x.ketQua === 'DAT' && e && !x.trichNguon.trim()) {
       loi.push(`khangDinh ${x.stt}: DAT với bằng chứng ${loai.get(e)} ${e} nhưng trichNguon rỗng`);
     }
   }
   const trang = md.trang ?? new Map<string, string>();
-  for (const x of k.khangDinh) {
-    if (x.ketQua !== 'DAT' || !x.trichNguon.trim()) continue;
-    const ds = dsBangChung(x);
-    const daTai = ds.filter((e) => loai.get(e) === 'nguon' && trang.has(e));
-    if (!daTai.length) continue;
-    const manh = tachManh(x.trichNguon).map(chuanHoaNguon);
-    const trangChuan = daTai.map((e) => chuanHoaNguon(trang.get(e)!));
-    // Mỗi trang đã tải phải chứa ít nhất một mảnh trích; nếu mọi bằng chứng (trừ chua-kiem) đều là trang đã tải
-    // thì mọi mảnh phải có trên một trong các trang đó (một eN: mọi mảnh có trên trang, như trước).
-    const conLai = ds.filter((e) => !daTai.includes(e) && loai.get(e) !== 'chua-kiem');
-    const sai =
-      trangChuan.some((t) => !manh.some((m) => t.includes(m))) || (conLai.length === 0 && manh.some((m) => !trangChuan.some((t) => t.includes(m))));
-    if (sai) loi.push(`khangDinh ${x.stt}: trích nguồn không có trên trang đã tải (${daTai.join(', ')}): "${x.trichNguon}"`);
-  }
+  for (const x of k.khangDinh) loi.push(...loiTrichNguon(x, loai, trang));
   const bc = bangChungCuaBai(bai);
   const khongKiem = typeof bc === 'string' ? [] : [...bc].filter(([e, l]) => l === 'nguon' && !trang.has(e)).map(([e]) => e);
   const dem: Record<string, number> = {};
@@ -340,6 +348,50 @@ function phanQuyetCham(bai: string, raw: unknown, md: MongDoi) {
   const dat = loi.length === 0 && tong >= 20 && Math.min(...diem) >= 3 && coDo.length === 0;
   const tomTat = `${tong}/24 [${diem.join(' ')}]${coDo.length ? ` cờ đỏ: ${coDo.join(', ')}` : ''}`;
   return { dat, loi, tomTat, tong, diem, coDo };
+}
+
+/** Báo cáo cũ ghi `bangChung` là chuỗi (`"eN"` hoặc `""`): đổi thành mảng trước khi kiểm schema. Không sửa `raw`. */
+function chuanHoaBaoCaoCu(raw: unknown): unknown {
+  const o = raw as { khangDinh?: unknown };
+  if (!o || typeof o !== 'object' || !Array.isArray(o.khangDinh)) return raw;
+  return {
+    ...o,
+    khangDinh: o.khangDinh.map((x: unknown) => {
+      const kd = x as { bangChung?: unknown };
+      return kd && typeof kd === 'object' && typeof kd.bangChung === 'string' ? { ...kd, bangChung: kd.bangChung ? [kd.bangChung] : [] } : x;
+    }),
+  };
+}
+
+/**
+ * Trích nguồn của một khẳng định DAT có bằng chứng `nguon` đã tải (spec D2 mục 6, chặn trích bịa khi gộp):
+ * không gộp nguồn đã tải với `chay` hay với nguồn chưa tải được; mọi mảnh ≥ 20 ký tự; tối đa 2 mảnh mỗi bằng chứng;
+ * mỗi nguồn đã tải có ít nhất một mảnh ≥ 20 ký tự trên chính trang của nó; mọi mảnh có trên trang của một nguồn đó.
+ */
+function loiTrichNguon(x: KhangDinh, loai: Map<string, string>, trang: Map<string, string>): string[] {
+  if (x.ketQua !== 'DAT' || !x.trichNguon.trim()) return [];
+  const ds = bangChungCoTrich(x);
+  const daTai = ds.filter((e) => loai.get(e) === 'nguon' && trang.has(e));
+  if (!daTai.length) return [];
+  const loi: string[] = [];
+  const vao = `khangDinh ${x.stt}:`;
+  const khac = ds.filter((e) => !daTai.includes(e) && loai.get(e) !== 'chua-kiem');
+  if (khac.length) {
+    const ten = khac.map((e) => `${e} (${loai.get(e) === 'nguon' ? 'nguon chưa tải được' : loai.get(e)})`).join(', ');
+    loi.push(`${vao} gộp nguồn đã tải (${daTai.join(', ')}) với ${ten} — tách khẳng định`);
+  }
+  const manh = tachManh(x.trichNguon);
+  for (const m of manh) if (m.length < DOAN_TOI_THIEU) loi.push(`${vao} mảnh trichNguon ngắn hơn ${DOAN_TOI_THIEU} ký tự: "${m}"`);
+  if (manh.length > 2 * ds.length) loi.push(`${vao} trichNguon có ${manh.length} mảnh, tối đa 2 cho mỗi bằng chứng (${ds.length})`);
+  const tren = (m: string, e: string) => chuanHoaNguon(trang.get(e)!).includes(chuanHoaNguon(m));
+  const thieu = daTai.filter((e) => !manh.some((m) => m.length >= DOAN_TOI_THIEU && tren(m, e)));
+  for (const e of thieu) loi.push(`${vao} trích nguồn không có trên trang đã tải (${e}): "${x.trichNguon}"`);
+  if (!thieu.length) {
+    for (const m of manh) {
+      if (!daTai.some((e) => tren(m, e))) loi.push(`${vao} mảnh trích nguồn không có trên trang của bằng chứng nào (${daTai.join(', ')}): "${m}"`);
+    }
+  }
+  return loi;
 }
 
 /** Phán quyết từ nội dung bài và hai báo cáo đã đọc (undefined: chưa có). Không ném với dữ liệu sai. */
