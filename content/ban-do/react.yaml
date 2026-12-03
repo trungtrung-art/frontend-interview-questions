@@ -112,7 +112,7 @@
       url: https://react.dev/reference/react/useEffect
       ghi-chu: "Ví dụ fetch trong tài liệu useEffect dùng cờ ignore trong cleanup để chống race condition. Trích: «network responses may arrive in a different order than you sent them.»"
   lien-quan: [react-10, react-23, ai-01]
-  trang-thai: cho-viet
+  trang-thai: xong
 - id: react-10
   tang: sau
   nhom: effect-va-cleanup
