@@ -52,4 +52,39 @@ describe('buildContent', () => {
     expect(result.ok).toBe(true);
     expect(result.bundle?.questions).toEqual([]);
   });
+
+  it('bản đồ hợp lệ: build qua, đếm số mục, JSON của app không chứa bản đồ', () => {
+    const dir = contentDir(md);
+    mkdirSync(join(dir, 'ban-do'));
+    writeFileSync(
+      join(dir, 'ban-do', 'hieu-nang.yaml'),
+      readFileSync(new URL('./fixtures/ban-do/hieu-nang.yaml', import.meta.url), 'utf8').replace('lien-quan: [mau-02]', 'lien-quan: []'),
+    );
+    const out = join(dir, 'out');
+    const result = buildContent(dir, out);
+    expect(result.errors).toEqual([]);
+    expect(result.soMucBanDo).toBe(2);
+    const files = ['areas.json', 'questions.json', 'glossary.json', 'search-index.json'];
+    for (const f of files) {
+      const text = readFileSync(join(out, f), 'utf8');
+      expect(text).not.toContain('mau-02');
+      expect(text).not.toContain('Trang đầu tải chậm');
+    }
+  });
+
+  it('bản đồ sai thì build dừng, lỗi có file:dòng', () => {
+    const dir = contentDir(md);
+    mkdirSync(join(dir, 'ban-do'));
+    writeFileSync(
+      join(dir, 'ban-do', 'hieu-nang.yaml'),
+      readFileSync(new URL('./fixtures/ban-do/hieu-nang.yaml', import.meta.url), 'utf8').replace('trang-thai: xong', 'trang-thai: cho-viet'),
+    );
+    const out = join(dir, 'out');
+    const result = buildContent(dir, out);
+    expect(result.ok).toBe(false);
+    expect(existsSync(out)).toBe(false);
+    expect(result.errors.map(formatError)).toEqual([
+      'ban-do/hieu-nang.yaml:2 [ban-do] đã có câu cau-hoi/hieu-nang/mau-01.md nên trang-thai phải là xong (đang là cho-viet)',
+    ]);
+  });
 });

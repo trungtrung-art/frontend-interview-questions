@@ -1,0 +1,161 @@
+{
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string"
+    },
+    "vong": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2
+    },
+    "bangChungDaKiem": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^e[0-9]+$"
+          },
+          "loai": {
+            "type": "string",
+            "enum": [
+              "nguon",
+              "chay",
+              "chua-kiem"
+            ]
+          },
+          "moDuoc": {
+            "type": "boolean"
+          },
+          "trich": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "loai",
+          "moDuoc",
+          "trich"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "khangDinh": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "properties": {
+          "stt": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "ngonNgu": {
+            "type": "string",
+            "enum": [
+              "vi",
+              "en"
+            ]
+          },
+          "dong": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "trichBai": {
+            "type": "string",
+            "minLength": 1
+          },
+          "bangChung": {
+            "type": "string"
+          },
+          "doiUng": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "ketQua": {
+            "type": "string",
+            "enum": [
+              "DAT",
+              "SAI",
+              "THIEU_NGUON",
+              "LECH_VI_EN"
+            ]
+          },
+          "nguon": {
+            "type": "string"
+          },
+          "trichNguon": {
+            "type": "string"
+          },
+          "lyDo": {
+            "type": "string"
+          },
+          "deXuat": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "stt",
+          "ngonNgu",
+          "dong",
+          "trichBai",
+          "bangChung",
+          "doiUng",
+          "ketQua",
+          "nguon",
+          "trichNguon",
+          "lyDo",
+          "deXuat"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "phienBan": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "trichBai": {
+            "type": "string"
+          },
+          "vanDe": {
+            "type": "string"
+          },
+          "nguonHienHanh": {
+            "type": "string",
+            "pattern": "^https://"
+          }
+        },
+        "required": [
+          "trichBai",
+          "vanDe",
+          "nguonHienHanh"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "ketLuan": {
+      "type": "string",
+      "enum": [
+        "DAT",
+        "TRUOT"
+      ]
+    },
+    "tomTat": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "id",
+    "vong",
+    "bangChungDaKiem",
+    "khangDinh",
+    "phienBan",
+    "ketLuan",
+    "tomTat"
+  ],
+  "additionalProperties": false
+}

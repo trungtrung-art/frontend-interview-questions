@@ -41,7 +41,10 @@ content/
   tu-vung.yaml           từ vựng: thuật ngữ → nghĩa vi/en, phát âm
   cau-hoi/<mang>/<id>.md câu hỏi
   repro/<id>/            repro cho bằng chứng "đã chạy"
-scripts/content/         kiểm tra nội dung + sinh JSON (npm run content)
+  ban-do/<mang>.yaml     bản đồ chủ đề của từng mảng (chỉ kiểm, không vào app)
+  .nhap/                 nháp: thuật ngữ mới, báo cáo kiểm, phiếu chấm (không commit)
+scripts/content/         kiểm tra nội dung + sinh JSON (npm run content), kiem-cau, gop-tu-vung
+scripts/d2/              công cụ điều phối đợt nội dung D2 (npm run d2); prompt và kịch bản ở docs/superpowers/d2/
 scripts/repro/           chạy mọi repro có run.mjs (npm run repro)
 scripts/links/           kiểm tra link trong bằng chứng (npm run links)
 app/                     web app; app/e2e/ là test Playwright
@@ -125,8 +128,12 @@ flowchart LR
    | `html-tho` | Thẻ HTML trong văn xuôi | Đặt trong backtick |
    | `id-trung` | Hai file cùng `id` | Đổi một id |
    | `danh-muc` | `mang.yaml` hoặc `tu-vung.yaml` sai cấu trúc | Sửa theo thông báo |
+   | `ban-do` | Mục bản đồ sai schema, id trùng, `lien-quan` trỏ tới id không có, `trang-thai` không khớp câu đã viết | Sửa `content/ban-do/<mang>.yaml` |
 
-5. Cú pháp sơ đồ Mermaid **không** được kiểm ở `npm run content`. Hãy chạy `npm run test:e2e:noi-dung`: lệnh này build bản thật và vẽ mọi sơ đồ trong Chromium. CI cũng chạy bước này.
+5. Cú pháp sơ đồ Mermaid **không** được kiểm ở `npm run content`. `npm run kiem-cau` (bước 6) parse thử từng sơ đồ trong Node. Muốn chắc sơ đồ vẽ được, chạy `npm run test:e2e:noi-dung`: lệnh này build bản thật và vẽ mọi sơ đồ trong Chromium. CI cũng chạy bước này.
+6. Kiểm riêng một câu, không ghi file nào: `npm run kiem-cau -- content/cau-hoi/<mang>/<id>.md [content/.nhap/tu-vung-<id>.yaml]` (đường dẫn tính theo thư mục đang đứng). Lệnh chạy đủ các quy tắc ở bảng trên, coi thuật ngữ trong file nháp như đã có trong `tu-vung.yaml`, cho `lien-quan` trỏ tới cả id trong bản đồ, và báo thêm lỗi `[mermaid]` (sơ đồ không parse được), `[tu-vung-nhap]` (file nháp sai, hoặc trùng thuật ngữ đã có mà khác nội dung) và `[kiem-cau]` (file câu không có hoặc không nằm ở `content/cau-hoi/<mang>/<id>.md`). Có lỗi thì thoát mã 1.
+
+**Bản đồ chủ đề và thuật ngữ nháp.** `content/ban-do/<mang>.yaml` liệt kê các chủ đề sẽ viết của một mảng, mỗi mục có `id`, `tang`, `nhom`, `tinh-huong`, `vi-sao-senior`, `dau-vet` (ít nhất một; mỗi dấu vết có `ghi-chu`, loại `nguon` thì có `url` `https://`), `lien-quan`, `trang-thai` (`cho-viet` | `dang-viet` | `xong` | `bo`). id của mục là id của câu sẽ viết: câu đã có thì mục phải là `xong`, mục `xong` thì câu phải có. Định dạng đầy đủ ở [spec D2 mục 4](docs/superpowers/specs/2026-12-02-d2-noi-dung-react-js-design.md). Người viết không sửa `tu-vung.yaml` mà ghi thuật ngữ mới vào `content/.nhap/tu-vung-<id>.yaml`. Sau đó `npm run gop-tu-vung` gộp mọi file nháp vào `tu-vung.yaml`: mỗi file thành một nhóm `# --- <id> ---` ở cuối, thuật ngữ trong nhóm sắp theo chữ cái, thuật ngữ trùng y hệt thì bỏ qua, trùng khóa mà khác nội dung (hoặc chỉ khác hoa thường) thì báo lỗi và không ghi gì. Gộp xong thì xóa các file nháp đã gộp. Quy trình viết hàng loạt bằng nhiều agent (bốn vai, lô 10 câu, `npm run d2`) nằm ở `docs/superpowers/d2/` và spec D2.
 
 **Repro.** Bằng chứng `loai: chay` cần thư mục `content/repro/<id>/` có `README.md` gồm ba mục `## Mục đích`, `## Lệnh chạy`, `## Kết quả kỳ vọng`. Nếu thư mục có `run.mjs`, CI sẽ chạy nó bằng Node (`npm run repro`). `run.mjs` phải **tự kiểm tra** kết quả: đúng kỳ vọng thì thoát mã 0, sai thì in lý do và thoát mã 1. Repro cần trình duyệt hoặc DevTools thì không có `run.mjs`; người đọc chạy tay theo README.
 
@@ -241,7 +248,10 @@ content/
   tu-vung.yaml           glossary: term → vi/en meaning, pronunciation
   cau-hoi/<area>/<id>.md questions
   repro/<id>/            reproductions behind "reproduced" evidence
-scripts/content/         content checks + JSON generation (npm run content)
+  ban-do/<area>.yaml     topic map for each area (checked, never shipped in the app)
+  .nhap/                 drafts: new glossary terms, fact-check reports, score sheets (not committed)
+scripts/content/         content checks + JSON generation (npm run content), kiem-cau, gop-tu-vung
+scripts/d2/              helpers for the D2 content batches (npm run d2); prompts and batch script in docs/superpowers/d2/
 scripts/repro/           runs every repro that has a run.mjs (npm run repro)
 scripts/links/           checks the links in evidence (npm run links)
 app/                     the web app; app/e2e/ holds the Playwright tests
@@ -260,8 +270,11 @@ app/                     the web app; app/e2e/ holds the Playwright tests
    - Any sentence with a **number plus a unit** (ms, s, %, KB, MB, GB, KiB, MiB, GiB, fps, req/s, and spelled-out units such as milliseconds, seconds, minutes, percent and the Vietnamese giây/phút/phần trăm) must contain an `{eN}` in the same sentence. Put `{eN}` before the full stop: the full stop ends the sentence, so an `{eN}` after it (or on another line) does not count. Headings and code are exempt.
    - HTML tags in prose must be in backticks, e.g. `` `<input>` `` (autolinks like `<https://…>` are fine). Headings must not contain `{eN}` or `[[…]]`.
    - Scenarios are presented as scenarios ("Suppose…", "The prompt is…"). Never invent personal anecdotes.
-4. Run `npm run content`. Errors look like `file:line [rule] reason`. The rule names are listed in the table in the Vietnamese section: `cu-phap` (syntax), `frontmatter`, `muc` (sections and diagrams), `thuat-ngu` (glossary term), `bang-chung` (evidence), `lien-quan` (related ids), `so-lieu` (numbers need evidence), `html-tho` (raw HTML), `id-trung` (duplicate id), `danh-muc` (catalog files).
-5. Mermaid syntax is **not** checked by `npm run content`. Run `npm run test:e2e:noi-dung`, which builds the real content and renders every diagram in Chromium. CI runs this step too.
+4. Run `npm run content`. Errors look like `file:line [rule] reason`. The rule names are listed in the table in the Vietnamese section: `cu-phap` (syntax), `frontmatter`, `muc` (sections and diagrams), `thuat-ngu` (glossary term), `bang-chung` (evidence), `lien-quan` (related ids), `so-lieu` (numbers need evidence), `html-tho` (raw HTML), `id-trung` (duplicate id), `danh-muc` (catalog files), `ban-do` (topic map).
+5. Mermaid syntax is **not** checked by `npm run content`. `npm run kiem-cau` (step 6) parses each diagram in Node. To be sure a diagram renders, run `npm run test:e2e:noi-dung`, which builds the real content and renders every diagram in Chromium. CI runs this step too.
+6. Check a single question without writing any file: `npm run kiem-cau -- content/cau-hoi/<area>/<id>.md [content/.nhap/tu-vung-<id>.yaml]` (paths are relative to your current directory). It runs every rule above, treats the terms in the draft file as already in `tu-vung.yaml`, lets `lien-quan` point at ids from the topic maps, and also reports `[mermaid]` (a diagram does not parse), `[tu-vung-nhap]` (bad draft file, or a term already in the glossary with different content) and `[kiem-cau]` (the question file is missing or not at `content/cau-hoi/<area>/<id>.md`). It exits with code 1 on any error.
+
+**Topic maps and draft glossary terms.** `content/ban-do/<area>.yaml` lists the topics planned for an area. Each item has `id`, `tang`, `nhom`, `tinh-huong`, `vi-sao-senior`, `dau-vet` (at least one; each needs `ghi-chu`, and `nguon` needs an `https://` `url`), `lien-quan` and `trang-thai` (`cho-viet` | `dang-viet` | `xong` | `bo`). The item id is the id of the question to be written: if the question exists the item must be `xong`, and an item marked `xong` needs its question. The full format is in [spec D2 section 4](docs/superpowers/specs/2026-12-02-d2-noi-dung-react-js-design.md). Writers never edit `tu-vung.yaml`; new terms go to `content/.nhap/tu-vung-<id>.yaml`. `npm run gop-tu-vung` then merges every draft into `tu-vung.yaml`: each draft becomes a `# --- <id> ---` group at the end, terms inside a group are sorted alphabetically, identical duplicates are skipped, and a duplicate key with different content (or differing only in letter case) is an error that leaves everything untouched. Merged drafts are deleted. The multi-agent workflow for writing in batches (four roles, 10 questions per batch, `npm run d2`) is in `docs/superpowers/d2/` and the D2 spec.
 
 **Repros.** `loai: chay` evidence needs a `content/repro/<id>/` folder with a `README.md` that has the three sections `## Mục đích` (purpose), `## Lệnh chạy` (how to run) and `## Kết quả kỳ vọng` (expected result). If the folder has a `run.mjs`, CI runs it with Node (`npm run repro`). A `run.mjs` must **check its own result**: exit code 0 when the result matches the expectation, otherwise print the reason and exit 1. Repros that need a browser or DevTools have no `run.mjs`; readers run them by hand following the README.
 

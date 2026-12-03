@@ -1,0 +1,46 @@
+{
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string"
+    },
+    "vong": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2
+    },
+    "fileCau": {
+      "type": "string"
+    },
+    "thuMucRepro": {
+      "type": "string"
+    },
+    "fileTuVungNhap": {
+      "type": "string"
+    },
+    "kiemCauDat": {
+      "type": "boolean"
+    },
+    "kiemCauOutput": {
+      "type": "string"
+    },
+    "reproDat": {
+      "type": "boolean"
+    },
+    "tomTatSua": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "id",
+    "vong",
+    "fileCau",
+    "thuMucRepro",
+    "fileTuVungNhap",
+    "kiemCauDat",
+    "kiemCauOutput",
+    "reproDat",
+    "tomTatSua"
+  ],
+  "additionalProperties": false
+}

@@ -1,0 +1,428 @@
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { cauCoBangChung, coTrongBai, doiChieu, doiChieuCham, doiChieuKiem, doiChieuVai, parseDoiChieuArgs, phanQuyet } from './doi-chieu';
+
+const BAI = `---
+id: react-01
+mang: react
+---
+
+:::vi
+# Tiêu đề
+## Tình huống
+Giả sử danh sách có hàng nghìn dòng {e2}.
+useMemo chỉ là tối ưu hiệu năng, và [[React]] có thể bỏ
+giá trị đã nhớ {e1}.
+:::
+
+:::en
+# Title
+## Scenario
+Suppose the list has thousands of rows {e2}. The repro counts one render per keystroke {e3}.
+:::
+
+:::bang-chung
+- id: e1
+  loai: nguon
+  url: https://react.dev/reference/react/useMemo
+- id: e2
+  loai: chua-kiem
+  ghi-chu: Số liệu giả định.
+- id: e3
+  loai: chay
+  repro: repro/react-01/
+:::
+`;
+
+const TRICH_REACT = 'You should only rely on useMemo as a performance optimization.';
+
+const kd = (o: Record<string, unknown> = {}) => ({
+  stt: 1, ngonNgu: 'vi', dong: 9, trichBai: 'Giả sử danh sách có hàng nghìn dòng {e2}.', bangChung: 'e2', doiUng: 3,
+  ketQua: 'DAT', nguon: '', trichNguon: '', lyDo: 'số giả định', deXuat: '', ...o,
+});
+/** Bốn khẳng định phủ đủ bốn câu có {eN} của BAI. */
+const KD_DU = () => [
+  kd(),
+  kd({ stt: 2, dong: 11, trichBai: 'giá trị đã nhớ {e1}.', bangChung: 'e1', doiUng: 0, nguon: 'https://react.dev/reference/react/useMemo', trichNguon: TRICH_REACT, lyDo: '' }),
+  kd({ stt: 3, ngonNgu: 'en', dong: 17, trichBai: 'Suppose the list has thousands of rows {e2}.', doiUng: 1 }),
+  kd({ stt: 4, ngonNgu: 'en', dong: 17, trichBai: 'The repro counts one render per keystroke {e3}.', bangChung: 'e3', doiUng: 0, nguon: 'content/repro/react-01/run.mjs', trichNguon: '✓ 1 render mỗi phím', lyDo: '' }),
+];
+/** KD_DU với khẳng định thứ i sửa theo o. */
+const kdSua = (i: number, o: Record<string, unknown>) => KD_DU().map((x, j) => (j === i ? { ...x, ...o } : x));
+const kiem = (o: Record<string, unknown> = {}) => ({
+  id: 'react-01', vong: 0, phienBan: [], ketLuan: 'DAT', tomTat: '',
+  bangChungDaKiem: [
+    { id: 'e1', loai: 'nguon', moDuoc: true, trich: TRICH_REACT },
+    { id: 'e2', loai: 'chua-kiem', moDuoc: true, trich: 'Số liệu giả định.' },
+    { id: 'e3', loai: 'chay', moDuoc: true, trich: '✓ 1 render mỗi phím' },
+  ],
+  khangDinh: KD_DU(),
+  ...o,
+});
+const tc = (so: number, o: Record<string, unknown> = {}) => ({
+  so, ten: `t${so}`, diem: 3, canCu: ['Suppose the list has thousands of rows {e2}.'], diemYeu: [{ trich: 'Tiêu đề', giaiThich: 'y' }], lyDo: '', ...o,
+});
+const cham = (o: Record<string, unknown> = {}) => ({
+  id: 'react-01', vong: 0, coDo: [], canSua: [], tongDiem: 18, ketLuan: 'TRUOT',
+  tieuChi: [1, 2, 3, 4, 5, 6].map((s) => tc(s)),
+  hoiDon: [
+    { cauHoi: 'a', traLoiDuoc: true, doanTraLoi: 'useMemo chỉ là tối ưu hiệu năng' },
+    { cauHoi: 'b', traLoiDuoc: false, doanTraLoi: 'không trả lời được' },
+    { cauHoi: 'c', traLoiDuoc: false, doanTraLoi: 'không trả lời được' },
+  ],
+  ...o,
+});
+/** Phiếu chấm hợp lệ với điểm cho trước; số câu hỏi dồn trả lời được khớp tiêu chí 5. */
+const phieu = (diem: number[], o: Record<string, unknown> = {}) => {
+  const n = diem[4] === 4 ? 3 : diem[4] === 3 ? 2 : 1;
+  return cham({
+    tieuChi: diem.map((d, i) => tc(i + 1, { diem: d })),
+    tongDiem: diem.reduce((a, b) => a + b, 0),
+    hoiDon: [0, 1, 2].map((i) => ({ cauHoi: `q${i}`, traLoiDuoc: i < n, doanTraLoi: i < n ? 'Tiêu đề' : 'không trả lời được' })),
+    ...o,
+  });
+};
+
+describe('coTrongBai', () => {
+  it('khớp khi chỉ khác khoảng trắng hoặc xuống dòng', () => {
+    expect(coTrongBai('và [[React]] có thể bỏ giá trị đã nhớ {e1}.', BAI)).toBe(true);
+    expect(coTrongBai('  Giả sử   danh sách có hàng ', BAI)).toBe(true);
+  });
+
+  it('nối hai đoạn rời bằng …: tối đa 2 đoạn, mỗi đoạn ≥ 20 ký tự và có trong bài', () => {
+    expect(coTrongBai('useMemo chỉ là tối ưu hiệu năng … có thể bỏ giá trị đã nhớ', BAI)).toBe(true);
+    expect(coTrongBai('useMemo chỉ là tối ưu hiệu năng … đoạn bịa thêm cho đủ dài', BAI)).toBe(false);
+    expect(coTrongBai('useMemo chỉ là tối ưu hiệu năng … giá trị', BAI)).toBe(false);
+    expect(coTrongBai('INP … ms … the', BAI)).toBe(false);
+    expect(coTrongBai('Giả sử danh sách có hàng … useMemo chỉ là tối ưu hiệu năng … có thể bỏ giá trị đã nhớ', BAI)).toBe(false);
+  });
+
+  it('dấu … ở cuối trích dẫn (một đoạn) vẫn hợp lệ', () => {
+    expect(coTrongBai('Suppose the list has…', BAI)).toBe(true);
+  });
+
+  it('diễn giải, chuỗi rỗng, hoặc bỏ đánh dấu [[…]] thì không khớp', () => {
+    expect(coTrongBai('useMemo chỉ để tối ưu', BAI)).toBe(false);
+    expect(coTrongBai('   ', BAI)).toBe(false);
+    expect(coTrongBai('và React có thể bỏ', BAI)).toBe(false);
+  });
+
+  it('so sau khi chuẩn hóa NFC', () => {
+    expect(coTrongBai('Giả sử danh sách có hàng'.normalize('NFD'), BAI)).toBe(true);
+  });
+});
+
+describe('coTrongBai: trích ngắn', () => {
+  it('mọi trích phải ≥ 20 ký tự, trừ khi bằng nguyên một câu của bài', () => {
+    expect(coTrongBai('đã nhớ {e1}.', BAI)).toBe(false);
+    expect(coTrongBai('rows {e2}.', BAI)).toBe(false);
+    expect(coTrongBai('giá trị đã nhớ {e1}.', BAI)).toBe(true);
+    expect(coTrongBai('Tiêu đề', BAI)).toBe(true);
+    expect(coTrongBai('Scenario', BAI)).toBe(true);
+  });
+});
+
+describe('câu trong bài có sẵn dấu …', () => {
+  const BAI3 = ['---', 'id: x', '---', '', ':::vi', '# T', 'Mỗi dòng dạng `data: …` rồi tới một dòng trống để kết thúc message {e1}.', ':::', '', ':::bang-chung', '- id: e1', '  loai: chua-kiem', '  ghi-chu: x', ':::', ''].join(String.fromCharCode(10));
+  it('trích nguyên câu có … vẫn hợp lệ và phủ được câu', () => {
+    const cau = 'Mỗi dòng dạng `data: …` rồi tới một dòng trống để kết thúc message {e1}.';
+    expect(coTrongBai(cau, BAI3)).toBe(true);
+    const k = { bangChungDaKiem: [{ id: 'e1', loai: 'chua-kiem', trich: 'x' }], khangDinh: [{ stt: 1, ngonNgu: 'vi', trichBai: cau, bangChung: 'e1', doiUng: 0, ketQua: 'DAT', trichNguon: '' }] };
+    expect(doiChieuKiem(BAI3, k)).toEqual([]);
+  });
+});
+
+describe('cauCoBangChung', () => {
+  it('tách câu có {eN} ở cả hai khối theo đúng ranh giới câu của quy tắc con số', () => {
+    expect(cauCoBangChung(BAI).map((c) => [c.ngonNgu, c.dong, c.cau])).toEqual([
+      ['vi', 9, 'Giả sử danh sách có hàng nghìn dòng {e2}.'],
+      ['vi', 11, 'giá trị đã nhớ {e1}.'],
+      ['en', 17, 'Suppose the list has thousands of rows {e2}.'],
+      ['en', 17, 'The repro counts one render per keystroke {e3}.'],
+    ]);
+  });
+});
+
+describe('doiChieuKiem', () => {
+  it('báo cáo đúng thì không có lỗi', () => {
+    expect(doiChieuKiem(BAI, kiem())).toEqual([]);
+  });
+
+  it('bangChungDaKiem thiếu, thừa hoặc sai loại so với khối bằng chứng của bài', () => {
+    const bc = kiem().bangChungDaKiem;
+    const loi = doiChieuKiem(BAI, kiem({ bangChungDaKiem: [{ ...bc[0], loai: 'chay' }, bc[2], { ...bc[0], id: 'e9' }] }));
+    expect(loi).toEqual([
+      'bangChungDaKiem thiếu e2',
+      'bangChungDaKiem có e9 nhưng bài không có',
+      'bangChungDaKiem: e1 ghi loai "chay" nhưng bài ghi "nguon"',
+    ]);
+  });
+
+  it('bangChungDaKiem của bằng chứng nguon phải có trich ≥ 20 ký tự', () => {
+    const bc = kiem().bangChungDaKiem;
+    expect(doiChieuKiem(BAI, kiem({ bangChungDaKiem: [{ ...bc[0], trich: 'x' }, bc[1], bc[2]] }))).toEqual([
+      'bangChungDaKiem: e1 (nguon) cần trich nguyên văn ≥ 20 ký tự từ nguồn',
+    ]);
+  });
+
+  it('trichBai không có trong bài, bangChung trỏ tới id không có', () => {
+    const loi = doiChieuKiem(BAI, kiem({ khangDinh: kdSua(0, { trichBai: 'Câu bịa.', bangChung: 'e7' }) }));
+    expect(loi).toEqual([
+      'khangDinh 1: trichBai không có nguyên văn trong bài',
+      'khangDinh 1: bangChung "e7" không có trong bài',
+      'câu có bằng chứng chưa được khẳng định nào phủ (vi, dòng 9): "Giả sử danh sách có hàng nghìn dòng {e2}."',
+    ]);
+  });
+
+  it('ca "tin bừa": một khẳng định cho cả bài, trich "x" — bị bắt', () => {
+    const loi = doiChieuKiem(BAI, kiem({
+      bangChungDaKiem: ['e1', 'e2', 'e3'].map((id, i) => ({ id, loai: ['nguon', 'chua-kiem', 'chay'][i], moDuoc: true, trich: 'x' })),
+      khangDinh: [kd({ doiUng: 0 })],
+    }));
+    expect(loi).toEqual([
+      'bangChungDaKiem: e1 (nguon) cần trich nguyên văn ≥ 20 ký tự từ nguồn',
+      'câu có bằng chứng chưa được khẳng định nào phủ (vi, dòng 11): "giá trị đã nhớ {e1}."',
+      'câu có bằng chứng chưa được khẳng định nào phủ (en, dòng 17): "Suppose the list has thousands of rows {e2}."',
+      'câu có bằng chứng chưa được khẳng định nào phủ (en, dòng 17): "The repro counts one render per keystroke {e3}."',
+    ]);
+  });
+
+  it('đoạn trích phủ câu phải ≥ 60% độ dài câu (hoặc là nguyên câu)', () => {
+    // Câu en dòng 17 dài 44 ký tự: 30 ký tự (68%) phủ được, 20 ký tự (45%) không.
+    expect(doiChieuKiem(BAI, kiem({ khangDinh: kdSua(2, { trichBai: 'Suppose the list has thousands' }) }))).toEqual([]);
+    expect(doiChieuKiem(BAI, kiem({ khangDinh: kdSua(2, { trichBai: 'Suppose the list has' }) }))).toEqual([
+      'câu có bằng chứng chưa được khẳng định nào phủ (en, dòng 17): "Suppose the list has thousands of rows {e2}."',
+    ]);
+  });
+
+  it('trích ngắn hơn 20 ký tự (không phải nguyên câu) vừa không hợp lệ vừa không phủ câu', () => {
+    const loi = doiChieuKiem(BAI, kiem({ khangDinh: kdSua(0, { trichBai: 'Giả sử' }) }));
+    expect(loi).toEqual([
+      'khangDinh 1: trichBai không có nguyên văn trong bài',
+      'câu có bằng chứng chưa được khẳng định nào phủ (vi, dòng 9): "Giả sử danh sách có hàng nghìn dòng {e2}."',
+    ]);
+  });
+
+  it('doiUng phải trỏ tới khẳng định có thật ở ngôn ngữ kia', () => {
+    expect(doiChieuKiem(BAI, kiem({ khangDinh: kdSua(0, { doiUng: 9 }) }))).toEqual(['khangDinh 1: doiUng 9 không có khẳng định nào mang stt đó']);
+    expect(doiChieuKiem(BAI, kiem({ khangDinh: kdSua(0, { doiUng: 2 }) }))).toEqual(['khangDinh 1: doiUng 2 trỏ tới khẳng định cùng ngôn ngữ (vi)']);
+  });
+
+  it('bài không đọc được khối bằng chứng thì báo lỗi, không ném', () => {
+    expect(doiChieuKiem('---\nid: x\n---\n', kiem())[0]).toContain('không đọc được khối :::bang-chung');
+  });
+});
+
+describe('doiChieuCham', () => {
+  it('phiếu đúng thì không có lỗi; "không trả lời được" không cần có trong bài', () => {
+    expect(doiChieuCham(BAI, cham())).toEqual([]);
+  });
+
+  it('báo từng canCu, diemYeu, doanTraLoi, coDo không có nguyên văn trong bài', () => {
+    const c = cham({
+      coDo: [{ loai: 'lac-de', trichBai: 'đoạn bịa 1', giaiThich: '' }],
+      hoiDon: [
+        { cauHoi: 'a', traLoiDuoc: true, doanTraLoi: 'đoạn bịa 2' },
+        { cauHoi: 'b', traLoiDuoc: false, doanTraLoi: 'không trả lời được' },
+        { cauHoi: 'c', traLoiDuoc: false, doanTraLoi: 'không trả lời được' },
+      ],
+    });
+    c.tieuChi[1] = tc(2, { canCu: ['đoạn bịa 3'], diemYeu: [{ trich: 'đoạn bịa 4', giaiThich: '' }] });
+    expect(doiChieuCham(BAI, c)).toEqual([
+      'tieuChi 2 canCu[0] không có nguyên văn trong bài: "đoạn bịa 3"',
+      'tieuChi 2 diemYeu[0] không có nguyên văn trong bài: "đoạn bịa 4"',
+      'hoiDon 1 doanTraLoi không có nguyên văn trong bài: "đoạn bịa 2"',
+      'coDo 1 trichBai không có nguyên văn trong bài: "đoạn bịa 1"',
+    ]);
+  });
+});
+
+describe('phanQuyet: ngưỡng đạt chỉ định nghĩa ở đây', () => {
+  it('cả hai đạt: không có lỗi, có tóm tắt điểm', () => {
+    const p = phanQuyet(BAI, kiem(), phieu([4, 4, 3, 3, 3, 3]));
+    expect(p).toMatchObject({ kiemDat: true, chamDat: true, loi: { kiem: [], cham: [] }, tongDiem: 20, diem: [4, 4, 3, 3, 3, 3], coDo: [] });
+    expect(p.tomTatCham).toContain('20/24');
+  });
+
+  it('chấm: tổng 19 trượt; tiêu chí dưới 3 trượt dù tổng ≥ 20; một cờ đỏ trượt — đều là phiếu hợp lệ', () => {
+    for (const [diem, coDo] of [
+      [[4, 4, 4, 3, 2, 2], []],
+      [[4, 4, 4, 4, 4, 2], []],
+      [[4, 4, 4, 4, 4, 4], [{ loai: 'lech-vi-en', trichBai: 'Tiêu đề', giaiThich: 'y' }]],
+    ] as const) {
+      const p = phanQuyet(BAI, kiem(), phieu([...diem], { coDo }));
+      expect(p.chamDat, JSON.stringify(diem)).toBe(false);
+      expect(p.loi.cham).toEqual([]);
+    }
+  });
+
+  it('kiểm: SAI, THIEU_NGUON, LECH_VI_EN hay lỗi phiên bản là trượt, không phải báo cáo hỏng', () => {
+    for (const k of [
+      kiem({ khangDinh: kdSua(0, { ketQua: 'SAI' }) }),
+      kiem({ khangDinh: kdSua(0, { ketQua: 'THIEU_NGUON' }) }),
+      kiem({ khangDinh: kdSua(0, { ketQua: 'LECH_VI_EN' }) }),
+      kiem({ phienBan: [{ trichBai: 'a', vanDe: 'b', nguonHienHanh: 'https://react.dev' }] }),
+    ]) {
+      const p = phanQuyet(BAI, k, phieu([4, 4, 3, 3, 3, 3]));
+      expect(p.kiemDat).toBe(false);
+      expect(p.loi.kiem).toEqual([]);
+    }
+  });
+
+  it('kiểm: ketLuan agent ghi DAT không cứu được khẳng định SAI', () => {
+    expect(phanQuyet(BAI, kiem({ ketLuan: 'DAT', khangDinh: kdSua(0, { ketQua: 'SAI' }) }), phieu([4, 4, 3, 3, 3, 3])).kiemDat).toBe(false);
+  });
+
+  it('kiểm: DAT với bằng chứng nguon hoặc chay mà trichNguon rỗng là báo cáo hỏng', () => {
+    const p = phanQuyet(BAI, kiem({ khangDinh: kdSua(1, { trichNguon: ' ' }) }), phieu([4, 4, 3, 3, 3, 3]));
+    expect(p.kiemDat).toBe(false);
+    expect(p.loi.kiem).toEqual(['khangDinh 2: DAT với bằng chứng nguon e1 nhưng trichNguon rỗng']);
+    const p2 = phanQuyet(BAI, kiem({ khangDinh: kdSua(3, { trichNguon: '' }) }), phieu([4, 4, 3, 3, 3, 3]));
+    expect(p2.loi.kiem).toEqual(['khangDinh 4: DAT với bằng chứng chay e3 nhưng trichNguon rỗng']);
+  });
+
+  it('chấm: tiêu chí 5 lệch số câu hỏi dồn, tongDiem ghi sai, tiêu chí lặp số là phiếu hỏng', () => {
+    const p1 = phanQuyet(BAI, kiem(), phieu([4, 4, 4, 4, 4, 4], { hoiDon: phieu([4, 4, 4, 4, 2, 4]).hoiDon }));
+    expect(p1.loi.cham).toEqual(['tiêu chí 5 được 4 điểm nhưng trả lời được 1/3 câu hỏi dồn (3/3 → 4; 2/3 → tối đa 3; 1/3 hoặc 0/3 → tối đa 2)']);
+    expect(p1.chamDat).toBe(false);
+    const p2 = phanQuyet(BAI, kiem(), phieu([4, 4, 3, 3, 3, 3], { tongDiem: 21 }));
+    expect(p2.loi.cham).toEqual(['tongDiem ghi 21 nhưng tổng 6 tiêu chí là 20']);
+    const t = phieu([4, 4, 3, 3, 3, 3]);
+    t.tieuChi[5] = tc(5, { diem: 3 });
+    expect(phanQuyet(BAI, kiem(), t).loi.cham).toContain('tieuChi phải có đủ số 1–6, mỗi số một lần');
+  });
+
+  it('file sai schema hoặc chưa có thì là báo cáo hỏng, không ném', () => {
+    const p = phanQuyet(BAI, { ...kiem(), la: 1 }, undefined);
+    expect(p.kiemDat).toBe(false);
+    expect(p.loi.kiem[0]).toContain('sai schema-kiem.json');
+    expect(p.loi.cham).toEqual(['chưa có phiếu chấm']);
+    expect(phanQuyet(BAI, kiem({ vong: 3 }), phieu([4, 4, 3, 3, 3, 3])).loi.kiem[0]).toContain('vong');
+  });
+
+  it('trích nguồn phải có trên trang đã tải; trang chưa tải được thì ghi vào tomTat để kiểm tay', () => {
+    const trang = new Map([['e1', 'Đầu trang. You should only rely on useMemo as a performance optimization. Cuối trang.']]);
+    expect(phanQuyet(BAI, kiem(), phieu([4, 4, 3, 3, 3, 3]), { trang })).toMatchObject({ kiemDat: true, loi: { kiem: [] } });
+    const bia = phanQuyet(BAI, kiem({ khangDinh: kdSua(1, { trichNguon: 'React always caches every value forever.' }) }), phieu([4, 4, 3, 3, 3, 3]), { trang });
+    expect(bia.kiemDat).toBe(false);
+    expect(bia.loi.kiem).toEqual(['khangDinh 2: trích nguồn không có trên trang đã tải (e1): "React always caches every value forever."']);
+    // Nháy cong, dash trong trích được chuẩn hóa giống trang.
+    const C = (n: number) => String.fromCharCode(n);
+    const trang2 = new Map([['e1', "React's cache - kept " + 'x'.repeat(10)]]);
+    const cong = kiem({ khangDinh: kdSua(1, { trichNguon: `React${C(0x2019)}s cache ${C(0x2014)} kept` }) });
+    expect(phanQuyet(BAI, cong, phieu([4, 4, 3, 3, 3, 3]), { trang: trang2 }).loi.kiem).toEqual([]);
+    // Không có trang tải được: không trượt, nhưng tomTat ghi rõ.
+    const p = phanQuyet(BAI, kiem({ khangDinh: kdSua(1, { trichNguon: 'React always caches every value forever.' }) }), phieu([4, 4, 3, 3, 3, 3]));
+    expect(p.kiemDat).toBe(true);
+    expect(p.tomTatKiem).toContain('không kiểm được tự động: e1');
+    expect(phanQuyet(BAI, kiem(), phieu([4, 4, 3, 3, 3, 3]), { trang }).tomTatKiem).not.toContain('không kiểm được tự động');
+  });
+
+  it('có vòng và id mong đợi: báo cáo vòng khác là "báo cáo cũ", id khác là "sai câu"', () => {
+    const p = phanQuyet(BAI, kiem({ vong: 0 }), phieu([4, 4, 3, 3, 3, 3], { id: 'react-02', vong: 1 }), { id: 'react-01', vong: 1 });
+    expect(p.loi.kiem).toEqual(['báo cáo cũ: vong 0 nhưng đang ở vòng 1']);
+    expect(p.loi.cham).toEqual(['sai câu: id "react-02" nhưng đang đối chiếu "react-01"']);
+    expect(p.kiemDat).toBe(false);
+    expect(p.chamDat).toBe(false);
+  });
+});
+
+describe('doiChieu (đọc đĩa)', () => {
+  function taoContent() {
+    const dir = mkdtempSync(join(tmpdir(), 'doi-chieu-'));
+    mkdirSync(join(dir, 'cau-hoi', 'react'), { recursive: true });
+    mkdirSync(join(dir, '.nhap'));
+    writeFileSync(join(dir, 'cau-hoi', 'react', 'react-01.md'), BAI);
+    return dir;
+  }
+
+  it('tính phán quyết từ chính hai file trên đĩa', () => {
+    const dir = taoContent();
+    expect(doiChieu(dir, 'react-01').loi).toEqual({ kiem: ['chưa ghi .nhap/kiem-react-01.json'], cham: ['chưa ghi .nhap/cham-react-01.json'] });
+    writeFileSync(join(dir, '.nhap', 'kiem-react-01.json'), JSON.stringify(kiem({ khangDinh: kdSua(2, { trichBai: 'bịa' }) })));
+    writeFileSync(join(dir, '.nhap', 'cham-react-01.json'), JSON.stringify(cham({ tieuChi: [1, 2, 3, 4, 5, 6].map((s) => tc(s, { diem: s === 5 ? 2 : 4 })), tongDiem: 22 })));
+    expect(doiChieu(dir, 'react-01')).toMatchObject({
+      kiemDat: false,
+      chamDat: false,
+      loi: {
+        kiem: [
+          'khangDinh 3: trichBai không có nguyên văn trong bài',
+          'câu có bằng chứng chưa được khẳng định nào phủ (en, dòng 17): "Suppose the list has thousands of rows {e2}."',
+        ],
+        cham: [],
+      },
+      tongDiem: 22,
+    });
+  });
+
+  it('--vong: file của vòng trước là báo cáo cũ', () => {
+    const dir = taoContent();
+    writeFileSync(join(dir, '.nhap', 'kiem-react-01.json'), JSON.stringify(kiem()));
+    writeFileSync(join(dir, '.nhap', 'cham-react-01.json'), JSON.stringify(phieu([4, 4, 3, 3, 3, 3])));
+    expect(doiChieu(dir, 'react-01', 0)).toMatchObject({ kiemDat: true, chamDat: true });
+    expect(doiChieu(dir, 'react-01', 1).loi).toEqual({
+      kiem: ['báo cáo cũ: vong 0 nhưng đang ở vòng 1'],
+      cham: ['báo cáo cũ: vong 0 nhưng đang ở vòng 1'],
+    });
+  });
+
+  it('--vai: chỉ đọc file của vai đó và chỉ in phần của vai đó', () => {
+    const dir = taoContent();
+    const MARK_CHAM = 'MARKER-CHAM-KHONG-DUOC-LO';
+    const MARK_KIEM = 'MARKER-KIEM-KHONG-DUOC-LO';
+    writeFileSync(join(dir, '.nhap', 'kiem-react-01.json'), JSON.stringify(kiem({ tomTat: MARK_KIEM, khangDinh: kdSua(0, { trichBai: MARK_KIEM }) })));
+    writeFileSync(join(dir, '.nhap', 'cham-react-01.json'), JSON.stringify(phieu([4, 4, 3, 3, 1, 2], { coDo: [{ loai: 'lac-de', trichBai: MARK_CHAM, giaiThich: MARK_CHAM }] })));
+    const outKiem = JSON.stringify(doiChieuVai(dir, 'react-01', 'kiem'));
+    const outCham = JSON.stringify(doiChieuVai(dir, 'react-01', 'cham'));
+    expect(outCham).toContain(MARK_CHAM);
+    expect(outKiem).not.toContain(MARK_CHAM);
+    for (const s of ['chamDat', 'tomTatCham', 'tongDiem', 'diem', 'coDo', 'lac-de', '/24']) expect(outKiem).not.toContain(s);
+    expect(outCham).not.toContain(MARK_KIEM);
+    for (const s of ['kiemDat', 'tomTatKiem', 'khẳng định', 'khangDinh']) expect(outCham).not.toContain(s);
+    expect(doiChieuVai(dir, 'react-01', 'kiem')).toMatchObject({ vai: 'kiem', dat: false });
+  });
+
+  it('đọc trang đã tải ở .nhap/nguon/<id>/ để kiểm trích nguồn (cả bản --vai kiem)', () => {
+    const dir = taoContent();
+    const thuMuc = join(dir, '.nhap', 'nguon', 'react-01');
+    mkdirSync(thuMuc, { recursive: true });
+    writeFileSync(join(thuMuc, 'e1.txt'), 'Trang khác hẳn, không có câu được trích. '.repeat(20));
+    writeFileSync(join(thuMuc, '_ket-qua.json'), JSON.stringify({ e1: { ok: true, url: 'https://react.dev/reference/react/useMemo', kyTu: 800 } }));
+    writeFileSync(join(dir, '.nhap', 'kiem-react-01.json'), JSON.stringify(kiem()));
+    const loi = 'khangDinh 2: trích nguồn không có trên trang đã tải (e1): "You should only rely on useMemo as a performance optimization."';
+    expect(doiChieu(dir, 'react-01').loi.kiem).toEqual([loi]);
+    expect(doiChieuVai(dir, 'react-01', 'kiem').loi).toEqual([loi]);
+  });
+
+  it('--vai không cần file của vai kia tồn tại', () => {
+    const dir = taoContent();
+    writeFileSync(join(dir, '.nhap', 'kiem-react-01.json'), JSON.stringify(kiem()));
+    expect(doiChieuVai(dir, 'react-01', 'kiem', 0)).toEqual({ vai: 'kiem', dat: true, loi: [], tomTat: expect.any(String) });
+  });
+
+  it('JSON hỏng thì báo trong phần tương ứng', () => {
+    const dir = taoContent();
+    writeFileSync(join(dir, '.nhap', 'cham-react-01.json'), '{');
+    expect(doiChieu(dir, 'react-01').loi.cham[0]).toContain('cham-react-01.json không phải JSON hợp lệ');
+  });
+
+  it('không có file câu thì ném lỗi rõ ràng', () => {
+    const dir = taoContent();
+    expect(() => doiChieu(dir, 'react-99')).toThrow('Không thấy file câu react-99');
+  });
+});
+
+describe('parseDoiChieuArgs', () => {
+  it('đọc id, --vai, --vong', () => {
+    expect(parseDoiChieuArgs(['react-01'])).toEqual({ id: 'react-01' });
+    expect(parseDoiChieuArgs(['react-01', '--vai', 'cham', '--vong', '2'])).toEqual({ id: 'react-01', vai: 'cham', vong: 2 });
+  });
+
+  it('tham số sai thì báo lỗi', () => {
+    for (const a of [[], ['a', 'b'], ['a', '--vai', 'x'], ['a', '--vong', '3'], ['a', '--vong'], ['a', '--la']]) {
+      expect(() => parseDoiChieuArgs(a), JSON.stringify(a)).toThrow();
+    }
+  });
+});

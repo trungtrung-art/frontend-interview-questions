@@ -23,8 +23,9 @@ function main(): number {
 
   const b = result.bundle!;
   const out = relative(root, args.outDir).replace(/\\/g, '/');
+  const banDo = result.soMucBanDo ? `, ${result.soMucBanDo} mục bản đồ (không đưa vào app)` : '';
   console.log(
-    `✓ Nội dung hợp lệ: ${b.questions.length} câu hỏi, ${b.glossary.length} thuật ngữ, ${b.areas.length} mảng → ${out}/`,
+    `✓ Nội dung hợp lệ: ${b.questions.length} câu hỏi, ${b.glossary.length} thuật ngữ, ${b.areas.length} mảng${banDo} → ${out}/`,
   );
   return 0;
 }

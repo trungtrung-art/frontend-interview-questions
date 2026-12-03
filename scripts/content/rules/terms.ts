@@ -12,7 +12,7 @@ export const termsRule: Rule = (q, ctx) => {
     const b = q.blocks[lang];
     if (!b) continue;
     for (const t of findTerms(b.content)) {
-      if (!(t.term in ctx.glossary)) {
+      if (!Object.hasOwn(ctx.glossary, t.term)) {
         errors.push({
           file: q.file,
           line: lineAt(b.content, t.index, b.startLine),
