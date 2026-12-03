@@ -97,6 +97,11 @@ describe('prompt 4 vai', () => {
     expect(text).toContain('`content/.nhap/nguon/{{ID}}/` (trang nguồn đã tải bằng `tai-nguon`)');
     expect(text).toContain('**Chỉ dùng `curl` hoặc WebFetch cho bằng chứng mà `_ket-qua.json` báo lỗi**');
     for (const cu of ['60%', 'Mọi câu văn có `{eN}`', 'phải được đối chiếu bằng `curl`']) expect(text, cu).not.toContain(cu);
+    // Khớp luật gộp của doi-chieu.
+    expect(text).toContain('**ít nhất một mảnh ≥ 20 ký tự lấy từ chính trang của từng nguồn**');
+    expect(text).toContain('**Không gộp** nguồn đã tải với bằng chứng `chay`');
+    expect(text).toContain('thêm khẳng định cho cùng đoạn** (mỗi khẳng định tối đa 2 mảnh trích mỗi bằng chứng)');
+    expect(text).toContain('kể cả khi chỉ có một `eN`');
   });
 
   it('độ dài trả lời mẫu: vai viết và nhà tuyển dụng dùng cùng ngưỡng 150 từ', () => {
