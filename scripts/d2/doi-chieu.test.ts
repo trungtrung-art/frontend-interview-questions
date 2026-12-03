@@ -449,8 +449,8 @@ describe('phanQuyet: ngưỡng đạt chỉ định nghĩa ở đây', () => {
     expect(biaMang.loi.kiem).toEqual(bia.loi.kiem);
     // Nháy cong, dash trong trích được chuẩn hóa giống trang.
     const C = (n: number) => String.fromCharCode(n);
-    const trang2 = new Map([['e1', "React's cache - kept " + 'x'.repeat(10)]]);
-    const cong = kiem({ khangDinh: kdSua(1, { trichNguon: `React${C(0x2019)}s cache ${C(0x2014)} kept` }) });
+    const trang2 = new Map([['e1', "React's cache - kept for later renders of the same component " + 'x'.repeat(10)]]);
+    const cong = kiem({ khangDinh: kdSua(1, { trichNguon: `React${C(0x2019)}s cache ${C(0x2014)} kept for later renders of the same` }) });
     expect(phanQuyet(BAI, cong, phieu([4, 4, 3, 3, 3, 3]), { trang: trang2 }).loi.kiem).toEqual([]);
     // Không có trang tải được: không trượt, nhưng tomTat ghi rõ.
     const p = phanQuyet(BAI, kiem({ khangDinh: kdSua(1, { trichNguon: 'React always caches every value forever.' }) }), phieu([4, 4, 3, 3, 3, 3]));
@@ -466,7 +466,7 @@ describe('phanQuyet: ngưỡng đạt chỉ định nghĩa ở đây', () => {
     const BAI_N = ['---', 'id: x', '---', '', ':::vi', '## Mục', CAU_VI, ':::', '', ':::en', '## Section', CAU_EN, ':::', '', ':::bang-chung',
       ...[1, 2, 3, 4].flatMap((i) => [`- id: e${i}`, '  loai: nguon', `  url: https://x/${i}`]), '- id: e5', '  loai: chay', '  repro: repro/x/', ':::', ''].join(NL);
     const TEN = ['một', 'hai', 'ba', 'bốn'];
-    const MANH = (i: number) => `Trang ${TEN[i - 1]} nói rằng React làm việc số ${i}`;
+    const MANH = (i: number) => `Trang ${TEN[i - 1]} nói rằng React làm việc số ${i} trong thực tế`;
     const trang = new Map([1, 2, 3, 4].map((i) => [`e${i}`, `Đầu trang. ${MANH(i)} rất tốt. Cuối trang.`]));
     const REPRO = '✓ chạy E cho kết quả đúng như kỳ vọng';
     const k = (stt: number, ngonNgu: string, bangChung: string[], trichNguon: string, doiUng: number) => ({
@@ -490,7 +490,7 @@ describe('phanQuyet: ngưỡng đạt chỉ định nghĩa ở đây', () => {
     it('gộp [e1, e2, e3] với trichNguon "React": lỗi mảnh ngắn và thiếu mảnh trên trang từng nguồn', () => {
       const l = loi(k(1, 'vi', ['e1', 'e2', 'e3'], 'React', 3));
       expect(l).toContain('khangDinh 1: mảnh trichNguon ngắn hơn 20 ký tự: "React"');
-      for (const e of ['e1', 'e2', 'e3']) expect(l).toContain(`khangDinh 1: trích nguồn không có trên trang đã tải (${e}): "React"`);
+      for (const e of ['e1', 'e2', 'e3']) expect(l).toContain(`khangDinh 1: không có mảnh trích nguồn ≥ 40 ký tự riêng của trang ${e} (có trên trang đó, không có trên mọi trang khác của câu): "React"`);
     });
 
     it('gộp [e1..e4] với mảnh đúng cho e1 cộng "React": lỗi cho e2, e3, e4', () => {
@@ -498,7 +498,7 @@ describe('phanQuyet: ngưỡng đạt chỉ định nghĩa ở đây', () => {
       const l = loi(k(1, 'vi', ['e1', 'e2', 'e3', 'e4'], tn, 3));
       expect(l).toContain('khangDinh 1: mảnh trichNguon ngắn hơn 20 ký tự: "React"');
       expect(l).not.toContain(`khangDinh 1: trích nguồn không có trên trang đã tải (e1): "${tn}"`);
-      for (const e of ['e2', 'e3', 'e4']) expect(l).toContain(`khangDinh 1: trích nguồn không có trên trang đã tải (${e}): "${tn}"`);
+      for (const e of ['e2', 'e3', 'e4']) expect(l).toContain(`khangDinh 1: không có mảnh trích nguồn ≥ 40 ký tự riêng của trang ${e} (có trên trang đó, không có trên mọi trang khác của câu): "${tn}"`);
     });
 
     it('gộp nguồn đã tải với chay (kèm mảnh bịa) hoặc với nguồn chưa tải được: lỗi "tách khẳng định"', () => {
@@ -519,6 +519,86 @@ describe('phanQuyet: ngưỡng đạt chỉ định nghĩa ở đây', () => {
       expect(l).toContain('khangDinh 1: trichNguon có 3 mảnh, tối đa 2 cho mỗi bằng chứng (1)');
       expect(l).toContain(`khangDinh 1: mảnh trích nguồn không có trên trang của bằng chứng nào (e1): "${MANH(2)}"`);
     });
+  });
+
+  describe('mảnh trích nguồn phải là chữ riêng của trang (không phải khung trang chung)', () => {
+    const NL = String.fromCharCode(10);
+    const CAU_VI = 'React làm A {e1}, làm B {e2} và làm C {e3}.';
+    const CAU_EN = 'React does A {e1}, B {e2} and C {e3}.';
+    const BAI_K = ['---', 'id: x', '---', '', ':::vi', '## Mục', CAU_VI, ':::', '', ':::en', '## Section', CAU_EN, ':::', '', ':::bang-chung',
+      ...[1, 2, 3].flatMap((i) => [`- id: e${i}`, '  loai: nguon', `  url: https://x/${i}`]), ':::', ''].join(NL);
+    const KHUNG = 'React v19.3 Search Learn Reference Community Blog GitHub';
+    const RIENG = (i: number) => `Nội dung riêng của trang số ${i} nói đúng điều được khẳng định`;
+    const trang = new Map([1, 2, 3].map((i) => [`e${i}`, `${KHUNG} ${RIENG(i)}. Chân trang chung.`]));
+    const msg = (e: string, tn: string) => `khangDinh 1: không có mảnh trích nguồn ≥ 40 ký tự riêng của trang ${e} (có trên trang đó, không có trên mọi trang khác của câu): "${tn}"`;
+    const bao = (tn: string, bc = ['e1', 'e2', 'e3'], t = trang) => {
+      const k = (stt: number, ngonNgu: string, doiUng: number) => ({
+        stt, ngonNgu, dong: 7, trichBai: ngonNgu === 'vi' ? CAU_VI : CAU_EN, bangChung: bc, doiUng, ketQua: 'DAT', nguon: 'x', trichNguon: tn, lyDo: '', deXuat: '',
+      });
+      const r = { id: 'x', vong: 0, phienBan: [], ketLuan: 'DAT', tomTat: '', khangDinh: [k(1, 'vi', 2), k(2, 'en', 1)],
+        bangChungDaKiem: [1, 2, 3].map((i) => ({ id: `e${i}`, loai: 'nguon', moDuoc: true, trich: RIENG(i) })) };
+      return phanQuyet(BAI_K, r, undefined, { trang: t }).loi.kiem.filter((l) => l.startsWith('khangDinh 1'));
+    };
+
+    it('mảnh riêng ≥ 40 ký tự cho từng nguồn: đạt', () => {
+      expect(bao([1, 2, 3].map(RIENG).join(' … '))).toEqual([]);
+    });
+
+    it('mảnh là chữ khung có trên mọi trang (dù ≥ 40 ký tự) không tính cho nguồn nào', () => {
+      expect(bao(KHUNG, ['e1'])).toEqual([msg('e1', KHUNG)]);
+    });
+
+    it('mảnh 20–39 ký tự có trên trang không đủ làm bằng chứng', () => {
+      const ngan = 'Nội dung riêng của trang số 1';
+      expect(bao(ngan, ['e1'])).toEqual([msg('e1', ngan)]);
+    });
+
+    it('câu chỉ tải được ≤ 1 trang khác: chỉ áp ngưỡng 40 (chữ chung của hai trang vẫn tính)', () => {
+      const hai = new Map([...trang].filter(([e]) => e !== 'e3'));
+      expect(bao(KHUNG, ['e1'], hai)).toEqual([]);
+    });
+
+    it('tấn công của reviewer (thu4): chữ khung react.dev thật cho e1, e2, e3 bị bắt', () => {
+      const P = new URL('../../content/.nhap/nguon/react-09/', import.meta.url);
+      const that = new Map(['e1', 'e2', 'e3'].map((e) => [e, readFileSync(new URL(`${e}.txt`, P), 'utf8')]));
+      for (const tn of ['Learn Reference Community Blog', 'React v 19.3 Search⌘CtrlK Learn … export default function App', 'React will call your cleanup function']) {
+        const l = bao(tn, ['e1', 'e2', 'e3'], that);
+        for (const e of ['e1', 'e2', 'e3']) expect(l.some((x) => x.includes(`(${e})`) || x.includes(`trang ${e} `)), `${tn} / ${e}`).toBe(true);
+      }
+    });
+  });
+
+  it('chỉ có chay hoặc nguồn chưa tải: trichNguon không rỗng và tối đa 2 mảnh mỗi bằng chứng', () => {
+    const ba = '✓ một dòng output repro đủ dài … ✓ dòng thứ hai của output … ✓ dòng thứ ba của output';
+    expect(phanQuyet(BAI, kiem({ khangDinh: kdSua(3, { trichNguon: ba }) }), undefined).loi.kiem).toEqual([
+      'khangDinh 4: trichNguon có 3 mảnh, tối đa 2 cho mỗi bằng chứng (1)',
+    ]);
+    expect(phanQuyet(BAI, kiem({ khangDinh: kdSua(1, { trichNguon: `${TRICH_REACT} … ${TRICH_REACT} … ${TRICH_REACT}` }) }), undefined).loi.kiem).toEqual([
+      'khangDinh 2: trichNguon có 3 mảnh, tối đa 2 cho mỗi bằng chứng (1)',
+    ]);
+  });
+
+  it('giới hạn mảnh đếm theo số nguồn đã tải, không đếm chua-kiem', () => {
+    const trang = new Map([['e1', `Đầu. ${TRICH_REACT} Giữa. React may throw away the cached value if there is a specific reason.`]]);
+    const gop = kdSua(1, {
+      trichBai: 'Giả sử danh sách có hàng nghìn dòng {e2}. useMemo chỉ là tối ưu hiệu năng, và [[React]] có thể bỏ giá trị đã nhớ {e1}.',
+      bangChung: ['e1', 'e2'], trichNguon: `${TRICH_REACT} … React may throw away the cached value … ${TRICH_REACT}`,
+    });
+    expect(phanQuyet(BAI, kiem({ khangDinh: gop }), undefined, { trang }).loi.kiem).toContain('khangDinh 2: trichNguon có 3 mảnh, tối đa 2 cho mỗi bằng chứng (1)');
+  });
+
+  it('tách mảnh chỉ ở dấu … (U+2026), không ở ba dấu chấm', () => {
+    const NL = String.fromCharCode(10);
+    const B = ['---', 'id: x', '---', '', ':::vi', '## M', 'Khi cần chuyển tiếp đối số, gọi hàm với `fn(...args)` để truyền mọi đối số một lần {e1}.', ':::', '',
+      ':::bang-chung', '- id: e1', '  loai: chua-kiem', '  ghi-chu: x', ':::', ''].join(NL);
+    expect(coTrongBai('gọi hàm với `fn(...args)` để truyền', B)).toBe(true);
+    // "..." không còn là dấu nối: hai đoạn rời nối bằng ba chấm không hợp lệ.
+    expect(coTrongBai('Khi cần chuyển tiếp đối số, gọi hàm với `fn(... để truyền mọi đối số một lần', B)).toBe(false);
+    expect(coTrongBai(`Khi cần chuyển tiếp đối số, gọi hàm với ${'`'}fn(${String.fromCharCode(0x2026)} để truyền mọi đối số một lần`, B)).toBe(true);
+    // Trích nguồn có "...args" là một mảnh.
+    const trang = new Map([['e1', `Đầu. ${TRICH_REACT} Call it as fn(...args) to forward every argument at once. Cuối.`]]);
+    const tn = 'Call it as fn(...args) to forward every argument at once.';
+    expect(phanQuyet(BAI, kiem({ khangDinh: kdSua(1, { trichNguon: tn }) }), undefined, { trang }).loi.kiem).toEqual([]);
   });
 
   it('schema: bangChung là mảng eN; chuỗi của báo cáo cũ được chuẩn hóa trước khi kiểm', () => {

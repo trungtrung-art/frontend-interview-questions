@@ -38,11 +38,17 @@ function giaiMaEntity(s: string): string {
 
 const THE_INLINE = 'a|abbr|b|bdi|bdo|cite|code|data|dfn|em|i|kbd|mark|q|s|samp|small|span|strong|sub|sup|time|u|var|wbr';
 
-/** Văn bản đọc được của một trang HTML: bỏ script/style/comment, bỏ thẻ (thẻ inline không chèn khoảng trắng), giải mã entity, chuẩn hóa. */
+/**
+ * Văn bản đọc được của một trang HTML: bỏ script/style/comment, bỏ khung trang (nav, header, footer, aside, phần tử
+ * role navigation/banner/contentinfo) để chữ điều hướng không thành "trích nguồn", bỏ thẻ (thẻ inline không chèn
+ * khoảng trắng), giải mã entity, chuẩn hóa.
+ */
 export function vanBanTuHtml(html: string): string {
   const t = html
     .replace(/<!--[\s\S]*?-->/g, ' ')
     .replace(/<(script|style|noscript|template|svg)\b[\s\S]*?<\/\1\s*>/gi, ' ')
+    .replace(/<(nav|header|footer|aside)\b[\s\S]*?<\/\1\s*>/gi, ' ')
+    .replace(/<([a-z][a-z0-9]*)\b[^>]*\brole\s*=\s*["']?(?:navigation|banner|contentinfo)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, ' ')
     .replace(new RegExp(`</?(?:${THE_INLINE})\\b[^>]*>`, 'gi'), '')
     .replace(/<[^>]+>/g, ' ');
   return chuanHoaNguon(giaiMaEntity(t));

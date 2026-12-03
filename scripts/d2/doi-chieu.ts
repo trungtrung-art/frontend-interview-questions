@@ -48,12 +48,20 @@ interface ChamJson {
 
 /** Độ dài tối thiểu của một mảnh trích (trích bị ghép bằng `…` thì tính từng mảnh), trừ khi mảnh bằng nguyên một câu. */
 const DOAN_TOI_THIEU = 20;
+/**
+ * Một mảnh `trichNguon` chỉ được tính là bằng chứng cho `eN` khi dài ít nhất chừng này ký tự, có trên trang của `eN`,
+ * và không có trên mọi trang đã tải khác của câu (chữ khung trang chung như thanh điều hướng không tính).
+ */
+const DOAN_TOI_THIEU_NGUON = 40;
+/** Dấu nối các mảnh trích: chỉ "…" (U+2026), không phải ba dấu chấm (để `...args` không bị tách). */
+const DAU_NOI = String.fromCharCode(0x2026);
 
 const chuanHoa = (s: string) => s.normalize('NFC').replace(/\s+/g, ' ').trim();
 /** Tách trích thành các mảnh nối bằng `…`. */
 const tachManh = (trich: string) =>
   chuanHoa(trich)
-    .split(/\s*(?:…|\.\.\.)\s*/)
+    .split(DAU_NOI)
+    .map((m) => m.trim())
     .filter(Boolean);
 
 /**
@@ -364,28 +372,42 @@ function chuanHoaBaoCaoCu(raw: unknown): unknown {
 }
 
 /**
- * Trích nguồn của một khẳng định DAT có bằng chứng `nguon` đã tải (spec D2 mục 6, chặn trích bịa khi gộp):
- * không gộp nguồn đã tải với `chay` hay với nguồn chưa tải được; mọi mảnh ≥ 20 ký tự; tối đa 2 mảnh mỗi bằng chứng;
- * mỗi nguồn đã tải có ít nhất một mảnh ≥ 20 ký tự trên chính trang của nó; mọi mảnh có trên trang của một nguồn đó.
+ * Trích nguồn của một khẳng định DAT (spec D2 mục 6, chặn trích bịa khi gộp). Khẳng định không có nguồn đã tải
+ * (chỉ `chay` hay nguồn chưa tải được): tối đa 2 mảnh mỗi bằng chứng. Có nguồn `nguon` đã tải: không gộp với `chay`
+ * hay nguồn chưa tải; mọi mảnh ≥ 20 ký tự; tối đa 2 mảnh mỗi nguồn đã tải; mỗi nguồn có ít nhất một mảnh riêng
+ * (≥ 40 ký tự, có trên trang của nó, không có trên mọi trang đã tải khác của câu); mọi mảnh có trên trang của một nguồn đó.
  */
 function loiTrichNguon(x: KhangDinh, loai: Map<string, string>, trang: Map<string, string>): string[] {
   if (x.ketQua !== 'DAT' || !x.trichNguon.trim()) return [];
   const ds = bangChungCoTrich(x);
   const daTai = ds.filter((e) => loai.get(e) === 'nguon' && trang.has(e));
-  if (!daTai.length) return [];
-  const loi: string[] = [];
+  const manh = tachManh(x.trichNguon);
   const vao = `khangDinh ${x.stt}:`;
+  const quaSo = (n: number) => (manh.length > 2 * n ? [`${vao} trichNguon có ${manh.length} mảnh, tối đa 2 cho mỗi bằng chứng (${n})`] : []);
+  if (!daTai.length) return quaSo(ds.filter((e) => loai.get(e) === 'nguon' || loai.get(e) === 'chay').length);
+  const loi: string[] = [];
   const khac = ds.filter((e) => !daTai.includes(e) && loai.get(e) !== 'chua-kiem');
   if (khac.length) {
     const ten = khac.map((e) => `${e} (${loai.get(e) === 'nguon' ? 'nguon chưa tải được' : loai.get(e)})`).join(', ');
     loi.push(`${vao} gộp nguồn đã tải (${daTai.join(', ')}) với ${ten} — tách khẳng định`);
   }
-  const manh = tachManh(x.trichNguon);
   for (const m of manh) if (m.length < DOAN_TOI_THIEU) loi.push(`${vao} mảnh trichNguon ngắn hơn ${DOAN_TOI_THIEU} ký tự: "${m}"`);
-  if (manh.length > 2 * ds.length) loi.push(`${vao} trichNguon có ${manh.length} mảnh, tối đa 2 cho mỗi bằng chứng (${ds.length})`);
-  const tren = (m: string, e: string) => chuanHoaNguon(trang.get(e)!).includes(chuanHoaNguon(m));
-  const thieu = daTai.filter((e) => !manh.some((m) => m.length >= DOAN_TOI_THIEU && tren(m, e)));
-  for (const e of thieu) loi.push(`${vao} trích nguồn không có trên trang đã tải (${e}): "${x.trichNguon}"`);
+  loi.push(...quaSo(daTai.length));
+  const chuan = new Map([...trang].map(([e, v]) => [e, chuanHoaNguon(v)]));
+  const tren = (m: string, e: string) => chuan.get(e)!.includes(chuanHoaNguon(m));
+  const rieng = (m: string, e: string) => {
+    if (m.length < DOAN_TOI_THIEU_NGUON || !tren(m, e)) return false;
+    const trangKhac = [...chuan.keys()].filter((k) => k !== e);
+    return trangKhac.length <= 1 || !trangKhac.every((k) => tren(m, k));
+  };
+  const thieu = daTai.filter((e) => !manh.some((m) => rieng(m, e)));
+  for (const e of thieu) {
+    loi.push(
+      manh.some((m) => tren(m, e))
+        ? `${vao} không có mảnh trích nguồn ≥ ${DOAN_TOI_THIEU_NGUON} ký tự riêng của trang ${e} (có trên trang đó, không có trên mọi trang khác của câu): "${x.trichNguon}"`
+        : `${vao} trích nguồn không có trên trang đã tải (${e}): "${x.trichNguon}"`,
+    );
+  }
   if (!thieu.length) {
     for (const m of manh) {
       if (!daTai.some((e) => tren(m, e))) loi.push(`${vao} mảnh trích nguồn không có trên trang của bằng chứng nào (${daTai.join(', ')}): "${m}"`);
