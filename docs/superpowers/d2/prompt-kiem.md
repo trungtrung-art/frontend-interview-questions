@@ -12,7 +12,7 @@ Repo: `d:\Data\Tài liệu ôn tập\frontend-interview-questions`. Câu: **{{ID
 
 ## Được đọc, không được đọc
 
-- Được đọc: `{{FILE}}`; thư mục repro mà bằng chứng `chay` trỏ tới (`content/repro/{{ID}}/`); `content/tu-vung.yaml`; `content/.nhap/tu-vung-{{ID}}.yaml` (thuật ngữ nháp của câu, nếu có); mọi trang web cần để kiểm.
+- Được đọc: `{{FILE}}`; thư mục repro mà bằng chứng `chay` trỏ tới (`content/repro/{{ID}}/`); `content/tu-vung.yaml`; `content/.nhap/tu-vung-{{ID}}.yaml` (thuật ngữ nháp của câu, nếu có); `content/.nhap/nguon/{{ID}}/` (trang nguồn đã tải bằng `tai-nguon`); mọi trang web cần để kiểm.
 - **Không được đọc** bất kỳ file nào khác trong `content/.nhap/`, đặc biệt `viet-{{ID}}.md` (ghi chú của người viết), `cham-{{ID}}.json` (phiếu chấm của nhà tuyển dụng), và báo cáo kiểm của vòng trước. Hãy kiểm lại từ đầu như lần đầu thấy câu này.
 - Không sửa file câu, repro hay từ vựng. Chỉ được ghi `{{FILE_KET_QUA}}`.
 
@@ -22,29 +22,36 @@ Khối `:::vi` và `:::en` là văn xuôi. `{eN}` trỏ tới mục `id: eN` tro
 
 ## Cách lấy trích dẫn nguồn
 
-- Gọi WebFetch với yêu cầu "trích nguyên văn đoạn chứa …" (nêu ý cần tìm). WebFetch có thể tóm tắt thay vì trả nguyên văn, nên kết quả của nó chưa phải trích dẫn.
-- **Đối chiếu tự động dùng đúng bản tải của `npm run d2 -- tai-nguon {{ID}}`**: lệnh này tải mọi `url` của bằng chứng `nguon` về `content/.nhap/nguon/{{ID}}/<eN>.txt` (đã bỏ HTML, nháy cong thành nháy thẳng, dash thành `-`, gộp khoảng trắng) và ghi `_ket-qua.json`. Nên chạy nó trước rồi `grep -F` trên chính các file đó: mỗi đoạn `trichNguon` của khẳng định `DAT` phải có trong file của bằng chứng tương ứng, nếu không báo cáo bị coi là không hợp lệ ("trích nguồn không có trên trang đã tải"). Trang không tải được hoặc quá ngắn (trang dựng bằng JS) thì không bị trượt, nhưng sẽ được ghi "không kiểm được tự động" để người duyệt kiểm tay; với trang đó hãy tự kiểm bằng `curl` như dưới.
-- Mọi `trichNguon` lấy từ trang web phải được đối chiếu bằng `curl` (hoặc file của `tai-nguon`) rồi tìm chuỗi, sau khi bỏ thẻ HTML nếu cần. `curl` mỗi URL **một lần** vào thư mục scratchpad của bạn (thư mục tạm của phiên, không phải repo), rồi `grep` nhiều lần trên file đó:
+- **Tải một lần, grep nhiều lần.** Ở đầu phiên chạy `npm run d2 -- tai-nguon {{ID}}` **một lần**. Lệnh tải mọi `url` của bằng chứng `nguon` về `content/.nhap/nguon/{{ID}}/<eN>.txt` (đã bỏ HTML, nháy cong thành nháy thẳng, dash thành `-`, gộp khoảng trắng nên cả trang nằm trên một dòng) và ghi `_ket-qua.json` (`ok`, `kyTu` hoặc `lyDo` cho từng `eN`). Tìm đoạn ủng hộ bằng `grep` trên chính các file đó, ví dụ `grep -o -E ".{0,300}<cụm từ khóa>.{0,300}" "content/.nhap/nguon/{{ID}}/e3.txt"` để xem ngữ cảnh, rồi `grep -F "<một đoạn liền của trichNguon>"` để chắc chắn trích có nguyên văn. Đây cũng là bản mà `doi-chieu` dùng: mỗi mảnh `trichNguon` của khẳng định `DAT` phải có trong file của bằng chứng tương ứng, nếu không báo cáo bị coi là không hợp lệ ("trích nguồn không có trên trang đã tải").
+- **Chỉ dùng `curl` hoặc WebFetch cho bằng chứng mà `_ket-qua.json` báo lỗi** (`ok: false`: HTTP lỗi, nội dung quá ngắn vì trang dựng bằng JS) hoặc khi file `.txt` rõ ràng không chứa phần nội dung chính của trang. Không `curl` lại những trang đã tải tốt. Những trang lỗi này không làm báo cáo trượt, nhưng sẽ được ghi "không kiểm được tự động" để người duyệt kiểm tay, nên phải tự đối chiếu kỹ:
+  - WebFetch với yêu cầu "trích nguyên văn đoạn chứa …" (nêu ý cần tìm). WebFetch có thể tóm tắt thay vì trả nguyên văn, nên kết quả của nó chưa phải trích dẫn.
+  - `curl` mỗi URL **một lần** vào thư mục scratchpad của bạn (thư mục tạm của phiên, không phải repo), rồi `grep` nhiều lần trên file đó:
 
-  ```bash
-  curl -sL "<url>" -o "<scratchpad>/<ten>.html"
-  sed 's/<[^>]*>//g' "<scratchpad>/<ten>.html" | grep -F "<một đoạn liền của trichNguon>"
-  ```
+    ```bash
+    curl -sL "<url>" -o "<scratchpad>/<ten>.html"
+    sed 's/<[^>]*>//g' "<scratchpad>/<ten>.html" | grep -F "<một đoạn liền của trichNguon>"
+    ```
 
-  Không tìm thấy nguyên văn (kể cả khi thử đoạn ngắn hơn, tránh dấu nháy cong và ký tự bị mã hóa HTML) thì khẳng định đó **không được** `DAT`; ghi lý do vào `lyDo`.
+- Không tìm thấy nguyên văn (kể cả khi thử đoạn ngắn hơn, tránh dấu nháy cong và ký tự bị mã hóa HTML) thì khẳng định đó **không được** `DAT`; ghi lý do vào `lyDo`.
 
 ## Việc phải làm
 
 1. **Kê bằng chứng.** Liệt kê **mọi** mục `id: eN` trong khối `:::bang-chung` vào `bangChungDaKiem`, không sót mục nào: `id`, `loai` (đúng như trong bài), `moDuoc` (đã mở được URL hoặc chạy được repro; với `chua-kiem` là `true` nếu `ghi-chu` có mặt), `trich` (trích nguyên văn từ nguồn, **≥ 20 ký tự** với `nguon`; dòng output repro với `chay`; với `chua-kiem` là `ghi-chu`). Kịch bản lô so tập id này với bài; thiếu hay thừa là báo cáo không hợp lệ.
-2. **Tách khẳng định.** Đi qua từng câu văn của cả hai khối `vi` và `en` (mọi mục, kể cả Câu đào sâu và Trả lời mẫu). Mỗi câu nêu một sự thật kiểm chứng được (hành vi API, thứ tự xử lý, ngưỡng, định nghĩa, con số, phiên bản) là một khẳng định. Một câu văn có hai ý thì tách hai khẳng định. Ghi số dòng trong file, và chép câu văn **nguyên văn** vào `trichBai` (kịch bản lô kiểm `trichBai` có trong bài). Ghi `doiUng`: `stt` của khẳng định tương ứng ở **ngôn ngữ kia** (phải là một `stt` có thật trong báo cáo), `0` nếu không có (khi đó khẳng định là `LECH_VI_EN`). **Mọi câu văn có `{eN}`** ở cả hai khối phải được ít nhất một `trichBai` phủ (nên chép cả câu; một đoạn liền chỉ phủ được câu khi dài ≥ 60% câu); câu bị bỏ sót làm báo cáo không hợp lệ.
+2. **Khẳng định theo đoạn có bằng chứng.** "Đoạn" là một khối văn xuôi giữa hai dòng trống, một mục danh sách, một hàng bảng, hoặc một blockquote, trong từng mục `##` của cả hai khối `vi` và `en` (mọi mục, kể cả Câu đào sâu và Trả lời mẫu); code và mermaid không tính. Với **mỗi đoạn có `{eN}`**:
+   - **Đọc hết đoạn** và đối chiếu **mọi ý** trong đoạn với nguồn, không chỉ câu bạn trích. Bất kỳ ý nào trong đoạn sai so với nguồn thì khẳng định của đoạn đó (gắn `eN` liên quan) là `SAI`, và `lyDo` chép nguyên văn ý sai; ý cần nguồn mà nguồn không đỡ thì là `THIEU_NGUON`.
+   - Ghi **ít nhất một khẳng định cho mỗi `eN` khác nhau** trong đoạn: `trichBai` là câu then chốt của đoạn, chứa `{eN}` đó, chép **nguyên văn** và nằm trọn trong đoạn (≥ 20 ký tự, trừ khi bằng nguyên một câu); `bangChung` là `["eN"]`; `dong` là số dòng của câu đó trong file.
+   - Nhiều `eN` nằm trong một khúc liền thì **gộp** thành một khẳng định: `bangChung: ["e1", "e2"]`, `trichBai` phải chứa đủ `{e1}` và `{e2}`, và `trichNguon` có ít nhất một mảnh cho mỗi bằng chứng `nguon`/`chay` (nối bằng ` … `); `nguon` ghi mọi URL hoặc repro đã kiểm, cách nhau bằng dấu cách. Gộp chỉ khi một kết quả đúng cho mọi `eN` được gộp; một `eN` sai còn `eN` khác đúng thì tách ra.
+   - Ghi `doiUng`: `stt` của khẳng định ở **đoạn tương ứng của ngôn ngữ kia** (cùng mục, cùng `eN`; phải là một `stt` có thật trong báo cáo), `0` nếu không có (khi đó khẳng định là `LECH_VI_EN`).
+
+   Kịch bản lô kiểm: mỗi cặp (đoạn, `eN`) có một khẳng định cùng ngôn ngữ, `trichBai` nằm trong đoạn đó và `bangChung` chứa `eN` đó; thiếu cặp nào thì báo cáo không hợp lệ và lỗi nêu rõ đoạn cùng các `eN` còn thiếu. Câu không có `{eN}` mà khẳng định một sự thật kiểm chứng được (hành vi API, thứ tự xử lý, ngưỡng, định nghĩa, con số, phiên bản) thì thêm một khẳng định `THIEU_NGUON` với `bangChung: []`. Báo cáo chi tiết hơn (một khẳng định cho mỗi câu) vẫn hợp lệ, nhưng không cần.
 3. **So VI với EN theo từng mục.** So từng mục `##` của bản VI với mục tương ứng của bản EN: cùng tập `{eN}`, cùng mọi con số (kể cả đơn vị). Lệch thì ghi khẳng định `LECH_VI_EN`, nói rõ bản nào thiếu hoặc lệch.
 4. **Đối chiếu từng khẳng định:**
-   - Có `{eN}` loại `nguon`: mở `url` theo mục "Cách lấy trích dẫn nguồn". Tìm đoạn trên trang ủng hộ đúng khẳng định đó, chép **nguyên văn** vào `trichNguon`. Câu văn có hai ý thì mỗi ý cần trích riêng; trích chỉ đỡ một ý thì không được `DAT`. URL chết, chuyển hướng sang trang khác chủ đề, hoặc trang không nói điều đó thì là `THIEU_NGUON`. Trang nói khác điều câu văn khẳng định thì là `SAI`. Có anchor `#…` thì kiểm anchor trỏ đúng mục.
+   - Có `{eN}` loại `nguon`: đọc trang theo mục "Cách lấy trích dẫn nguồn" (file của `tai-nguon`). Tìm đoạn trên trang ủng hộ đúng các ý của đoạn văn gắn `{eN}` đó, chép **nguyên văn** vào `trichNguon`. Câu văn có hai ý thì mỗi ý cần trích riêng; trích chỉ đỡ một ý thì không được `DAT`. URL chết, chuyển hướng sang trang khác chủ đề, hoặc trang không nói điều đó thì là `THIEU_NGUON`. Trang nói khác điều câu văn khẳng định thì là `SAI`. Có anchor `#…` thì kiểm anchor trỏ đúng mục.
    - Có `{eN}` loại `chay`: đọc `README.md` và `run.mjs` của repro. Xác nhận điều kiện thoát 1 trong `run.mjs` kiểm đúng khẳng định, không phải repro luôn thoát 0. Có `run.mjs` thì chạy `cd "content/repro/{{ID}}" && node run.mjs` (giống `npm run repro`) và chép output vào `trichNguon`. Kiểm output có ủng hộ đúng khẳng định không (con số, chiều so sánh, điều kiện). Repro chạy tay (trình duyệt) thì đọc code và README, đánh giá xem nó có đo đúng điều được khẳng định không; không chắc thì ghi rõ trong `lyDo`.
    - Có `{eN}` loại `chua-kiem`: câu văn phải thật sự là nhận định kinh nghiệm hoặc số liệu giả định của đề bài. Hợp lệ thì `DAT`, `nguon` là `""`, `lyDo` ghi `"nhận định kinh nghiệm"` hoặc `"số giả định"`. Nếu nó khẳng định chắc chắn một hành vi API hay một con số thật mà không có nguồn thì là `THIEU_NGUON`; nếu bạn tìm được nguồn chính thức thì đề xuất trong `deXuat`.
    - Không có `{eN}` mà khẳng định sự thật kiểm chứng được: `THIEU_NGUON`, kèm nguồn đề xuất nếu tìm được.
    - Khẳng định ở bản `vi` và `en` không khớp nhau (khác ý, khác số, một bên có một bên không): `LECH_VI_EN`.
-   - Đúng, nguồn ủng hộ và trích dẫn đã đối chiếu bằng `curl` (hoặc output repro đã tự chạy): `DAT`.
+   - Đúng, nguồn ủng hộ và trích dẫn đã thấy nguyên văn trong file của `tai-nguon` (hoặc bằng `curl` với trang không tải được, hoặc output repro đã tự chạy): `DAT`.
 5. **Kiểm phiên bản.** Nguồn và lời khuyên phải đúng với bản hiện hành tại {{NGAY}}:
    - React: bản ổn định mới nhất tại {{NGAY}} (react.dev, không phải legacy.reactjs.org);
    - Node: dòng Active LTS tại {{NGAY}}, ghi số phiên bản (https://nodejs.org/en/about/previous-releases);
@@ -57,12 +64,12 @@ Khối `:::vi` và `:::en` là văn xuôi. `{eN}` trỏ tới mục `id: eN` tro
 
 ## Tiêu chí đạt
 
-`ketLuan` là `"DAT"` khi và chỉ khi **mọi** khẳng định có `ketQua` là `"DAT"` **và** `phienBan` rỗng. Còn lại là `"TRUOT"`. Kịch bản lô **không** dùng `ketLuan` bạn ghi: phán quyết được tính lại từ chính file `{{FILE_KET_QUA}}` trên đĩa bằng `npm run d2 -- doi-chieu`, lệnh này còn kiểm schema, `id` và `vong` đúng câu và vòng hiện tại, và kiểm: `bangChungDaKiem` phủ đủ mọi `eN` của bài (`trich` của `nguon` ≥ 20 ký tự), `trichBai` có trong bài, mọi câu có `{eN}` được phủ, `doiUng` trỏ tới khẳng định có thật ở ngôn ngữ kia, khẳng định `DAT` dựa trên bằng chứng `nguon` hoặc `chay` có `trichNguon` không rỗng. Báo cáo không qua các kiểm này sẽ bị trả lại để kiểm lại một lần, nên hãy ghi đúng sự thật, đừng làm tròn.
+`ketLuan` là `"DAT"` khi và chỉ khi **mọi** khẳng định có `ketQua` là `"DAT"` **và** `phienBan` rỗng. Còn lại là `"TRUOT"`. Kịch bản lô **không** dùng `ketLuan` bạn ghi: phán quyết được tính lại từ chính file `{{FILE_KET_QUA}}` trên đĩa bằng `npm run d2 -- doi-chieu`, lệnh này còn kiểm schema, `id` và `vong` đúng câu và vòng hiện tại, và kiểm: `bangChungDaKiem` phủ đủ mọi `eN` của bài (`trich` của `nguon` ≥ 20 ký tự), `trichBai` có trong bài, mọi cặp (đoạn, `eN`) có khẳng định cùng ngôn ngữ trích trong đoạn và ghi `eN` đó, khẳng định gộp nhiều `eN` có trích chứa đủ các `{eN}`, `doiUng` trỏ tới khẳng định có thật ở ngôn ngữ kia, khẳng định `DAT` dựa trên bằng chứng `nguon` hoặc `chay` có `trichNguon` không rỗng. Báo cáo không qua các kiểm này sẽ bị trả lại để kiểm lại một lần, nên hãy ghi đúng sự thật, đừng làm tròn.
 
 ## Ràng buộc
 
-- Không đánh `DAT` nếu chưa tự mở nguồn và đối chiếu bằng `curl`, hoặc chưa tự chạy repro. Không suy đoán nội dung trang.
-- Trích dẫn nguyên văn, không diễn giải. Câu văn có hai ý thì mỗi ý cần trích riêng; trích chỉ đỡ một ý thì không được `DAT`. Trích ngắn (tối đa khoảng 300 ký tự), đủ để người khác tìm thấy trên trang; được nối **tối đa hai** đoạn rời bằng ` … `, mỗi đoạn ≥ 20 ký tự. Mọi trích trong bài (`trichBai`) phải ≥ 20 ký tự, trừ khi bằng nguyên một câu.
+- Không đánh `DAT` nếu chưa tự đọc nguồn và thấy trích nguyên văn trong file của `tai-nguon` (hoặc bằng `curl` với trang `_ket-qua.json` báo lỗi), hoặc chưa tự chạy repro. Không suy đoán nội dung trang.
+- Trích dẫn nguyên văn, không diễn giải. Câu văn có hai ý thì mỗi ý cần trích riêng; trích chỉ đỡ một ý thì không được `DAT`. Trích ngắn (tối đa khoảng 300 ký tự), đủ để người khác tìm thấy trên trang; được nối **tối đa hai** đoạn rời bằng ` … `, mỗi đoạn ≥ 20 ký tự (khẳng định gộp nhiều `eN`: `trichNguon` tối đa hai mảnh cho mỗi bằng chứng). Mọi trích trong bài (`trichBai`) phải ≥ 20 ký tự, trừ khi bằng nguyên một câu, và là một khúc liền (hoặc hai khúc nối ` … `) nằm trọn trong một đoạn.
 - Không HTML thô trong chuỗi bạn viết. Văn bản NFC, không ký tự vô hình (U+200B–U+200F, U+202A–U+202E, U+2060–U+2064, U+FEFF, U+00AD).
 - Ghi `{{FILE_KET_QUA}}` bằng công cụ Write (không dùng heredoc hay `echo` trong shell). Trích dẫn giữ đúng ký tự gốc, không viết escape `\uXXXX`.
 - **Không** sửa file nào ngoài `{{FILE_KET_QUA}}`. **Không** `git add`, `git commit`, `git push`. Không cài gói.
@@ -85,7 +92,7 @@ Schema: `docs/superpowers/d2/schema-kiem.json`. Ví dụ (rút gọn: không li�
       "ngonNgu": "vi",
       "dong": 14,
       "trichBai": "useMemo chỉ là tối ưu hiệu năng, và React có thể bỏ giá trị đã nhớ khi có lý do cụ thể {e3}.",
-      "bangChung": "e3",
+      "bangChung": ["e3"],
       "doiUng": 3,
       "ketQua": "DAT",
       "nguon": "https://react.dev/reference/react/useMemo",
@@ -98,7 +105,7 @@ Schema: `docs/superpowers/d2/schema-kiem.json`. Ví dụ (rút gọn: không li�
       "ngonNgu": "en",
       "dong": 88,
       "trichBai": "React re-renders every child on each keystroke.",
-      "bangChung": "",
+      "bangChung": [],
       "doiUng": 0,
       "ketQua": "THIEU_NGUON",
       "nguon": "",
@@ -129,9 +136,9 @@ Schema: `docs/superpowers/d2/schema-kiem.json`. Ví dụ (rút gọn: không li�
 | `khangDinh[].stt` | integer ≥ 1 | Số thứ tự |
 | `khangDinh[].ngonNgu` | `"vi"` \| `"en"` | Khối chứa khẳng định |
 | `khangDinh[].dong` | integer ≥ 1 | Dòng trong `{{FILE}}` |
-| `khangDinh[].trichBai` | string | Câu văn nguyên văn trong bài |
-| `khangDinh[].bangChung` | string | `"eN"` hoặc `""` nếu không có |
-| `khangDinh[].doiUng` | integer ≥ 0 | `stt` của khẳng định tương ứng ở ngôn ngữ kia; `0` nếu không có |
+| `khangDinh[].trichBai` | string | Câu then chốt của đoạn, nguyên văn trong bài, chứa mọi `{eN}` của `bangChung` khi gộp |
+| `khangDinh[].bangChung` | string[] | Các `eN` khẳng định này phủ trong đoạn, ví dụ `["e3"]` hoặc `["e3", "e4"]`; `[]` nếu không có (chuỗi `"eN"` của báo cáo cũ vẫn được nhận) |
+| `khangDinh[].doiUng` | integer ≥ 0 | `stt` của khẳng định ở đoạn tương ứng của ngôn ngữ kia; `0` nếu không có |
 | `khangDinh[].ketQua` | `"DAT"` \| `"SAI"` \| `"THIEU_NGUON"` \| `"LECH_VI_EN"` | Kết quả |
 | `khangDinh[].nguon` | string | URL hoặc `content/repro/<id>/run.mjs` đã kiểm; `""` nếu không có |
 | `khangDinh[].trichNguon` | string | Nguyên văn trên nguồn hoặc output repro; `""` nếu không có |

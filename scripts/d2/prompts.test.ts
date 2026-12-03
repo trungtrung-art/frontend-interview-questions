@@ -88,6 +88,17 @@ describe('prompt 4 vai', () => {
     expect(doc('prompt-kiem.md')).toContain('npm run d2 -- tai-nguon {{ID}}');
   });
 
+  it('vai kiểm: khẳng định theo đoạn có bằng chứng, đọc hết đoạn, grep trên bản tai-nguon thay vì curl lại từng trích', () => {
+    const text = doc('prompt-kiem.md');
+    expect(text).toContain('**Khẳng định theo đoạn có bằng chứng.**');
+    expect(text).toContain('**Đọc hết đoạn**');
+    expect(text).toContain('**ít nhất một khẳng định cho mỗi `eN` khác nhau**');
+    expect(text).toContain('mỗi cặp (đoạn, `eN`)');
+    expect(text).toContain('`content/.nhap/nguon/{{ID}}/` (trang nguồn đã tải bằng `tai-nguon`)');
+    expect(text).toContain('**Chỉ dùng `curl` hoặc WebFetch cho bằng chứng mà `_ket-qua.json` báo lỗi**');
+    for (const cu of ['60%', 'Mọi câu văn có `{eN}`', 'phải được đối chiếu bằng `curl`']) expect(text, cu).not.toContain(cu);
+  });
+
   it('độ dài trả lời mẫu: vai viết và nhà tuyển dụng dùng cùng ngưỡng 150 từ', () => {
     expect(doc('prompt-viet.md')).toContain('120–150 từ ở bản EN');
     const ntd = doc('prompt-nha-tuyen-dung.md');
