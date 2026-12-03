@@ -102,6 +102,8 @@ describe('prompt 4 vai', () => {
     expect(text).toContain('**Không gộp** nguồn đã tải với bằng chứng `chay`');
     expect(text).toContain('thêm khẳng định cho cùng đoạn** (mỗi khẳng định tối đa 2 mảnh trích mỗi bằng chứng)');
     expect(text).toContain('kể cả khi chỉ có một `eN`');
+    expect(text).toContain('mảnh ≥ 40 ký tự có trên **chính** file `<eN>.txt` của nó và không có trên mọi trang đã tải khác của câu');
+    expect(text).toContain('ba dấu chấm `...` **không** phải dấu nối');
   });
 
   it('độ dài trả lời mẫu: vai viết và nhà tuyển dụng dùng cùng ngưỡng 150 từ', () => {
