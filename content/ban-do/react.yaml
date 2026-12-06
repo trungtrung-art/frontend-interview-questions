@@ -159,7 +159,7 @@
       url: https://react.dev/reference/react/useDeferredValue
       ghi-chu: "Deep Dive so sánh deferred value với debounce và throttle. Trích: «Unlike debouncing or throttling, it doesn’t require choosing any fixed delay.»"
   lien-quan: [react-13, perf-03]
-  trang-thai: cho-viet
+  trang-thai: dang-viet
 - id: react-13
   tang: sau
   nhom: concurrent-va-transition
@@ -170,7 +170,7 @@
       url: https://react.dev/reference/react/useTransition
       ghi-chu: "Mục Caveats của startTransition nêu đúng giới hạn với input. Trích: «Transition updates can’t be used to control text inputs.»"
   lien-quan: [react-12, react-14]
-  trang-thai: cho-viet
+  trang-thai: dang-viet
 - id: react-14
   tang: sau
   nhom: concurrent-va-transition
@@ -181,7 +181,7 @@
       url: https://react.dev/reference/react/useTransition
       ghi-chu: "Caveats ghi rõ đây là giới hạn đã biết. Trích: «You must wrap any state updates after any async requests in another startTransition to mark them as Transitions.»"
   lien-quan: [react-13, react-24]
-  trang-thai: cho-viet
+  trang-thai: dang-viet
 - id: react-15
   tang: sau
   nhom: suspense
@@ -192,7 +192,7 @@
       url: https://react.dev/reference/react/Suspense
       ghi-chu: "Tài liệu Suspense, mục Troubleshooting How do I prevent the UI from being replaced by a fallback during an update? (ví dụ chính là bấm trang kế tiếp). Trích: «During a Transition, React will wait until enough data has loaded to prevent an unwanted fallback from appearing»"
   lien-quan: [react-13, react-16]
-  trang-thai: cho-viet
+  trang-thai: dang-viet
 - id: react-16
   tang: sau
   nhom: suspense
@@ -203,7 +203,7 @@
       url: https://react.dev/reference/react/useEffect
       ghi-chu: "Deep Dive về fetch trong effect mô tả đúng waterfall cha con. Trích: «You render the parent component, it fetches some data, renders the child components, and then they start fetching their data.»"
   lien-quan: [react-09, react-15, react-17]
-  trang-thai: cho-viet
+  trang-thai: dang-viet
 - id: react-17
   tang: sau
   nhom: suspense
@@ -220,7 +220,7 @@
       url: https://react.dev/reference/react/Suspense
       ghi-chu: "Tài liệu Suspense giao việc tải dữ liệu cho framework hỗ trợ Suspense. Trích: «The exact way you load your data depends on your framework»"
   lien-quan: [react-15, react-16]
-  trang-thai: cho-viet
+  trang-thai: dang-viet
 - id: react-18
   tang: sau
   nhom: rsc-ssr-hydration
@@ -231,7 +231,7 @@
       url: https://react.dev/reference/react-dom/client/hydrateRoot
       ghi-chu: "Caveats của hydrateRoot yêu cầu nội dung khớp với HTML từ server. Trích: «You should treat mismatches as bugs and fix them.»"
   lien-quan: [react-19]
-  trang-thai: cho-viet
+  trang-thai: dang-viet
 - id: react-19
   tang: sau
   nhom: rsc-ssr-hydration
@@ -242,7 +242,7 @@
       url: https://react.dev/reference/rsc/use-client
       ghi-chu: "Tài liệu \"use client\" nêu ràng buộc về props qua ranh giới. Trích: «Prop values passed from a Server Component to Client Component must be serializable.»"
   lien-quan: [react-18, react-20, react-29]
-  trang-thai: cho-viet
+  trang-thai: dang-viet
 - id: react-20
   tang: sau
   nhom: rsc-ssr-hydration
@@ -256,7 +256,7 @@
       url: https://react.dev/blog/2025/12/03/critical-security-vulnerability-in-react-server-components
       ghi-chu: "Thông báo bảo mật của nhóm React ngày 2025-12-03 về lỗ hổng ở endpoint Server Function. Trích: «There is an unauthenticated remote code execution vulnerability in React Server Components.»"
   lien-quan: [react-19, react-24]
-  trang-thai: cho-viet
+  trang-thai: dang-viet
 
 # Lô 3: react-21 → react-30
 - id: react-21
@@ -269,7 +269,7 @@
       url: https://react.dev/reference/react/useContext
       ghi-chu: "Mục Optimizing re-renders when passing objects and functions. Trích: «so React will also have to re-render all components deep in the tree that call useContext(AuthContext).»"
   lien-quan: [react-04, react-22, react-29]
-  trang-thai: cho-viet
+  trang-thai: dang-viet
 - id: react-22
   tang: sau
   nhom: quan-ly-state
