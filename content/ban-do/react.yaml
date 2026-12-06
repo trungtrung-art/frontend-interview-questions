@@ -18,7 +18,7 @@
       url: https://react.dev/reference/react/Profiler
       ghi-chu: "Profiler cho biết cây vừa mount hay chỉ cập nhật, dùng để đếm số lần mount lại sau khi sắp xếp. Trích: «This lets you know whether the tree has just been mounted for the first time or re-rendered due to a change in props, state, or Hooks.»"
   lien-quan: [react-02]
-  trang-thai: cho-viet
+  trang-thai: xong
 - id: react-02
   tang: sau
   nhom: reconciliation-va-key
@@ -32,7 +32,7 @@
       url: https://react.dev/learn/preserving-and-resetting-state
       ghi-chu: "Tài liệu về giữ và reset state theo vị trí trong cây. Trích: «Resetting state with a key is particularly useful when dealing with forms.»"
   lien-quan: [react-01, react-11]
-  trang-thai: cho-viet
+  trang-thai: xong
 - id: react-03
   tang: sau
   nhom: reconciliation-va-key
@@ -46,7 +46,7 @@
       url: https://react.dev/reference/react/Profiler
       ghi-chu: "Tham số phase của onRender phân biệt mount với cập nhật, đủ để xác nhận cây con bị mount lại. Trích: «This lets you know whether the tree has just been mounted for the first time or re-rendered due to a change in props, state, or Hooks.»"
   lien-quan: [react-01]
-  trang-thai: cho-viet
+  trang-thai: dang-viet
 - id: react-04
   tang: sau
   nhom: render-va-memo
@@ -60,7 +60,7 @@
       url: https://react.dev/reference/react/Profiler
       ghi-chu: "Muốn đo trên production phải dùng bản build có profiling. Trích: «it is disabled in the production build by default.»"
   lien-quan: [react-05, react-20, perf-03]
-  trang-thai: cho-viet
+  trang-thai: dang-viet
 - id: react-05
   tang: sau
   nhom: render-va-memo
@@ -77,7 +77,7 @@
       url: https://react.dev/learn/react-compiler/incremental-adoption
       ghi-chu: "Hướng dẫn chính thức bật Compiler từng phần. Trích: «This guide shows you how to gradually roll out the compiler in existing projects.»"
   lien-quan: [react-04, react-07]
-  trang-thai: cho-viet
+  trang-thai: xong
 - id: react-06
   tang: sau
   nhom: hooks-va-stale-closure
@@ -88,7 +88,7 @@
       url: https://react.dev/reference/react/useEffect
       ghi-chu: "Mục Updating state based on previous state from an Effect mô tả đúng thế kẹt này. Trích: «However, that causes the Effect to cleanup and setup again every time the count changes.»"
   lien-quan: [react-07, react-08]
-  trang-thai: cho-viet
+  trang-thai: xong
 - id: react-07
   tang: sau
   nhom: hooks-va-stale-closure
@@ -99,7 +99,7 @@
       url: https://react.dev/learn/removing-effect-dependencies
       ghi-chu: "react.dev có Deep Dive vì sao tắt linter dependency nguy hiểm. Trích: «Suppressing the linter leads to very unintuitive bugs that are hard to find and fix.»"
   lien-quan: [react-06, react-08]
-  trang-thai: cho-viet
+  trang-thai: dang-viet
 - id: react-08
   tang: sau
   nhom: hooks-va-stale-closure
@@ -110,7 +110,7 @@
       url: https://react.dev/reference/react/useEffectEvent
       ghi-chu: "Tài liệu useEffectEvent mô tả Effect Event đọc giá trị mới nhất mà không đồng bộ lại effect. Trích: «without re-synchronizing your Effect, so they’re excluded from Effect dependencies.»"
   lien-quan: [react-06, react-07]
-  trang-thai: cho-viet
+  trang-thai: xong
 - id: react-09
   tang: sau
   nhom: effect-va-cleanup
@@ -135,7 +135,7 @@
       url: https://react.dev/learn/synchronizing-with-effects
       ghi-chu: "Mục Not an Effect: Buying a product nói thao tác mua không thuộc effect, mục Sending analytics gợi ý nơi khác để gửi analytics. Trích: «However, this is also why you shouldn’t put this logic in an Effect.» và «You may also send analytics from the route change event handlers instead of Effects.»"
   lien-quan: [react-09, react-24]
-  trang-thai: cho-viet
+  trang-thai: dang-viet
 
 # Lô 2: react-11 → react-20
 - id: react-11
@@ -148,7 +148,7 @@
       url: https://react.dev/learn/you-might-not-need-an-effect
       ghi-chu: "react.dev cảnh báo dùng effect để cập nhật state dẫn xuất gây thêm một lượt render với giá trị cũ. Trích: «it does an entire render pass with a stale value for fullName, then immediately re-renders with the updated value.»"
   lien-quan: [react-02, react-10]
-  trang-thai: cho-viet
+  trang-thai: xong
 - id: react-12
   tang: sau
   nhom: concurrent-va-transition
