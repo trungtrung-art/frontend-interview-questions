@@ -82,6 +82,9 @@ Repo: `d:\Data\Tài liệu ôn tập\frontend-interview-questions`. Câu: **{{ID
 - Đọc `{{BAO_CAO}}`. Xử lý **mọi** khẳng định có `ketQua` khác `DAT`, mọi mục `phienBan`, mọi `coDo`, mọi việc trong `canSua`, và mọi tiêu chí dưới 3 điểm.
 - Với khẳng định SAI hoặc THIEU_NGUON: viết lại cho khớp nguồn, thay bằng nguồn tốt hơn đã mở được, hoặc hạ xuống `chua-kiem` kèm lý do. Có con số mà không còn nguồn thì bỏ con số.
 - Với LECH_VI_EN: sửa cả hai bản cho nói cùng một điều.
+- **Sửa đúng chỗ, đừng mở rộng.** Chỉ đụng vào những đoạn báo cáo nêu. Không thêm ý mới ngoài phạm vi báo cáo: mỗi ý mới là một khẳng định mới phải qua kiểm lại, và ở lô trước đây là nguyên nhân chính khiến câu trượt vòng sau (nội dung thêm vào không gắn `{eN}`).
+- **Mọi câu văn mới thêm hoặc viết lại có khẳng định kỹ thuật phải gắn `{eN}`** trỏ tới nguồn đã mở được và nói đúng điều đó, hoặc `chua-kiem` kèm lý do nếu là nhận định kinh nghiệm. Câu có hai ý thì mỗi ý cần nguồn đỡ, hoặc tách thành hai câu. Trước khi nộp, tự rà từng câu bạn vừa thêm: câu nào nói hành vi của API, thư viện, công cụ hay trình duyệt mà chưa có `{eN}` thì gắn nguồn hoặc bỏ.
+- **Câu hỏi dồn bị hụt** (trong `hoiDon` có `traLoiDuoc: false`): thêm câu hỏi đó vào mục Câu đào sâu kèm ý trả lời ngắn có nguồn, và nếu cần thì bổ sung một câu ngắn ở Cách xử lý. Đồng thời đoán trước 1–2 câu hỏi dồn tiếp theo hiển nhiên nhất (bước kế của cùng mạch: cơ chế bên dưới, trường hợp đồng thời, trường hợp lỗi) và trả lời ngắn có nguồn, vì vòng chấm sau sẽ đặt câu hỏi dồn mới.
 - Nếu chắc chắn một mục trong báo cáo sai, đừng lờ đi. Hãy viết câu văn rõ hơn và dẫn nguồn trực tiếp hơn để vòng kiểm sau thấy, rồi ghi lý do vào `{{FILE_GHI_CHU}}`. Hai vai kiểm sẽ kiểm lại từ đầu.
 - Chạy lại bước 7.
 
