@@ -123,3 +123,65 @@ Strict Mode:
   en: A development-only React mode that runs an extra Effect setup and cleanup cycle to surface missing cleanup
   phat-am: /strɪkt moʊd/
   vi-du: "Under Strict Mode you see two fetches in the Network tab on mount."
+
+# --- react-01 ---
+Uncontrolled input:
+  vi: Ô nhập mà React không giữ giá trị trong state, giá trị nằm trong chính phần tử DOM
+  en: An input whose value is not held in React state but lives in the DOM element itself
+  phat-am: /ʌnkənˈtroʊld ˈɪnpʊt/
+  vi-du: "The note field was an uncontrolled input, so its text stayed with the DOM node, not with the row's data."
+
+# --- react-02 ---
+UI tree:
+  vi: Cây component mà React dựng từ JSX; state gắn với vị trí của component trong cây này chứ không gắn với thẻ JSX
+  en: The tree of components React builds from your JSX; state is tied to a component's position in this tree, not to the JSX tag
+  phat-am: /ˌjuː ˈaɪ triː/
+  vi-du: "CommentBox stayed at the same position in the UI tree, so React kept its state."
+
+# --- react-05 ---
+Interior mutability:
+  vi: Object hoặc function giữ trạng thái ẩn thay đổi theo thời gian trong khi tham chiếu không đổi, nên memo dựa trên tham chiếu không thấy thay đổi
+  en: An object or function that keeps hidden state which changes over time while its reference stays the same, so reference-based memoization misses the change
+  phat-am: /ɪnˈtɪəriər ˌmjuːtəˈbɪləti/
+  vi-du: "The form library's watch function relies on interior mutability, so wrapping it in useMemo froze the UI."
+Referential equality:
+  vi: Hai giá trị được coi là bằng nhau khi cùng một tham chiếu (React so bằng Object.is), không xét nội dung bên trong
+  en: Two values count as equal only when they are the same reference (React compares with Object.is), regardless of their contents
+  phat-am: /ˌrɛfəˈrɛnʃəl ɪˈkwɒləti/
+  vi-du: "A new options object fails referential equality on every render, so the effect re-runs."
+Rules of React:
+  vi: Bộ quy tắc chính thức của React (component và hook thuần, props và state bất biến, gọi hook đúng chỗ) mà React Compiler dựa vào để tối ưu an toàn
+  en: The official set of rules (pure components and hooks, immutable props and state, hooks called correctly) that React Compiler relies on to optimize safely
+  phat-am: /ruːlz əv riˈækt/
+  vi-du: "The linter found Rules of React violations, so the compiler skipped those components."
+
+# --- react-06 ---
+Updater function:
+  vi: Hàm truyền vào hàm set state, nhận state đang chờ và trả về state mới, nên không cần đọc state từ closure
+  en: A function passed to a state setter that takes the pending state and returns the next state, so it does not read state from a closure
+  phat-am: /ˈʌpdeɪtər ˈfʌŋkʃən/
+  vi-du: "Passing the updater function c => c + 1 let the interval effect drop count from its dependencies."
+
+# --- react-08 ---
+Effect Event:
+  vi: Hàm tạo bằng useEffectEvent, gọi từ effect, luôn đọc props và state mới nhất mà không làm effect chạy lại
+  en: A function created with useEffectEvent, called from an Effect, that always reads the latest props and state without re-running the Effect
+  phat-am: /ɪˈfɛkt ɪˈvɛnt/
+  vi-du: "Reading theme inside an Effect Event keeps the chat connected when the theme changes."
+Reactive value:
+  vi: Props, state và biến khai trong thân component, có thể đổi sau mỗi lần render nên effect đọc chúng phải khai làm dependency
+  en: Props, state and variables declared in the component body, which can change on re-render, so an Effect that reads them must list them as dependencies
+  phat-am: /riˈæktɪv ˈvæljuː/
+  vi-du: "theme is a reactive value, so the linter asks you to add it to the dependencies."
+
+# --- react-11 ---
+Cascading update:
+  vi: Cập nhật dây chuyền, khi một lần set state trong effect gây render và commit mới, rồi effect tiếp theo lại set state, kéo thành nhiều commit cho một thao tác
+  en: A chain where a state update inside an effect causes another render and commit, whose effect sets state again, turning one action into several commits
+  phat-am: /kæˈskeɪdɪŋ ˈʌpdeɪt/
+  vi-du: "The Profiler showed four commits per click, a clear sign of a cascading update."
+Derived state:
+  vi: Giá trị tính ra được từ props hoặc state khác, nên tính trong lúc render thay vì giữ thêm một state riêng
+  en: A value that can be computed from props or other state, so it should be calculated during rendering instead of stored as separate state
+  phat-am: /dɪˈraɪvd steɪt/
+  vi-du: "The cart total is derived state of the items, so it should not live in its own useState."
