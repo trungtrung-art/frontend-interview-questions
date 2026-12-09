@@ -185,3 +185,127 @@ Derived state:
   en: A value that can be computed from props or other state, so it should be calculated during rendering instead of stored as separate state
   phat-am: /dɪˈraɪvd steɪt/
   vi-du: "The cart total is derived state of the items, so it should not live in its own useState."
+
+# --- react-12 ---
+Throttle:
+  vi: Giới hạn một việc chỉ chạy tối đa một lần trong mỗi khoảng thời gian, kể cả khi sự kiện vẫn liên tục bắn
+  en: Limit work to run at most once per time interval, even while events keep firing
+  phat-am: /ˈθrɑːtəl/
+  vi-du: "We throttle the scroll handler to run at most once every 100 ms."
+
+# --- react-13 ---
+Controlled input:
+  vi: Ô nhập mà giá trị hiển thị do state của React quyết định qua prop value, cập nhật trong onChange
+  en: An input whose displayed value is driven by React state through the value prop and updated in onChange
+  phat-am: /kənˈtroʊld ˈɪnpʊt/
+  vi-du: "A controlled input must update its state synchronously, or React reverts it after every keystroke."
+Transition:
+  vi: Cập nhật state được đánh dấu là không khẩn cấp (qua startTransition), render trong nền và bị cập nhật khác ngắt được
+  en: A state update marked as non-urgent (via startTransition) that renders in the background and can be interrupted by other updates
+  phat-am: /trænˈzɪʃən/
+  vi-du: "We moved the tab switch into a Transition so a second click could interrupt it."
+
+# --- react-14 ---
+React Performance Tracks:
+  vi: Các track riêng của React trong Performance panel của Chrome, cho thấy việc React làm theo độ ưu tiên (Blocking, Transition, Suspense, Idle) và theo component
+  en: React-specific tracks in Chrome's Performance panel that show React's work by priority (Blocking, Transition, Suspense, Idle) and by component
+  phat-am: /riˈækt pərˈfɔːrməns træks/
+  vi-du: "Open the React Performance Tracks to see whether an update ran in the Transition subtrack."
+
+# --- react-15 ---
+Fallback:
+  vi: Giao diện tạm (spinner, skeleton) mà Suspense hiện thay cho nội dung chưa sẵn sàng
+  en: The placeholder UI, such as a spinner or skeleton, that Suspense shows instead of content that is not ready yet
+  phat-am: /ˈfɔːlbæk/
+  vi-du: "Wrapping setPage in startTransition kept the old rows instead of showing the fallback."
+Suspense boundary:
+  vi: Thành phần Suspense bao quanh một phần cây, hiện fallback khi phần bên trong đang chờ dữ liệu hoặc code
+  en: A Suspense component wrapping part of the tree that shows its fallback while the content inside is waiting for data or code
+  phat-am: /səˈspɛns ˈbaʊndəri/
+  vi-du: "The page change made the table suspend, so the nearest Suspense boundary showed its spinner again."
+Urgent update:
+  vi: Cập nhật state thông thường (không bọc trong Transition), React render ngay mà không trì hoãn, kể cả khi phải hiện fallback
+  en: A regular state update not wrapped in a Transition, which React renders right away without delaying it, even if that shows a fallback
+  phat-am: /ˈɜːrdʒənt ˈʌpdeɪt/
+  vi-du: "Calling setPage directly is an urgent update, so the table was replaced by the spinner."
+
+# --- react-16 ---
+Error Boundary:
+  vi: Component bắt lỗi xảy ra khi render cây con của nó, kể cả promise bị reject khi đọc bằng use, và hiện giao diện dự phòng thay cho cây con đó
+  en: A component that catches errors thrown while rendering its subtree, including a rejected promise read with use, and shows a fallback UI in place of that subtree
+  phat-am: /ˈɛrər ˈbaʊndəri/
+  vi-du: "Each widget has its own Error Boundary, so a failing Orders API does not take down the whole dashboard."
+Network waterfall:
+  vi: Chuỗi request nối đuôi nhau, request sau chỉ bắt đầu khi request trước đã xong, ví dụ con chỉ fetch sau khi cha fetch xong và render con
+  en: A chain of requests where each one only starts after the previous one finishes, such as a child fetching only after its parent has fetched and rendered it
+  phat-am: /ˈnɛtwɜːrk ˈwɔːtərfɔːl/
+  vi-du: "The Network panel showed a staircase: a network waterfall from parent to widgets."
+Server Components:
+  day-du: React Server Components (RSC)
+  vi: Loại component React render trước trên server hoặc lúc build, đọc thẳng dữ liệu và chỉ gửi kết quả render xuống client
+  en: React components that render ahead of time on the server or at build time, read data directly and send only their rendered output to the client
+  phat-am: /ˈsɜːrvər kəmˈpoʊnənts/
+  vi-du: "Server Components let the widget read the database without a client round trip."
+
+# --- react-17 ---
+Cache invalidation:
+  vi: Đánh dấu hoặc xóa dữ liệu đã cache khi dữ liệu gốc đổi, để lần đọc sau tải lại bản mới
+  en: Marking or removing cached data when the source changes, so the next read loads a fresh copy
+  phat-am: /kæʃ ɪnˌvælɪˈdeɪʃən/
+  vi-du: "After the admin changed the price, cache invalidation forced a new fetch for that product."
+Request deduplication:
+  vi: Gộp các lần yêu cầu cùng một dữ liệu (cùng key) thành một request mạng duy nhất
+  en: Collapsing several requests for the same data (same key) into a single network request
+  phat-am: /rɪˈkwɛst diːˌdjuːplɪˈkeɪʃən/
+  vi-du: "Thanks to request deduplication, ten components reading the same product key send one request."
+Route loader:
+  vi: Hàm của router chạy khi điều hướng tới một route để tải dữ liệu trước khi component của route render
+  en: A router function that runs on navigation to a route and loads its data before the route component renders
+  phat-am: /ruːt ˈloʊdər/
+  vi-du: "Creating the promise in the route loader lets the data load in parallel with the route's code chunk."
+
+# --- react-18 ---
+Hydration:
+  vi: Bước React ở trình duyệt gắn vào HTML đã render sẵn từ server, gắn event handler và tiếp quản DOM đó thay vì tạo DOM mới
+  en: The step where React in the browser attaches to HTML already rendered on the server, wiring up event handlers and taking over that DOM instead of creating new DOM
+  phat-am: /haɪˈdreɪʃən/
+  vi-du: "Hydration failed because the time in the server HTML didn't match the first client render."
+Source map:
+  vi: Tệp JSON ánh xạ code đã minify hoặc biến đổi mà trình duyệt nhận về dạng mã gốc, để đọc stack và debug theo tên gốc
+  en: A JSON file that maps minified or transformed code received by the browser back to its original source, so stacks can be read with the original names
+  phat-am: /sɔːrs mæp/
+  vi-du: "Upload the source map to the monitoring service so the component stack shows real component names."
+Two-pass rendering:
+  vi: Render hai lượt, lượt hydrate render đúng như server rồi lượt sau mới render giá trị chỉ có ở client
+  en: Rendering in two passes, where the hydration pass matches the server output and a second pass renders client-only values
+  phat-am: /tuː pæs ˈrɛndərɪŋ/
+  vi-du: "We used two-pass rendering so the local time appears right after hydration without a mismatch."
+
+# --- react-19 ---
+Client Component:
+  vi: Component có code được gửi xuống và chạy ở trình duyệt, nằm trong module có "use client" hoặc được module đó import
+  en: A component whose code is sent to and run in the browser, defined in or imported by a "use client" module
+  phat-am: /ˈklaɪənt kəmˈpoʊnənt/
+  vi-du: "Only the collapsible frame needs state, so only that file is a Client Component."
+Server Component:
+  vi: Component chạy trước ở server hoặc lúc build, chỉ gửi kết quả render xuống client chứ không gửi code
+  en: A component that renders ahead of time on the server or at build time and sends only its output, not its code, to the client
+  phat-am: /ˈsɜːrvər kəmˈpoʊnənt/
+  vi-du: "The article page is a Server Component, so the markdown library never reaches the browser."
+Transitive dependency:
+  vi: Phụ thuộc bắc cầu, module được import gián tiếp qua một module khác
+  en: A module that is imported indirectly, through another module
+  phat-am: /ˈtrænzətɪv dɪˈpɛndənsi/
+  vi-du: "The markdown library was a transitive dependency of the layout, so it ended up in the client bundle."
+
+# --- react-21 ---
+External store:
+  vi: Nơi giữ state nằm ngoài React (module, thư viện state, API trình duyệt), component đọc nó qua useSyncExternalStore
+  en: State that lives outside React, such as a module, a state library or a browser API, read by components through useSyncExternalStore
+  phat-am: /ɪkˈstɜːrnəl stɔːr/
+  vi-du: "We moved the cart into an external store and each component subscribes to its own slice."
+Selector:
+  vi: Hàm chọn ra đúng lát dữ liệu một component cần từ một state lớn, để component chỉ render lại khi lát đó đổi
+  en: A function that picks only the slice of a larger state a component needs, so it re-renders only when that slice changes
+  phat-am: /sɪˈlɛktər/
+  vi-du: "CartBadge uses a selector that returns only the item count, so a theme change no longer re-renders it."
