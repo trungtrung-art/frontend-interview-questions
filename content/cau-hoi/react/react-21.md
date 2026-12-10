@@ -3,7 +3,7 @@ id: react-21
 mang: react
 tang: sau
 tags: [react, context, re-render, memo, use-sync-external-store, profiler]
-lien-quan: [react-05]
+lien-quan: [react-05, react-22, react-23, react-29]
 cap-nhat: 2026-12-07
 ---
 

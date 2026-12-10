@@ -280,7 +280,7 @@
       url: https://react.dev/reference/react/useSyncExternalStore
       ghi-chu: "Caveats yêu cầu snapshot bất biến. Trích: «If the underlying store has mutable data, return a new immutable snapshot if the data has changed.»"
   lien-quan: [react-21]
-  trang-thai: dang-viet
+  trang-thai: xong
 - id: react-23
   tang: sau
   nhom: quan-ly-state
@@ -291,7 +291,7 @@
       url: https://react.dev/reference/react/useEffect
       ghi-chu: "Deep Dive về các phương án thay cho fetch trong effect. Trích: «Fetching directly in Effects usually means you don’t preload or cache data.»"
   lien-quan: [react-09, react-16, react-21]
-  trang-thai: dang-viet
+  trang-thai: xong
 - id: react-24
   tang: sau
   nhom: form
@@ -305,7 +305,7 @@
       url: https://react.dev/reference/react-dom/hooks/useFormStatus
       ghi-chu: "Giới hạn vị trí gọi hook, một bẫy hay gặp khi gọi ngay trong component render form. Trích: «Hook must be called from a component that is rendered inside a»"
   lien-quan: [react-14, react-25]
-  trang-thai: dang-viet
+  trang-thai: xong
 - id: react-25
   tang: sau
   nhom: form
@@ -316,7 +316,7 @@
       url: https://react.dev/reference/react/useOptimistic
       ghi-chu: "Deep Dive How optimistic state works, mục khi Action lỗi. Trích: «If the Action throws an error, the Transition still ends»"
   lien-quan: [react-24]
-  trang-thai: dang-viet
+  trang-thai: xong
 - id: react-26
   tang: sau
   nhom: a11y
@@ -327,7 +327,7 @@
       url: https://developer.mozilla.org/en-US/docs/Web/Accessibility/ARIA/Guides/Live_regions
       ghi-chu: "MDN mô tả live region và mức ưu tiên thông báo. Trích: «is used to set the priority with which screen reader should treat updates to live regions»"
   lien-quan: [react-27]
-  trang-thai: dang-viet
+  trang-thai: xong
 - id: react-27
   tang: sau
   nhom: a11y
@@ -338,7 +338,7 @@
       url: https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/dialog
       ghi-chu: "MDN về phần tử dialog và hành vi modal. Trích: «Modal dialog boxes block interaction with other UI elements, making the rest of the page inert»"
   lien-quan: [react-26, react-29]
-  trang-thai: dang-viet
+  trang-thai: xong
 - id: react-28
   tang: sau
   nhom: testing
@@ -352,7 +352,7 @@
       url: https://testing-library.com/docs/guiding-principles
       ghi-chu: "Nguyên tắc của Testing Library về test giống cách phần mềm được dùng. Trích: «The more your tests resemble the way your software is used, the more»"
   lien-quan: [react-29]
-  trang-thai: dang-viet
+  trang-thai: xong
 - id: react-29
   tang: sau
   nhom: kien-truc-component
@@ -363,7 +363,7 @@
       url: https://react.dev/learn/passing-data-deeply-with-context
       ghi-chu: "react.dev khuyên thử props và composition trước khi dùng context. Trích: «Before you use context, try passing props or passing JSX as children.»"
   lien-quan: [react-21, react-30]
-  trang-thai: dang-viet
+  trang-thai: xong
 - id: react-30
   tang: sau
   nhom: kien-truc-component
@@ -380,4 +380,4 @@
       url: https://github.com/bvaughn/react-error-boundary
       ghi-chu: "Thư viện react-error-boundary (được react.dev nhắc tới) hỗ trợ reset boundary theo key. Trích: «When changed, these keys will reset a triggered error boundary.»"
   lien-quan: [react-29, js-19]
-  trang-thai: dang-viet
+  trang-thai: xong
