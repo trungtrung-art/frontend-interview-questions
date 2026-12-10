@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Repro react-27: modal tự làm bằng div so với dialog gốc</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 2rem; line-height: 1.5; }
+  section { border: 1px solid #ccc; padding: 1rem; margin: 1rem 0; }
+  .overlay { position: fixed; inset: 0; background: rgb(0 0 0 / 0.5); display: grid; place-items: center; }
+  .overlay[hidden] { display: none; }
+  .hop { background: #fff; padding: 1.5rem; border-radius: 8px; min-width: 18rem; }
+  dialog::backdrop { background: rgb(0 0 0 / 0.5); }
+  /* E: hiệu ứng theo mục "Transitioning dialog elements" của MDN. */
+  #hu { opacity: 0; transition: opacity 0.6s, display 0.6s allow-discrete, overlay 0.6s allow-discrete; }
+  #hu:open { opacity: 1; }
+  @starting-style { #hu:open { opacity: 0; } }
+  #log { display: block; font-family: ui-monospace, monospace; background: #f4f4f4; padding: 0.5rem; }
+  :focus-visible { outline: 3px solid #d33; outline-offset: 2px; }
+</style>
+</head>
+<body>
+<main id="app">
+  <h1>Repro react-27: focus của modal</h1>
+  <p>Dùng bàn phím: Tab để đi, Enter để mở, Esc để đóng. Dòng dưới cho biết phần tử đang giữ focus.</p>
+  <output id="log">focus: (chưa có)</output>
+  <p><button id="bg-truoc">Nút phía sau (trước)</button></p>
+
+  <section>
+    <h2>A. Modal tự làm bằng div</h2>
+    <p>Có <code>role="dialog"</code> và <code>aria-modal="true"</code>, focus vào nút đầu khi mở, nhưng không bẫy Tab, không inert nội dung phía sau, không trả focus khi đóng.</p>
+    <button id="mo-div">Mở modal div</button>
+    <div id="div-modal" class="overlay" hidden>
+      <div class="hop" role="dialog" aria-modal="true" aria-labelledby="div-tieu-de">
+        <h3 id="div-tieu-de">Modal div</h3>
+        <button id="div-ok">Đồng ý</button>
+        <button id="div-dong">Đóng</button>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>B. Phần tử dialog gốc, mở bằng showModal(), đóng bằng close() hoặc Esc</h2>
+    <button id="mo-goc">Mở dialog gốc</button>
+  </section>
+
+  <section>
+    <h2>C. Dialog gốc bị gỡ khỏi DOM khi đang mở (giống unmount rồi mới gọi close trong cleanup của useEffect)</h2>
+    <button id="mo-go">Mở dialog sẽ bị gỡ</button>
+  </section>
+
+  <section>
+    <h2>D. Gọi close() trước rồi mới gỡ khỏi DOM (giống cleanup của useLayoutEffect)</h2>
+    <button id="mo-dong-go">Mở dialog đóng rồi gỡ</button>
+  </section>
+
+  <section>
+    <h2>E. Dialog gốc có hiệu ứng mờ dần khi đóng (transition với display, overlay và allow-discrete)</h2>
+    <button id="mo-hieu-ung">Mở dialog có hiệu ứng</button>
+  </section>
+
+  <section>
+    <h2>F. Bấm lớp phủ: dialog mặc định (G) so với closedby="any" (F)</h2>
+    <button id="mo-mac-dinh">Mở dialog mặc định</button>
+    <button id="mo-closedby">Mở dialog closedby="any"</button>
+  </section>
+
+  <p><a id="bg-sau" href="#bg-sau">Liên kết phía sau (sau)</a></p>
+</main>
+
+<dialog id="hu" aria-labelledby="hu-tieu-de">
+  <h3 id="hu-tieu-de">Dialog có hiệu ứng</h3>
+  <button id="hu-ok">Đồng ý</button>
+  <button id="hu-dong">Đóng</button>
+</dialog>
+
+<dialog id="md" aria-labelledby="md-tieu-de">
+  <h3 id="md-tieu-de">Dialog mặc định</h3>
+  <button id="md-ok">Đồng ý</button>
+</dialog>
+
+<dialog id="cb" closedby="any" aria-labelledby="cb-tieu-de">
+  <h3 id="cb-tieu-de">Dialog closedby="any"</h3>
+  <button id="cb-ok">Đồng ý</button>
+</dialog>
+
+<dialog id="goc" aria-labelledby="goc-tieu-de">
+  <h3 id="goc-tieu-de">Dialog gốc</h3>
+  <button id="goc-ok">Đồng ý</button>
+  <button id="goc-dong">Đóng</button>
+</dialog>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  const ten = (el) => (el ? (el.id ? '#' + el.id : el.tagName) : 'null');
+  const ghi = () => { $('log').textContent = 'focus: ' + ten(document.activeElement); };
+  document.addEventListener('focusin', ghi);
+  document.addEventListener('focusout', () => setTimeout(ghi, 0));
+
+  // A. Modal div: chỉ ẩn hiện, đưa focus vào nút đầu, ngoài ra không làm gì.
+  $('mo-div').addEventListener('click', () => {
+    $('div-modal').hidden = false;
+    $('div-ok').focus();
+  });
+  $('div-dong').addEventListener('click', () => { $('div-modal').hidden = true; });
+
+  // B. Dialog gốc luôn nằm trong DOM. showModal() khi mở, close() khi đóng.
+  $('mo-goc').addEventListener('click', () => $('goc').showModal());
+  $('goc-dong').addEventListener('click', () => $('goc').close());
+
+  // C và D. Dialog tạo động, giống một component được mount rồi unmount.
+  function taoDialog(tienTo, dong) {
+    const d = document.createElement('dialog');
+    d.id = tienTo;
+    d.setAttribute('aria-labelledby', tienTo + '-tieu-de');
+    d.innerHTML = '<h3 id="' + tienTo + '-tieu-de">Dialog ' + tienTo + '</h3>' +
+      '<button id="' + tienTo + '-ok">Đồng ý</button> <button id="' + tienTo + '-dong">Đóng</button>';
+    document.body.append(d);
+    d.querySelector('#' + tienTo + '-dong').addEventListener('click', () => dong(d));
+    d.showModal();
+  }
+  // C: gỡ node khi dialog vẫn đang mở. Gọi close() sau đó (node đã rời DOM) cũng không trả focus.
+  $('mo-go').addEventListener('click', () => taoDialog('go', (d) => { d.remove(); d.close(); }));
+  // D: close() khi node còn trong DOM, rồi mới gỡ.
+  $('mo-dong-go').addEventListener('click', () => taoDialog('donggo', (d) => { d.close(); d.remove(); }));
+
+  // E: dialog luôn trong DOM, close() bắt đầu hiệu ứng mờ dần.
+  $('mo-hieu-ung').addEventListener('click', () => $('hu').showModal());
+  $('hu-dong').addEventListener('click', () => $('hu').close());
+
+  // F và G: ghi lại sự kiện click (đích là gì) và sự kiện close.
+  window.suKien = [];
+  for (const id of ['md', 'cb']) {
+    $(id).addEventListener('click', (e) => window.suKien.push(id + ':click:' + (e.target.id || e.target.tagName)));
+    $(id).addEventListener('close', () => window.suKien.push(id + ':close'));
+  }
+  $('mo-mac-dinh').addEventListener('click', () => $('md').showModal());
+  $('mo-closedby').addEventListener('click', () => $('cb').showModal());
+</script>
+</body>
+</html>

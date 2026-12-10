@@ -3,7 +3,7 @@ id: react-14
 mang: react
 tang: sau
 tags: [react, use-transition, async-action, race-condition, use-action-state]
-lien-quan: [react-09, react-13, react-15]
+lien-quan: [react-09, react-13, react-15, react-24]
 cap-nhat: 2026-12-07
 ---
 

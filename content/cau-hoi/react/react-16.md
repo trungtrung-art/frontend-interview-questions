@@ -3,7 +3,7 @@ id: react-16
 mang: react
 tang: sau
 tags: [react, suspense, data-fetching, network-waterfall, server-components]
-lien-quan: [react-09, react-15, react-17]
+lien-quan: [react-09, react-15, react-17, react-23]
 cap-nhat: 2026-12-07
 ---
 
