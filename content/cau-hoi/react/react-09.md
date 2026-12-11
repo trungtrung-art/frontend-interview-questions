@@ -3,7 +3,7 @@ id: react-09
 mang: react
 tang: sau
 tags: [react, use-effect, race-condition, abort-controller, data-fetching]
-lien-quan: [ai-01, react-16, react-23]
+lien-quan: [ai-01, react-16, react-23, js-08]
 cap-nhat: 2026-12-03
 ---
 
