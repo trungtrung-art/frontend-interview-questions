@@ -155,7 +155,7 @@
       url: https://developer.chrome.com/docs/devtools/memory-problems
       ghi-chu: "Tài liệu Chrome DevTools nêu detached DOM là nguyên nhân rò rỉ phổ biến. Trích: «Detached DOM nodes are a common cause of memory leaks.»"
   lien-quan: [js-12, js-13, js-17]
-  trang-thai: cho-viet
+  trang-thai: dang-viet
 - id: js-12
   tang: sau
   nhom: closure-va-ro-ri-bo-nho
@@ -166,7 +166,7 @@
       url: https://developer.chrome.com/docs/devtools/memory-problems/heap-snapshots
       ghi-chu: "DevTools có bộ lọc riêng cho biến closure bị giữ trong context chung. Trích: «dead context fields kept alive by sibling long-lived closures even though no live closure accesses them»"
   lien-quan: [js-11]
-  trang-thai: cho-viet
+  trang-thai: dang-viet
 - id: js-13
   tang: sau
   nhom: closure-va-ro-ri-bo-nho
@@ -177,7 +177,7 @@
       url: https://developer.mozilla.org/en-US/docs/Web/API/EventTarget/addEventListener
       ghi-chu: "Tùy chọn signal của addEventListener cho phép gỡ listener hàng loạt. Trích: «The listener will be removed when the abort() method of the AbortController which owns the AbortSignal is called.»"
   lien-quan: [js-11, js-08]
-  trang-thai: cho-viet
+  trang-thai: dang-viet
 - id: js-14
   tang: sau
   nhom: closure-va-ro-ri-bo-nho
@@ -188,7 +188,7 @@
       url: https://nodejs.org/en/learn/diagnostics/memory/using-heap-snapshot
       ghi-chu: "Hướng dẫn chẩn đoán của Node có lưu ý riêng khi chụp heap snapshot trên production. Trích: «take a heap snapshot in production, make sure the process»"
   lien-quan: [js-11, js-15]
-  trang-thai: cho-viet
+  trang-thai: dang-viet
 - id: js-15
   tang: sau
   nhom: gc-va-bo-nho
@@ -205,7 +205,7 @@
       url: https://developer.chrome.com/docs/devtools/memory-problems/heap-snapshots
       ghi-chu: "Tài liệu Chrome DevTools hướng dẫn so hai snapshot và tìm đối tượng bị node detached giữ. Trích: «The Comparison view lets you find leaked objects by comparing multiple snapshots to each other.» và «objects that are kept alive because a detached DOM node references them.»"
   lien-quan: [js-16, js-14, js-11]
-  trang-thai: cho-viet
+  trang-thai: dang-viet
 - id: js-16
   tang: sau
   nhom: gc-va-bo-nho
@@ -219,7 +219,7 @@
       url: https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/FinalizationRegistry
       ghi-chu: "Callback dọn dẹp luôn chạy sau, không đồng bộ với việc thu gom. Trích: «the cleanup callback will never be called synchronously»"
   lien-quan: [js-15]
-  trang-thai: cho-viet
+  trang-thai: dang-viet
 - id: js-17
   tang: sau
   nhom: gc-va-bo-nho
@@ -233,7 +233,7 @@
       url: https://web.dev/articles/monitor-total-page-memory-usage
       ghi-chu: "Cùng trang, điều kiện để dùng API. Trích: «It relies on cross-origin isolation»"
   lien-quan: [js-11]
-  trang-thai: cho-viet
+  trang-thai: dang-viet
 - id: js-18
   tang: sau
   nhom: xu-ly-loi
@@ -244,7 +244,7 @@
       url: https://nodejs.org/api/cli.html
       ghi-chu: "Lịch sử của cờ --unhandled-rejections ghi chế độ mặc định đổi từ v15. Trích: «Changed default mode to throw.»"
   lien-quan: [js-19, js-09]
-  trang-thai: cho-viet
+  trang-thai: dang-viet
 - id: js-19
   tang: sau
   nhom: xu-ly-loi
@@ -261,7 +261,7 @@
       url: https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/script
       ghi-chu: "Script không qua kiểm tra CORS chỉ báo rất ít thông tin lỗi. Trích: «pass minimal information to the window.onerror»"
   lien-quan: [js-18, react-30]
-  trang-thai: cho-viet
+  trang-thai: dang-viet
 - id: js-20
   tang: sau
   nhom: xu-ly-loi
@@ -278,7 +278,7 @@
       url: https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Error
       ghi-chu: "Error sao chép được bằng structured clone, khác với JSON. Trích: «Error is a serializable object, so it can be cloned with structuredClone()»"
   lien-quan: [js-18, js-09]
-  trang-thai: cho-viet
+  trang-thai: dang-viet
 
 # Lô 3: js-21 → js-30
 - id: js-21
