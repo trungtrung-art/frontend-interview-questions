@@ -452,3 +452,202 @@ Component stack:
   en: The chain of component names from where an error was thrown up to the root of the tree, which React provides as errorInfo.componentStack to locate the error
   phat-am: /kəmˈpoʊnənt stæk/
   vi-du: "The component stack showed the error came from Chart inside Dashboard."
+
+# --- js-02 ---
+Microtask:
+  vi: Việc nhỏ được xếp chạy ngay sau khi đoạn code hiện tại kết thúc, trước task kế tiếp và trước khi trình duyệt vẽ lại, ví dụ callback của Promise
+  en: A small job queued to run right after the current code finishes, before the next task and before the browser renders, such as a Promise callback
+  phat-am: /ˈmaɪkroʊtæsk/
+  vi-du: "Awaiting a resolved promise only queues a microtask, so it does not let the click handler run."
+Structured clone:
+  vi: Thuật toán trình duyệt dùng để sao chép giá trị khi gửi qua postMessage hoặc gọi structuredClone, hỗ trợ nhiều kiểu dựng sẵn nhưng không sao chép được hàm
+  en: The algorithm browsers use to copy values sent through postMessage or passed to structuredClone; it supports many built-in types but cannot copy functions
+  phat-am: /ˈstrʌktʃərd kloʊn/
+  vi-du: "The progress callback failed with DataCloneError because functions cannot go through structured clone."
+Transferable object:
+  vi: Đối tượng sở hữu tài nguyên có thể chuyển hẳn sang luồng khác thay vì sao chép, sau khi chuyển thì bên gửi không dùng được nữa, ví dụ ArrayBuffer
+  en: An object owning a resource that can be moved to another thread instead of copied; after the transfer the sender can no longer use it, for example an ArrayBuffer
+  phat-am: /trænsˈfɜːrəbəl ˈɑːbdʒɪkt/
+  vi-du: "Return the column data as a transferable object so the main thread does not pay for a copy."
+Web Worker:
+  vi: Cơ chế cho trang chạy script ở một luồng nền riêng, trao đổi với trang qua postMessage và không chạm DOM trực tiếp
+  en: A way for a page to run a script on a separate background thread that talks to the page through postMessage and cannot touch the DOM directly
+  phat-am: /wɛb ˈwɜːrkər/
+  vi-du: "We moved the CSV parser into a Web Worker so the Cancel button stays responsive."
+
+# --- js-03 ---
+Event loop:
+  vi: Vòng lặp của runtime lần lượt lấy sự kiện I/O, timer và callback đã xếp lịch để chạy trên một luồng JavaScript
+  en: The runtime loop that picks up I/O events, timers and scheduled callbacks and runs them on the single JavaScript thread
+  phat-am: /ɪˈvɛnt luːp/
+  vi-du: "A recursive nextTick kept the event loop from ever reaching the poll phase."
+Event loop delay:
+  vi: Độ trễ giữa lúc một callback lẽ ra được chạy và lúc nó thực sự chạy, đo được bằng perf_hooks.monitorEventLoopDelay
+  en: How late callbacks run compared with when they were due, measured in Node with perf_hooks.monitorEventLoopDelay
+  phat-am: /ɪˈvɛnt luːp dɪˈleɪ/
+  vi-du: "Max event loop delay matched the time it took to drain the queue."
+Health check:
+  vi: Endpoint hoặc phép thử mà load balancer hay orchestrator gọi định kỳ để biết một instance còn sống và nhận được request
+  en: An endpoint or probe that a load balancer or orchestrator calls periodically to decide whether an instance is alive and can take traffic
+  phat-am: /hɛlθ tʃɛk/
+  vi-du: "Kubernetes restarted the pod because its health check kept timing out."
+I/O starvation:
+  vi: Tình trạng callback I/O (request mạng, đọc file) không được chạy vì event loop bị giữ ở chỗ khác quá lâu
+  en: I/O callbacks such as incoming requests never get to run because the event loop is held elsewhere for too long
+  phat-am: /ˌaɪ ˈoʊ stɑːrˈveɪʃən/
+  vi-du: "The health check timed out because of I/O starvation, not because the CPU was saturated."
+
+# --- js-04 ---
+BFF:
+  day-du: Backend for Frontend
+  vi: Lớp server riêng cho một frontend, gom và định dạng lại dữ liệu từ các service phía sau
+  en: A server layer dedicated to one frontend that aggregates and reshapes data from backend services
+  phat-am: /ˌbiː ɛf ˈɛf/
+  vi-du: "The BFF parses the import payload before forwarding it to the catalog service."
+Catastrophic backtracking:
+  vi: Hiện tượng engine regex phải thử số cách khớp tăng theo hàm mũ khi input gần khớp nhưng hỏng ở cuối
+  en: When a regex engine has to try an exponential number of match paths on input that almost matches
+  phat-am: /ˌkætəˈstrɒfɪk ˈbækˌtrækɪŋ/
+  vi-du: "Nested quantifiers caused catastrophic backtracking on a 28-character name."
+CPU profile:
+  vi: Bản ghi lấy mẫu xem CPU đang chạy hàm nào theo thời gian, dùng để tìm hàm tốn thời gian
+  en: A sampled record of which functions the CPU was running over time, used to find hot functions
+  phat-am: /ˌsiː piː ˈjuː ˈproʊfaɪl/
+  vi-du: "The CPU profile showed RegExp test as the widest block."
+Denial of Service:
+  vi: Tấn công làm dịch vụ không phục vụ được người dùng hợp lệ, thường bằng cách chiếm hết tài nguyên
+  en: An attack that stops a service from serving legitimate users, usually by exhausting its resources
+  phat-am: /dɪˈnaɪəl əv ˈsɜːrvɪs/
+  vi-du: "A single evil request was enough for a denial of service on that instance."
+ELU:
+  day-du: Event Loop Utilization
+  vi: Tỉ lệ thời gian event loop bận chạy việc so với tổng thời gian (bận cộng rảnh)
+  en: The share of time the event loop is active compared with its total active plus idle time
+  phat-am: /ˌiː ɛl ˈjuː/
+  vi-du: "ELU sat near 1 during every latency spike."
+Flame graph:
+  vi: Biểu đồ xếp chồng các stack lấy mẫu, khối càng rộng thì hàm càng tốn nhiều thời gian CPU
+  en: A chart of stacked sampled call stacks where wider blocks mean more CPU time
+  phat-am: /fleɪm ɡræf/
+  vi-du: "In the flame graph, JSON.parse took a wide slice of the request handler."
+p99:
+  day-du: 99th percentile
+  vi: Phân vị thứ 99, tức 99% số lần đo bằng hoặc tốt hơn giá trị này
+  en: The value that 99% of measurements are at or below
+  phat-am: /ˌpiː ˌnaɪnti ˈnaɪn/
+  vi-du: "p50 stayed flat while p99 latency jumped during the bursts."
+Partitioning:
+  vi: Chia một việc dài trên event loop thành nhiều bước nhỏ, mỗi bước xong thì nhả lượt cho việc khác
+  en: Splitting long work on the event loop into small steps that each yield to other pending work
+  phat-am: /pɑːrˈtɪʃənɪŋ/
+  vi-du: "Partitioning helps a long loop, but not a single JSON.parse call."
+ReDoS:
+  day-du: Regular expression Denial of Service
+  vi: Tấn công từ chối dịch vụ bằng cách gửi input làm một regex dễ tổn thương chạy rất lâu
+  en: A denial-of-service attack that sends input making a vulnerable regex run for a very long time
+  phat-am: /ˈriː dɒs/
+  vi-du: "The display-name validator was a ReDoS hole."
+Worker thread:
+  vi: Thread JavaScript chạy song song với event loop chính, có event loop và vùng nhớ JavaScript riêng, trao đổi bằng message
+  en: A JavaScript thread running alongside the main event loop, with its own event loop and heap, talking through messages
+  phat-am: /ˈwɜːrkər θrɛd/
+  vi-du: "We validate untrusted patterns in a worker thread with a 100 ms deadline."
+
+# --- js-05 ---
+Class field:
+  vi: Thuộc tính khai báo trực tiếp trong thân class, được tạo trên từng instance lúc khởi tạo chứ không nằm trên prototype
+  en: A property declared directly in a class body, created on each instance at construction time rather than on the prototype
+  phat-am: /klæs fiːld/
+  vi-du: "The arrow-function class field gave every cell its own copy of the handler."
+Event delegation:
+  vi: Gắn một listener ở phần tử cha rồi dựa vào sự kiện nổi bọt để xử lý cho nhiều phần tử con, thay vì gắn listener cho từng con
+  en: Attaching one listener to a parent and relying on event bubbling to handle events for many child elements instead of one listener per child
+  phat-am: /ɪˈvɛnt ˌdɛlɪˈɡeɪʃən/
+  vi-du: "We replaced 20,000 per-cell listeners with event delegation on the grid container."
+Heap snapshot:
+  vi: Ảnh chụp toàn bộ object trong bộ nhớ heap của JavaScript tại một thời điểm, dùng để đếm và so sánh object giữa các lần chụp
+  en: A capture of every object in the JavaScript heap at one point in time, used to count and compare objects across captures
+  phat-am: /hiːp ˈsnæpʃɒt/
+  vi-du: "Comparing two heap snapshots showed one extra function per cell instance."
+Prototype chain:
+  vi: Chuỗi object mà JavaScript lần theo khi tra một thuộc tính không có trên chính object, nhờ đó method trên prototype được mọi instance dùng chung
+  en: The chain of objects JavaScript walks when a property is not found on the object itself, which lets all instances share methods defined on the prototype
+  phat-am: /ˈproʊtəˌtaɪp tʃeɪn/
+  vi-du: "An own property on the instance shadows the method further up the prototype chain."
+
+# --- js-06 ---
+Accessor property:
+  vi: Thuộc tính được định nghĩa bằng cặp getter và setter thay vì chứa giá trị trực tiếp
+  en: A property defined by a getter and setter pair instead of holding a value directly
+  phat-am: /əkˈsɛsər ˈprɒpərti/
+  vi-du: "The base class exposed value as an accessor property that validated every write."
+Define semantics:
+  vi: Cách khởi tạo class field theo chuẩn, tạo thẳng thuộc tính riêng trên instance như Object.defineProperty, không đi qua setter nào trên chuỗi prototype
+  en: The standard way class fields are initialized, creating an own property on the instance as Object.defineProperty does, without going through any setter on the prototype chain
+  phat-am: /dɪˈfaɪn sɪˈmæntɪks/
+  vi-du: "Under define semantics the subclass field never reached the base-class setter."
+Property shadowing:
+  vi: Thuộc tính riêng trên object che thuộc tính cùng tên nằm xa hơn trên chuỗi prototype, nên lần đọc và ghi dừng ở thuộc tính riêng
+  en: An own property on an object hiding a same-named property further up the prototype chain, so reads and writes stop at the own property
+  phat-am: /ˈprɒpərti ˈʃædoʊɪŋ/
+  vi-du: "Property shadowing meant the reactive setter on the prototype was never called again."
+
+# --- js-07 ---
+Enumerable:
+  vi: Thuộc tính được liệt kê khi duyệt bằng for...in hoặc Object.keys; method có sẵn của built-in thì không
+  en: A property that shows up in for...in or Object.keys; built-in methods are not enumerable
+  phat-am: /ɪˈnjuːmərəbəl/
+  vi-du: "The assigned method was enumerable, so for...in copied it."
+Monkey patching:
+  vi: Sửa hoặc thêm method vào object mình không sở hữu lúc chạy, ví dụ gán thêm method vào Array.prototype
+  en: Changing or adding methods on objects you do not own at runtime, such as assigning a method to Array.prototype
+  phat-am: /ˈmʌŋki ˈpætʃɪŋ/
+  vi-du: "Monkey patching Array.prototype is what blocked the name flatten."
+# --- js-07 ---
+Polyfill:
+  vi: Đoạn code bổ sung một tính năng chuẩn còn thiếu cho trình duyệt hoặc engine cũ, phải chạy đúng như bản chuẩn
+  en: Code that supplies a standard feature missing from older browsers or engines, and must behave like the standard one
+  phat-am: /ˈpɒlifɪl/
+  vi-du: "The old polyfill sorted in place, so it did not match the standard toSorted."
+Realm:
+  vi: Một môi trường chạy JavaScript với global object và bộ built-in riêng, ví dụ mỗi cửa sổ hoặc iframe
+  en: A JavaScript environment with its own global object and its own set of built-ins, such as each window or iframe
+  phat-am: /rɛlm/
+  vi-du: "Arrays from the iframe use that realm's Array.prototype, not ours."
+
+# --- js-08 ---
+AbortSignal:
+  vi: Đối tượng tín hiệu đi kèm AbortController, truyền vào thao tác bất đồng bộ như fetch để thao tác đó biết khi nào bị hủy
+  en: The signal object paired with an AbortController, passed to async work such as fetch so it knows when it has been aborted
+  phat-am: /əˈbɔːrt ˈsɪɡnəl/
+  vi-du: "Pass the AbortSignal to fetch, then call throwIfAborted() before rendering."
+RUM:
+  day-du: Real User Monitoring
+  vi: Thu thập số đo và sự kiện từ trình duyệt của người dùng thật trên production
+  en: Collecting measurements and events from real users' browsers in production
+  phat-am: /ˌɑːr juː ˈɛm/
+  vi-du: "We sent a RUM event whenever the displayed results did not match the input."
+
+# --- js-09 ---
+Concurrency limit:
+  vi: Giới hạn số tác vụ bất đồng bộ được chạy cùng lúc, các tác vụ còn lại xếp hàng chờ có chỗ trống
+  en: A cap on how many async tasks may run at the same time, with the rest waiting in a queue for a free slot
+  phat-am: /kənˈkɜːrənsi ˈlɪmɪt/
+  vi-du: "With a concurrency limit of 4, the backend never sees more than 4 requests from one page load."
+Fail-fast:
+  vi: Thất bại sớm, dừng và báo lỗi ngay khi một phần việc hỏng thay vì chờ các phần còn lại
+  en: Stopping and reporting an error as soon as one part fails instead of waiting for the rest
+  phat-am: /ˌfeɪl ˈfæst/
+  vi-du: "Promise.all is fail-fast: it rejects as soon as one input promise rejects."
+
+# --- js-10 ---
+Abort reason:
+  vi: Giá trị lưu trong signal.reason cho biết vì sao một AbortSignal bị hủy, ví dụ DOMException TimeoutError hoặc AbortError
+  en: The value stored in signal.reason that says why an AbortSignal was aborted, such as a TimeoutError or AbortError DOMException
+  phat-am: /əˈbɔːrt ˈriːzən/
+  vi-du: "We classify the failure by the abort reason, not by the error name."
+Backoff:
+  vi: Khoảng chờ giữa hai lần thử lại, thường tăng dần, để không dội thêm tải vào hệ thống đang lỗi
+  en: The wait between two retries, usually growing, so a failing system is not hit with more load
+  phat-am: /ˈbækɒf/
+  vi-du: "The backoff wait must also listen to the abort signal."

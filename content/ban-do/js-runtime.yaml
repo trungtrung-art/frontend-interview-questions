@@ -33,7 +33,7 @@
       url: https://developer.mozilla.org/en-US/docs/Web/API/Scheduler/yield
       ghi-chu: "Phương án ở lại main thread và nhường lượt. Trích: «This allows long-running work to be broken up so the browser»"
   lien-quan: [js-01]
-  trang-thai: dang-viet
+  trang-thai: xong
 - id: js-03
   tang: sau
   nhom: event-loop-va-microtask
@@ -44,7 +44,7 @@
       url: https://nodejs.org/en/learn/asynchronous-work/event-loop-timers-and-nexttick
       ghi-chu: "Tài liệu Node cảnh báo nextTick đệ quy làm đói I/O. Trích: «recursive process.nextTick() calls, which prevents the event loop»"
   lien-quan: [js-04, js-01]
-  trang-thai: dang-viet
+  trang-thai: xong
 - id: js-04
   tang: sau
   nhom: event-loop-va-microtask
@@ -58,7 +58,7 @@
       url: https://nodejs.org/en/learn/asynchronous-work/dont-block-the-event-loop
       ghi-chu: "Cùng trang, hậu quả lên thông lượng. Trích: «the throughput (requests/second) of your server will suffer»"
   lien-quan: [js-03]
-  trang-thai: dang-viet
+  trang-thai: xong
 - id: js-05
   tang: sau
   nhom: this-va-prototype
@@ -72,7 +72,7 @@
       url: https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/this
       ghi-chu: "Cùng trang nêu cái giá bộ nhớ của method tự bind và arrow function dạng class field. Trích: «each instance of the class will have its own copy of the method, which increases memory usage.»"
   lien-quan: [js-06, js-13]
-  trang-thai: dang-viet
+  trang-thai: xong
 - id: js-06
   tang: sau
   nhom: this-va-prototype
@@ -86,7 +86,7 @@
       url: https://www.typescriptlang.org/tsconfig/useDefineForClassFields.html
       ghi-chu: "Tài liệu tsconfig nói hành vi runtime của chuẩn khác với cách TypeScript từng biên dịch. Trích: «The latest version of the upcoming specification has a different runtime behavior»"
   lien-quan: [js-05, js-27]
-  trang-thai: dang-viet
+  trang-thai: xong
 - id: js-07
   tang: sau
   nhom: this-va-prototype
@@ -97,7 +97,7 @@
       url: https://developer.chrome.com/blog/smooshgate
       ghi-chu: "Bài của nhóm Chrome về việc Array.prototype.flatten phải đổi tên vì MooTools tự thêm method cùng tên. Trích: «the problematic code is part of the widespread MooTools»"
   lien-quan: [js-05]
-  trang-thai: dang-viet
+  trang-thai: xong
 - id: js-08
   tang: sau
   nhom: async-va-huy
@@ -108,7 +108,7 @@
       url: https://developer.mozilla.org/en-US/docs/Web/API/AbortController
       ghi-chu: "MDN mô tả AbortController dùng để hủy request. Trích: «allows you to abort one or more Web requests as and when desired»"
   lien-quan: [js-10, react-09, ai-01]
-  trang-thai: dang-viet
+  trang-thai: xong
 - id: js-09
   tang: sau
   nhom: async-va-huy
@@ -128,7 +128,7 @@
       url: https://developer.mozilla.org/en-US/docs/Web/API/AbortSignal/any_static
       ghi-chu: "MDN nêu giới hạn khi gộp signal hủy và timeout. Trích: «Aborting the returned signal does not abort the other input signals or cancel their timeouts.»"
   lien-quan: [js-10, js-20]
-  trang-thai: dang-viet
+  trang-thai: xong
 - id: js-10
   tang: sau
   nhom: async-va-huy
@@ -142,7 +142,7 @@
       url: https://developer.mozilla.org/en-US/docs/Web/API/AbortSignal/any_static
       ghi-chu: "Gộp nhiều signal thành một. Trích: «The returned abort signal is aborted when any of the input iterable abort signals are aborted.»"
   lien-quan: [js-08, ai-01]
-  trang-thai: dang-viet
+  trang-thai: xong
 
 # Lô 2: js-11 → js-20
 - id: js-11
