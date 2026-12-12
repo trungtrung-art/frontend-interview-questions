@@ -651,3 +651,110 @@ Backoff:
   en: The wait between two retries, usually growing, so a failing system is not hit with more load
   phat-am: /ˈbækɒf/
   vi-du: "The backoff wait must also listen to the abort signal."
+
+# --- js-12 ---
+Dominator:
+  vi: Đối tượng nằm trên mọi đường đi từ gốc thu gom rác tới một đối tượng khác; Retained size của nó chỉ tính các đối tượng nó chi phối như vậy
+  en: An object that lies on every path from the garbage collection root to another object; its Retained size only counts the objects it dominates this way
+  phat-am: /ˈdɒmɪneɪtər/
+  vi-du: "The context was not the array's dominator because a cache also held the array, so its retained size looked small."
+Garbage collection:
+  vi: Cơ chế engine tự giải phóng bộ nhớ của các đối tượng không còn với tới được từ các gốc (root), thay vì để lập trình viên tự giải phóng
+  en: The engine mechanism that automatically frees memory of objects no longer reachable from the roots, instead of the programmer freeing it by hand
+  phat-am: /ˈɡɑːrbɪdʒ kəˈlɛkʃən/
+  vi-du: "Garbage collection cannot free the array while a live closure's context still points to it."
+Retainer:
+  vi: Đối tượng đang giữ tham chiếu tới một đối tượng khác và vì thế ngăn bộ thu gom rác giải phóng nó; DevTools liệt kê chúng ở mục Retainers của heap snapshot
+  en: An object that holds a reference to another object and therefore keeps the garbage collector from freeing it; DevTools lists them in the Retainers pane of a heap snapshot
+  phat-am: /rɪˈteɪnər/
+  vi-du: "The retainer chain went from the event bus to onTick, then to a system / Context, then to the array."
+Shared context:
+  vi: Đối tượng Context mà V8 tạo một lần khi vào một phạm vi và mọi closure tạo trong phạm vi đó cùng trỏ tới, chứa mọi biến được bất kỳ closure nào trong số đó dùng
+  en: The Context object V8 creates once on entering a scope and that every closure created in that scope points to, holding every variable used by any of those closures
+  phat-am: /ʃɛrd ˈkɒntɛkst/
+  vi-du: "The tick handler never read the array, but the shared context did, so the array stayed alive."
+
+# --- js-14 ---
+LRU:
+  vi: Chính sách loại bỏ mục ít được dùng gần đây nhất khi cache vượt giới hạn
+  en: An eviction policy that removes the least recently used entry when a cache exceeds its limit
+  phat-am: /ˌɛl ɑːr ˈjuː/
+  day-du: Least Recently Used
+  vi-du: "An LRU cache with max 500 keeps only the 500 most recently accessed pages."
+Retained size:
+  vi: Lượng bộ nhớ được giải phóng nếu xóa một object cùng mọi object chỉ còn được nó giữ
+  en: The memory freed by deleting an object together with every object that only it keeps alive
+  phat-am: /rɪˈteɪnd saɪz/
+  vi-du: "The Map's shallow size was tiny but its retained size was almost the whole heap growth."
+TTL:
+  vi: Thời gian một mục được coi là còn hiệu lực trước khi bị xem là hết hạn
+  en: How long an entry is considered valid before it is treated as expired
+  phat-am: /ˌtiː tiː ˈɛl/
+  day-du: Time To Live
+  vi-du: "A TTL keeps data fresh but does not cap memory on its own."
+
+# --- js-15 ---
+Detached DOM node:
+  vi: Node DOM đã bị gỡ khỏi cây tài liệu nhưng vẫn còn code JavaScript tham chiếu, nên chưa được thu gom
+  en: A DOM node that has been removed from the document tree but is still referenced by JavaScript, so it cannot be collected
+  phat-am: /dɪˈtætʃt dɒm noʊd/
+  vi-du: "The heap snapshot listed 800 detached DOM nodes retained by the tooltip map."
+Ephemeron:
+  vi: Kiểu cặp key–value mà GC xử lý đặc biệt, value chỉ sống khi key còn tới được và value không giữ key sống; entry của WeakMap là ephemeron
+  en: A key-value pair the GC treats specially, where the value stays alive only while the key is reachable and the value never keeps the key alive; WeakMap entries are ephemerons
+  phat-am: /ɪˈfɛmərɒn/
+  vi-du: "Because WeakMap entries are ephemerons, a value pointing back to its key does not leak."
+
+# --- js-16 ---
+FinalizationRegistry:
+  vi: Đối tượng cho phép đăng ký một callback dọn dẹp chạy vào lúc nào đó sau khi object đã đăng ký bị thu gom, không bảo đảm thời điểm và không bảo đảm sẽ chạy
+  en: An object that lets you register a cleanup callback to run at some point after a registered object is garbage collected, with no guarantee of when or whether it runs
+  phat-am: /ˌfaɪnəlaɪˈzeɪʃən ˈrɛdʒɪstri/
+  vi-du: "We kept the FinalizationRegistry only to log channels that were never closed."
+WeakRef:
+  vi: Đối tượng giữ tham chiếu yếu tới một object, không ngăn bộ thu gom rác thu hồi object đó; deref() trả object hoặc undefined nếu nó đã bị thu gom
+  en: An object holding a weak reference to another object that does not stop the garbage collector from reclaiming it; deref() returns the object or undefined once it is gone
+  phat-am: /wiːk rɛf/
+  vi-du: "The WeakRef cache hit 10 out of 10 before GC and 0 out of 10 after it."
+
+# --- js-18 ---
+Floating promise:
+  vi: Promise được tạo ra mà không được await, return hay gắn .catch, nên lỗi của nó không ai xử lý
+  en: A promise that is created but not awaited, returned or given a .catch, so nobody handles its errors
+  phat-am: /ˈfloʊtɪŋ ˈprɒmɪs/
+  vi-du: "The lint rule flagged a floating promise where the handler called ghiAudit() without await."
+Graceful shutdown:
+  vi: Tắt có kiểm soát, ngừng nhận việc mới, để việc đang chạy làm xong, ghi log rồi mới thoát
+  en: A controlled shutdown that stops accepting new work, lets in-flight work finish and flushes logs before exiting
+  phat-am: /ˈɡreɪsfəl ˈʃʌtdaʊn/
+  vi-du: "On an unhandled rejection the server does a graceful shutdown and lets the orchestrator restart it."
+Unhandled rejection:
+  vi: Promise bị reject mà không có handler nào bắt lỗi trong vòng một lượt event loop, Node phát sự kiện unhandledRejection và mặc định làm process thoát
+  en: A promise rejected with no handler attached within one event loop turn, which makes Node emit unhandledRejection and by default exit the process
+  phat-am: /ʌnˈhændəld rɪˈdʒɛkʃən/
+  vi-du: "Since Node 15 an unhandled rejection crashes the process unless a hook is installed."
+
+# --- js-19 ---
+CORS:
+  vi: Cơ chế dùng header HTTP để server cho phép trang ở origin khác đọc tài nguyên của mình
+  en: A mechanism that uses HTTP headers to let a server allow pages from another origin to read its resources
+  phat-am: /kɔːrz/
+  day-du: Cross-Origin Resource Sharing
+  vi-du: "Without CORS, the browser mutes errors from the CDN script to Script error."
+Muted error:
+  vi: Lỗi của script khác origin mà trình duyệt ẩn chi tiết, chỉ báo message "Script error." không có file, dòng hay stack
+  en: An error from a cross-origin script whose details the browser hides, reporting only "Script error." with no file, line or stack
+  phat-am: /ˈmjuːtɪd ˈerər/
+  vi-du: "The vendor script was loaded without crossorigin, so every exception it threw arrived as a muted error."
+
+# --- js-20 ---
+AggregateError:
+  vi: Lỗi gói nhiều lỗi vào một, các lỗi con nằm trong thuộc tính errors, ví dụ lỗi mà Promise.any reject khi mọi promise đều reject
+  en: An error that wraps several errors into one, with the inner errors in its errors property, for example what Promise.any rejects with when every promise rejects
+  phat-am: /ˈæɡrɪɡət ˈɛrər/
+  vi-du: "All three CDNs failed, so Promise.any rejected with an AggregateError holding three reasons."
+Error cause:
+  vi: Tham số cause khi tạo Error, dùng để giữ nguyên lỗi gốc khi bắt rồi ném lại một lỗi mới có message rõ hơn
+  en: The cause option of the Error constructor, used to keep the original error when catching and re-throwing a new error with a clearer message
+  phat-am: /ˈɛrər kɔːz/
+  vi-du: "Wrap it with an error cause so the monitoring tool still shows the original HTTP 503."

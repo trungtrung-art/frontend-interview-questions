@@ -3,7 +3,7 @@ id: react-30
 mang: react
 tang: sau
 tags: [react, error-boundary, error-handling, monitoring, create-root]
-lien-quan: [react-16, react-14, react-29]
+lien-quan: [react-16, react-14, react-29, js-19]
 cap-nhat: 2026-12-08
 ---
 
