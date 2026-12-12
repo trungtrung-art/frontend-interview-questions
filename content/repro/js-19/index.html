@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Repro js-19: lỗi nào tới được window</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 1.5rem; }
+  pre { background: #f4f4f4; padding: 1rem; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<h1>Repro js-19: lỗi nào tới được <code>window</code></h1>
+<p>Trang này phải được mở qua <code>node server.mjs</code> (cần một origin thứ hai làm "CDN"). Kết quả hiện bên dưới và trong Console.</p>
+<pre id="ketqua">Đang chạy…</pre>
+<script>
+  const cdn = new URLSearchParams(location.search).get('cdn');
+  const nhatKy = { loiBubble: [], loiCapture: [], unhandled: [], handledMuon: [] };
+
+  // Tầng toàn cục: lưới an toàn cuối cùng.
+  window.addEventListener('error', (e) => {
+    nhatKy.loiBubble.push({
+      message: e.message,
+      filename: e.filename,
+      lineno: e.lineno,
+      colno: e.colno,
+      coError: e.error != null,
+      coStack: !!(e.error && e.error.stack),
+      target: e.target === window ? 'window' : e.target && e.target.tagName,
+    });
+  });
+  // Lỗi tải tài nguyên (img, script…) không nổi bọt, chỉ bắt được ở pha capture.
+  window.addEventListener('error', (e) => {
+    nhatKy.loiCapture.push({ target: e.target === window ? 'window' : e.target && e.target.tagName });
+  }, true);
+  window.addEventListener('unhandledrejection', (e) => {
+    nhatKy.unhandled.push({
+      reason: e.reason && e.reason.message,
+      ten: e.reason && e.reason.name,
+      coStack: !!(e.reason && e.reason.stack),
+    });
+  });
+  window.addEventListener('rejectionhandled', (e) => {
+    nhatKy.handledMuon.push({ reason: e.reason && e.reason.message });
+  });
+
+  const cho = (ms) => new Promise((r) => setTimeout(r, ms));
+  let soLan = 0;
+  function napScriptCdn({ loai, cors, crossorigin }) {
+    return new Promise((resolve) => {
+      const s = document.createElement('script');
+      if (crossorigin) s.crossOrigin = 'anonymous';
+      s.src = `${cdn}/lib.js?loai=${loai}${cors ? '&cors=1' : ''}&n=${++soLan}`;
+      s.onload = () => resolve('load');
+      s.onerror = () => resolve('error');
+      document.head.appendChild(s);
+    });
+  }
+
+  async function chayKichBan(ten, fn, choMs = 200) {
+    nhatKy.loiBubble = [];
+    nhatKy.loiCapture = [];
+    nhatKy.unhandled = [];
+    nhatKy.handledMuon = [];
+    const truocCdn = window.__cdnDaChay || 0;
+    const kq = (await fn()) || {};
+    await cho(choMs);
+    return {
+      ten,
+      ...kq,
+      cdnDaChayThem: (window.__cdnDaChay || 0) - truocCdn,
+      loiBubble: nhatKy.loiBubble,
+      loiCapture: nhatKy.loiCapture,
+      unhandled: nhatKy.unhandled,
+      handledMuon: nhatKy.handledMuon,
+    };
+  }
+
+  async function luuDonHang() {
+    await null;
+    throw new Error('luu don hang that bai');
+  }
+
+  async function chay() {
+    const ketQua = [];
+
+    // 1. Lỗi đồng bộ trong callback của setTimeout, script cùng origin.
+    ketQua.push(await chayKichBan('dong-bo-setTimeout', () => {
+      setTimeout(() => { const d = {}; return d.diem.length; }, 0);
+    }));
+
+    // 2. Hàm async ném lỗi, gọi mà không await, không .catch.
+    ketQua.push(await chayKichBan('async-khong-await', () => { luuDonHang(); }));
+
+    // 3. Bọc try/catch nhưng không await: catch không chạy.
+    ketQua.push(await chayKichBan('try-catch-khong-await', () => {
+      let catchDaChay = false;
+      try { luuDonHang(); } catch { catchDaChay = true; }
+      return { catchDaChay };
+    }));
+
+    // 4. try/catch có await: bắt được, không có sự kiện toàn cục nào.
+    ketQua.push(await chayKichBan('try-catch-co-await', async () => {
+      let catchDaChay = false;
+      try { await luuDonHang(); } catch { catchDaChay = true; }
+      return { catchDaChay };
+    }));
+
+    // 5. Gắn handler muộn: unhandledrejection rồi rejectionhandled.
+    ketQua.push(await chayKichBan('gan-handler-muon', () => {
+      const p = Promise.reject(new Error('gan handler muon'));
+      setTimeout(() => p.catch(() => {}), 100);
+    }, 400));
+
+    // 6. Đã bắt nhưng vẫn muốn báo: reportError đưa lỗi vào cùng listener error.
+    ketQua.push(await chayKichBan('reportError', () => {
+      try { JSON.parse('{hong'); } catch (e) { reportError(e); }
+    }));
+
+    // 7. Script khác origin, không có crossorigin, ném lỗi đồng bộ.
+    ketQua.push(await chayKichBan('cdn-khong-crossorigin-nem', async () => ({
+      suKienScript: await napScriptCdn({ loai: 'nem-dong-bo', cors: false, crossorigin: false }),
+    })));
+
+    // 8. Có crossorigin="anonymous" và server trả Access-Control-Allow-Origin.
+    ketQua.push(await chayKichBan('cdn-crossorigin-cors-nem', async () => ({
+      suKienScript: await napScriptCdn({ loai: 'nem-dong-bo', cors: true, crossorigin: true }),
+    })));
+
+    // 9. Có crossorigin nhưng server KHÔNG trả header: script không chạy.
+    ketQua.push(await chayKichBan('cdn-crossorigin-thieu-header', async () => ({
+      suKienScript: await napScriptCdn({ loai: 'nem-dong-bo', cors: false, crossorigin: true }),
+    })));
+
+    // 10. Script khác origin, không crossorigin, promise bị reject không ai bắt.
+    ketQua.push(await chayKichBan('cdn-khong-crossorigin-reject', async () => ({
+      suKienScript: await napScriptCdn({ loai: 'reject', cors: false, crossorigin: false }),
+    })));
+
+    // 11. Như 10 nhưng có crossorigin và header CORS.
+    ketQua.push(await chayKichBan('cdn-crossorigin-cors-reject', async () => ({
+      suKienScript: await napScriptCdn({ loai: 'reject', cors: true, crossorigin: true }),
+    })));
+
+    // 12. Ảnh 404: sự kiện error không nổi bọt lên window.
+    ketQua.push(await chayKichBan('anh-404', () => new Promise((resolve) => {
+      const img = new Image();
+      img.onerror = () => resolve({ suKienAnh: 'error' });
+      img.onload = () => resolve({ suKienAnh: 'load' });
+      document.body.appendChild(img);
+      img.src = `${cdn}/khong-co.png`;
+    })));
+
+    // 14. import() động tới một chunk đã bị xóa (404): không có phần tử nào để nhận sự kiện error.
+    ketQua.push(await chayKichBan('import-chunk-404', () => {
+      import('/chunk-cu.js?n=' + Date.now()).then(() => {});
+    }));
+
+    // 15, 16. Cache: lần đầu tải no-cors (không có Origin nên không có Access-Control-Allow-Origin),
+    // lần hai cùng URL nhưng có crossorigin. Không có Vary: Origin thì cache trả lại bản cũ.
+    async function napBieuDo(vary) {
+      const tai = (coCrossorigin) => new Promise((resolve) => {
+        const s = document.createElement('script');
+        if (coCrossorigin) s.crossOrigin = 'anonymous';
+        s.src = `${cdn}/bieu-do.js?vary=${vary ? 1 : 0}`;
+        s.onload = () => resolve('load');
+        s.onerror = () => resolve('error');
+        document.head.appendChild(s);
+      });
+      const lan1 = await tai(false);
+      const lan2 = await tai(true);
+      return { lan1, lan2 };
+    }
+    ketQua.push(await chayKichBan('cache-khong-vary', () => napBieuDo(false)));
+    ketQua.push(await chayKichBan('cache-co-vary', () => napBieuDo(true)));
+
+    window.__ketQua = ketQua;
+    document.getElementById('ketqua').textContent = JSON.stringify(ketQua, null, 2);
+    console.log('js-19 ket qua', ketQua);
+  }
+
+  chay();
+</script>
+</body>
+</html>
