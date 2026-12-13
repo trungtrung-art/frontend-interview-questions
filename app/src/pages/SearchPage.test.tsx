@@ -22,6 +22,22 @@ describe('SearchPage', () => {
     expect(screen.getByRole('checkbox', { name: 'Tìm cả trong đáp án' })).toBeChecked();
   });
 
+  it('trang ôn chỉ đưa heading và đoạn đầu vào chỉ mục, không đưa phần còn lại', async () => {
+    window.location.hash = '#/tim?q=throttling';
+    renderWithApp(<Routed />);
+    // "throttling" chỉ nằm trong bảng của trang ôn, không phải đoạn đầu.
+    expect(await screen.findByText('Không có kết quả')).toBeInTheDocument();
+  });
+
+  it('kết quả mục trang ôn: link tới route có ?muc=, kèm mục cha và nhãn "Trang ôn"', async () => {
+    window.location.hash = '#/tim?q=profile';
+    renderWithApp(<Routed />);
+    const link = await screen.findByRole('link', { name: /Đo trước khi sửa\s*:\s*Cốt lõi/ });
+    expect(link).toHaveAttribute('href', '#/on-tap/hieu-nang?muc=cot-loi-1');
+    expect(link.closest('li')).toHaveTextContent('Trang ôn');
+    expect(link.closest('li')).toHaveTextContent('Hiệu năng');
+  });
+
   it('gõ từ khóa thì cập nhật kết quả và URL', async () => {
     window.location.hash = '#/tim';
     const { user } = renderWithApp(<Routed />);

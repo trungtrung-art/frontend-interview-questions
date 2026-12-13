@@ -1,7 +1,16 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 
-const PAGES = ['/#/', '/#/mang/hieu-nang', '/#/cau/fx-01', '/#/tu-vung', '/#/tim?q=kafka', '/#/cai-dat'];
+const PAGES = [
+  '/#/',
+  '/#/mang/hieu-nang',
+  '/#/cau/fx-01',
+  '/#/tu-vung',
+  '/#/tim?q=kafka',
+  '/#/cai-dat',
+  '/#/on-tap',
+  '/#/on-tap/hieu-nang',
+];
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 
 async function viPham(page: Page, exclude?: string): Promise<string[]> {
@@ -53,6 +62,28 @@ for (const scheme of ['light', 'dark'] as const) {
     expect(await viPham(page)).toEqual([]);
   });
 
+  test(`axe (${scheme}): trang ôn trên màn hình 360px, mục lục đang mở, bảng cuộn ngang`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
+    await page.setViewportSize({ width: 360, height: 740 });
+    await page.goto('/#/on-tap/hieu-nang');
+    await expect(page.locator('main h1')).toBeVisible();
+    await page.locator('details > summary').click();
+    await expect(page.getByRole('navigation', { name: 'Mục lục' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Bảng, cuộn ngang để xem hết' })).toBeAttached();
+    await expect(page.locator('.mermaid-svg > svg')).toHaveCount(1);
+    // SVG do mermaid sinh ra có màu theo theme của mermaid, không thuộc CSS của app.
+    expect(await viPham(page, '.mermaid-svg')).toEqual([]);
+  });
+
+  test(`axe (${scheme}): trang ôn ở desktop, đã cuộn tới một mục (mục lục bên đang đánh dấu)`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
+    await page.setViewportSize({ width: 1440, height: 800 });
+    await page.goto('/#/on-tap/hieu-nang?muc=2-do-truoc-khi-sua');
+    await expect(page.locator('aside nav a[aria-current="location"]')).toBeVisible();
+    await expect(page.locator('.mermaid-svg > svg')).toHaveCount(1);
+    expect(await viPham(page, '.mermaid-svg')).toEqual([]);
+  });
+
   test(`axe (${scheme}): băng cảnh báo khi IndexedDB không dùng được`, async ({ page }) => {
     await page.addInitScript(() => {
       IDBFactory.prototype.open = () => {
@@ -83,7 +114,7 @@ for (const [scheme, giaoDien, giaTri] of [
   ['light', 'Tối', 'toi'],
   ['dark', 'Sáng', 'sang'],
 ] as const) {
-  test(`axe (data-theme=${giaTri}, hệ thống ${scheme}): 6 trang`, async ({ page }) => {
+  test(`axe (data-theme=${giaTri}, hệ thống ${scheme}): ${PAGES.length} trang`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
     await page.goto('/#/cai-dat');
     await page.getByRole('radio', { name: giaoDien }).check();

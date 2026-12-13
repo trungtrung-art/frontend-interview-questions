@@ -1,3 +1,4 @@
+import { ArrowRight, BookOpenText } from 'lucide-react';
 import type { Tang } from '../../../shared/content-types';
 import { navigate, toHash, type Route } from '../lib/router';
 import { TANG_LIST, TRANG_THAI_LIST, trangThai, type TrangThai } from '../lib/status';
@@ -5,6 +6,7 @@ import { useContent } from '../state/content';
 import { useProgress } from '../state/progress';
 import { useI18n } from '../state/use-i18n';
 import { AreaIcon } from '../ui/AreaIcon';
+import { ButtonLink } from '../ui/Button';
 import { Card } from '../ui/Card';
 import { Chip } from '../ui/Chip';
 import { cn } from '../ui/cn';
@@ -13,7 +15,7 @@ import { PillGroup } from '../ui/PillGroup';
 
 /** Route #/mang/:mang?tang=&trangThai= — danh sách câu của một mảng, bộ lọc nằm trên URL. */
 export function AreaPage({ route }: { route: Extract<Route, { name: 'mang' }> }) {
-  const { areaById, questions } = useContent();
+  const { areaById, questions, onTapByMang } = useContent();
   const { tienDo, homNay } = useProgress();
   const { lang, tr } = useI18n();
   const area = areaById.get(route.mang);
@@ -47,6 +49,19 @@ export function AreaPage({ route }: { route: Extract<Route, { name: 'mang' }> })
         </span>
         {area[lang]}
       </h1>
+      {onTapByMang.has(area.id) && (
+        <Card className="flex flex-wrap items-center gap-x-4 gap-y-3 border-l-4 border-l-thuong-hieu p-4">
+          <BookOpenText aria-hidden="true" className="size-6 shrink-0 text-thuong-hieu" />
+          <div className="min-w-0 flex-1">
+            <p className="font-extrabold">{tr('onTap.tieuDe')}</p>
+            <p className="text-sm text-chu-phu">{tr('onTap.theMang')}</p>
+          </div>
+          <ButtonLink bienThe="primary" href={toHash({ name: 'on-tap', mang: area.id })}>
+            {tr('onTap.mo')}
+            <ArrowRight aria-hidden="true" className="size-4" />
+          </ButtonLink>
+        </Card>
+      )}
       <Card className="flex flex-wrap gap-x-8 gap-y-4 p-4">
         <PillGroup<Tang | ''>
           legend={tr('mang.locTang')}

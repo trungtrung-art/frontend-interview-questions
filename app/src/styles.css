@@ -124,6 +124,53 @@
     font-weight: 800;
   }
 
+  /* Trang ôn (#/on-tap/:mang): bài đọc dài, dòng không quá ~72 ký tự. */
+  .on-tap {
+    max-width: 72ch;
+    font-size: 1.0625rem;
+  }
+  .on-tap > h2 {
+    margin-top: 2.5em;
+    border-top: 1px solid var(--color-vien);
+    padding-top: 1.25em;
+  }
+  .on-tap > h2:first-child {
+    margin-top: 0;
+    border-top: 0;
+    padding-top: 0;
+  }
+  .on-tap > h3 {
+    margin-top: 1.75em;
+  }
+  .on-tap > :is(h2, h3) + * {
+    margin-top: 0.6em;
+  }
+  /* Cuộn tới mục: chừa chỗ cho thanh trên đang dính (trên mobile thanh trên cao gấp đôi). */
+  .on-tap :is(h2, h3) {
+    scroll-margin-top: 5rem;
+  }
+  @media (max-width: 47.999rem) {
+    .on-tap :is(h2, h3) {
+      scroll-margin-top: 10rem;
+    }
+  }
+  /* Heading nhận focus do app cuộn tới (tabindex=-1): vạch nhấn bên trái thay cho khung viền dày. */
+  .on-tap :is(h2, h3)[tabindex='-1']:focus-visible {
+    outline: none;
+    box-shadow: inset 4px 0 0 var(--color-thuong-hieu);
+    padding-left: 0.6em;
+  }
+  .bang-cuon {
+    overflow-x: auto;
+    border-radius: var(--radius-md);
+  }
+  /* Bảng từ 3 cột trở lên: giữ cột đủ rộng để đọc, phần dư cuộn ngang thay vì bóp chữ. */
+  @media (max-width: 47.999rem) {
+    .bang-cuon table:has(th:nth-child(3)) :is(th, td):not(:first-child) {
+      min-width: 10rem;
+    }
+  }
+
   abbr.term {
     cursor: help;
     text-decoration-line: underline;

@@ -15,6 +15,8 @@ const AreaPage = lazy(() => import('./pages/AreaPage').then((m) => ({ default: m
 const QuestionPage = lazy(() => import('./pages/QuestionPage').then((m) => ({ default: m.QuestionPage })));
 const GlossaryPage = lazy(() => import('./pages/GlossaryPage').then((m) => ({ default: m.GlossaryPage })));
 const SearchPage = lazy(() => import('./pages/SearchPage').then((m) => ({ default: m.SearchPage })));
+const OnTapListPage = lazy(() => import('./pages/OnTapListPage').then((m) => ({ default: m.OnTapListPage })));
+const OnTapPage = lazy(() => import('./pages/OnTapPage').then((m) => ({ default: m.OnTapPage })));
 const SettingsPage = lazy(() => import('./pages/SettingsPage').then((m) => ({ default: m.SettingsPage })));
 
 function NotFound() {
@@ -39,6 +41,10 @@ function Page({ route }: { route: Route }) {
       return <AreaPage route={route} />;
     case 'cau':
       return <QuestionPage key={route.id} id={route.id} />;
+    case 'on-tap-ds':
+      return <OnTapListPage />;
+    case 'on-tap':
+      return <OnTapPage mang={route.mang} muc={route.muc} />;
     case 'tu-vung':
       return <GlossaryPage key={String(route.flashcard)} flashcard={route.flashcard} />;
     case 'tim':
@@ -54,14 +60,20 @@ function textOf(html: string): string {
   return new DOMParser().parseFromString(html, 'text/html').body.textContent ?? '';
 }
 
-/** Trang nào thì focus chuyển lại: đổi bộ lọc hay ô tìm (cùng trang) không tính. */
+/** Trang nào thì focus chuyển lại: đổi bộ lọc, ô tìm hay mục trong trang ôn (cùng trang) không tính. */
 function pageKey(r: Route): string {
-  return r.name === 'mang' ? `mang:${r.mang}` : r.name === 'cau' ? `cau:${r.id}` : r.name;
+  return r.name === 'mang'
+    ? `mang:${r.mang}`
+    : r.name === 'cau'
+      ? `cau:${r.id}`
+      : r.name === 'on-tap'
+        ? `on-tap:${r.mang}`
+        : r.name;
 }
 
 function Shell() {
   const route = useRoute();
-  const { areaById, questionById } = useContent();
+  const { areaById, questionById, onTapByMang } = useContent();
   const { lang } = useI18n();
   const { persistent } = useProgress();
   const { tr } = useI18n();
@@ -70,6 +82,8 @@ function Shell() {
   const menuRef = useRef<HTMLButtonElement>(null);
   const truocRef = useRef<string | null>(null);
   const key = pageKey(route);
+  const routeRef = useRef(route);
+  routeRef.current = route;
 
   useEffect(() => setMenuOpen(false), [route]);
 
@@ -93,13 +107,19 @@ function Shell() {
           ? questionById.has(route.id)
             ? textOf(questionById.get(route.id)![lang].tieuDe)
             : tr('cau.khongThay')
-          : route.name === 'tu-vung'
-            ? tr('tuVung.tieuDe')
-            : route.name === 'tim'
-              ? tr('tim.tieuDe')
-              : route.name === 'cai-dat'
-                ? tr('caiDat.tieuDe')
-                : tr('chung.khongThay');
+          : route.name === 'on-tap-ds'
+            ? tr('onTap.tieuDe')
+            : route.name === 'on-tap'
+              ? onTapByMang.has(route.mang)
+                ? textOf(onTapByMang.get(route.mang)!.tieuDe)
+                : tr('onTap.khongThay')
+              : route.name === 'tu-vung'
+                ? tr('tuVung.tieuDe')
+                : route.name === 'tim'
+                  ? tr('tim.tieuDe')
+                  : route.name === 'cai-dat'
+                    ? tr('caiDat.tieuDe')
+                    : tr('chung.khongThay');
   useEffect(() => {
     document.title = `${tenTrang} · ${tr('app.ten')}`;
   }, [tenTrang, tr]);
@@ -110,6 +130,9 @@ function Shell() {
     truocRef.current = key;
     const main = mainRef.current;
     if (truoc === null || truoc === key || !main) return;
+    // Mở trang ôn tại một mục: trang tự cuộn và đưa focus tới mục đó.
+    const r = routeRef.current;
+    if (r.name === 'on-tap' && r.muc) return;
     const thu = () => {
       const h1 = main.querySelector('h1');
       if (!h1) return false;
@@ -150,7 +173,8 @@ function Shell() {
       <div className="mx-auto grid max-w-7xl md:grid-cols-[17rem_minmax(0,1fr)]">
         <Sidebar open={menuOpen} onNavigate={() => setMenuOpen(false)} />
         <main ref={mainRef} tabIndex={-1} className="min-w-0 px-4 pt-6 pb-28 focus:outline-none md:px-8">
-          <div className="mx-auto max-w-3xl">
+          {/* Trang ôn rộng hơn để có cột mục lục bên phải; chính bài đọc vẫn giới hạn bề rộng dòng. */}
+          <div className={route.name === 'on-tap' ? 'mx-auto max-w-6xl' : 'mx-auto max-w-3xl'}>
             <PageErrorBoundary key={key}>
               <Suspense fallback={<p role="status">{tr('chung.dangTai')}</p>}>
                 <Page route={route} />

@@ -74,3 +74,36 @@ export const SECTIONS_DE_BAI: readonly SectionKey[] = ['tinh-huong', 'cau-hoi'];
 export function laDeBai(key: SectionKey): boolean {
   return SECTIONS_DE_BAI.includes(key);
 }
+
+/** Một mục trong mục lục trang ôn (heading ## hoặc ###). */
+export interface MucOnTap {
+  cap: 2 | 3;
+  /** id ổn định (ASCII) của heading, cũng là `?muc=` trên route. */
+  id: string;
+  /** HTML inline (đã render), có thể chứa <code>. */
+  tieuDe: string;
+}
+
+/** Chỉ mục của một trang ôn `on-tap/<mang>.md` (on-tap.json). HTML nằm riêng ở on-tap/<mang>.json. */
+export interface OnTapOut {
+  mang: string;
+  /** HTML inline của heading #, hoặc tên mảng nếu file không có #. */
+  tieuDe: string;
+  mucLuc: MucOnTap[];
+}
+
+/** Nội dung một trang ôn (on-tap/<mang>.json), nạp lười khi mở trang. */
+export interface OnTapNoiDungOut {
+  mang: string;
+  html: string;
+}
+
+/** id của một mục trang ôn trong chỉ mục tìm kiếm; không trùng dạng id câu hỏi. */
+export function idTimOnTap(mang: string, muc: string): string {
+  return `on-tap/${mang}#${muc}`;
+}
+
+export function tachIdTimOnTap(id: string): { mang: string; muc: string } | undefined {
+  const m = /^on-tap\/([^#]+)#(.+)$/.exec(id);
+  return m ? { mang: m[1], muc: m[2] } : undefined;
+}

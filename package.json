@@ -7,7 +7,7 @@
   },
   "scripts": {
     "content": "tsx scripts/content/cli.ts",
-    "content:fixture": "tsx scripts/content/cli.ts --content app/e2e/fixtures/content --out generated/fixture-data",
+    "content:fixture": "tsx scripts/content/cli.ts --content app/e2e/fixtures/content --out generated/fixture-data --on-tap app/e2e/fixtures/content/on-tap",
     "kiem-cau": "tsx scripts/content/kiem-cau-cli.ts",
     "gop-tu-vung": "tsx scripts/content/gop-tu-vung-cli.ts",
     "d2": "tsx scripts/d2/cli.ts",
