@@ -976,3 +976,117 @@ Type instantiation:
   en: One instance of the compiler substituting concrete types for type parameters to create a new type, counted on the Instantiations line of --extendedDiagnostics
   phat-am: /taɪp ˌɪnstænʃiˈeɪʃən/
   vi-du: "Doubling the routes multiplied type instantiations by 3.55."
+
+# --- js-11 ---
+Detached DOM:
+  vi: Node DOM đã bị gỡ khỏi cây DOM của trang nhưng vẫn còn code JavaScript tham chiếu tới, nên chưa được thu hồi bộ nhớ
+  en: A DOM node that has been removed from the page's DOM tree but is still referenced by JavaScript, so it cannot be garbage collected
+  phat-am: /dɪˈtætʃt diː oʊ ɛm/
+  vi-du: "The heap snapshot showed 20 detached DOM trees, one for every panel the user had closed."
+GC root:
+  vi: Điểm xuất phát mà bộ thu gom rác lần theo để xác định object nào còn tới được, ví dụ object toàn cục window
+  en: A starting point the garbage collector traces from to decide which objects are still reachable, such as the global window object
+  phat-am: /dʒiː siː ruːt/
+  day-du: Garbage collection root
+  vi-du: "Anything with no path back to a GC root is collected on the next cycle."
+
+# --- js-17 ---
+Bootstrap:
+  vi: Cách ước lượng khoảng tin cậy bằng cách rút lại ngẫu nhiên có hoàn lại từ chính dữ liệu đã có rồi tính lại thống kê nhiều lần
+  en: A way to estimate a confidence interval by resampling the observed data with replacement and recomputing the statistic many times
+  phat-am: /ˈbuːtstræp/
+  vi-du: "We bootstrap by session, not by sample, because samples from one session are correlated."
+COEP:
+  day-du: Cross-Origin-Embedder-Policy
+  vi: Header HTTP buộc tài nguyên khác origin tải ở chế độ no-cors phải cho phép bằng CORP, hoặc được tải không kèm cookie khi dùng giá trị credentialless
+  en: An HTTP header that requires cross-origin no-cors resources to opt in with CORP, or, with the credentialless value, loads them without cookies
+  phat-am: /ˈkoʊ.ɛp/
+  vi-du: "COEP require-corp blocked the CDN image until the CDN added a CORP header."
+COOP:
+  day-du: Cross-Origin-Opener-Policy
+  vi: Header HTTP quyết định trang mới mở bằng window.open hay điều hướng có nằm chung nhóm ngữ cảnh duyệt với trang mở nó không, giá trị same-origin cắt quan hệ opener với trang khác origin
+  en: An HTTP header that decides whether a document opened by window.open or navigation shares a browsing context group with its opener; same-origin severs the opener link to cross-origin documents
+  phat-am: /kuːp/
+  vi-du: "After we set COOP to same-origin, the payment popup could no longer post back to window.opener."
+Cross-origin isolation:
+  vi: Trạng thái của trang khi được trả về cùng header COOP và COEP phù hợp, nhờ đó trình duyệt cho dùng một số API nhạy cảm như measureUserAgentSpecificMemory hay SharedArrayBuffer
+  en: The state a page enters when it is served with suitable COOP and COEP headers, which lets the browser expose sensitive APIs such as measureUserAgentSpecificMemory or SharedArrayBuffer
+  phat-am: /krɔːs ˈɔːrɪdʒɪn ˌaɪsəˈleɪʃən/
+  vi-du: "Without cross-origin isolation the memory API was simply missing from the page."
+Poisson process:
+  vi: Cách lấy mẫu mà khoảng cách giữa hai lần đo là ngẫu nhiên theo phân phối mũ, nên mọi thời điểm đều có khả năng được đo như nhau
+  en: A sampling scheme where the gap between measurements is random and exponentially distributed, so every point in time is equally likely to be sampled
+  phat-am: /pwɑːˈsoʊn ˈprɑːsɛs/
+  vi-du: "Sampling memory on a Poisson process stopped us from always missing the five-minute polling spike."
+Reporting API:
+  vi: Cơ chế của trình duyệt gửi báo cáo (vi phạm chính sách, API deprecated, crash…) về endpoint do trang khai báo bằng header Reporting-Endpoints
+  en: The browser mechanism that sends reports (policy violations, deprecations, crashes…) to endpoints the page declares with the Reporting-Endpoints header
+  phat-am: /rɪˈpɔːrtɪŋ ˌeɪ.piːˈaɪ/
+  vi-du: "The Reporting API told us which releases ended in out-of-memory crashes."
+
+# --- react-03 ---
+Reconciliation:
+  vi: Quá trình React so cây element mới với cây cũ theo type, vị trí và key để quyết định giữ, cập nhật hay gỡ rồi mount lại component
+  en: The process where React compares the new element tree with the previous one by type, position and key to decide whether to keep, update or unmount and remount each component
+  phat-am: /ˌrɛkənˌsɪliˈeɪʃən/
+  vi-du: "A component declared inside its parent is a new type on every render, so reconciliation remounts it."
+
+# --- react-04 ---
+Memoization:
+  vi: Kỹ thuật ghi nhớ kết quả của lần trước để dùng lại khi đầu vào không đổi, trong React là memo, useMemo, useCallback
+  en: Caching a previous result and reusing it while the inputs stay the same, in React via memo, useMemo and useCallback
+  phat-am: /ˌmɛməraɪˈzeɪʃən/
+  vi-du: "A single prop that is always new breaks memoization for the whole component."
+Profiling build:
+  day-du: React profiling build
+  vi: Bản build production của React có bật đo thời gian render, dùng react-dom/profiling thay cho react-dom/client
+  en: A production build of React with render timing enabled, used via react-dom/profiling instead of react-dom/client
+  phat-am: /ˈproʊfaɪlɪŋ bɪld/
+  vi-du: "Profiler onRender is never called in production unless you switch to the profiling build."
+Shallow comparison:
+  vi: Phép so chỉ xét từng prop có cùng tham chiếu với giá trị cũ hay không, không so nội dung bên trong
+  en: A comparison that only checks whether each prop is the same reference as before, without comparing contents
+  phat-am: /ˈʃæloʊ kəmˈpærɪsən/
+  vi-du: "Because memo uses a shallow comparison, a new style object counts as a change."
+
+# --- react-10 ---
+Idempotent:
+  vi: Gửi một request nhiều lần có cùng tác động lên server như gửi một lần
+  en: Sending a request several times has the same intended effect on the server as sending it once
+  phat-am: /ˌaɪdɛmˈpoʊtənt/
+  vi-du: "POST is not guaranteed to be idempotent, so a retry can deduct points twice."
+
+# --- react-20 ---
+CSRF:
+  day-du: Cross-Site Request Forgery
+  vi: Tấn công dụ trình duyệt của người đã đăng nhập gửi request tới một site khác, kèm cookie của họ, mà họ không chủ ý
+  en: An attack that tricks a logged-in user's browser into sending a request to another site, with their cookies attached, without their intent
+  phat-am: /ˌsiː ɛs ɑːr ˈɛf/
+  vi-du: "The permission check passed because the CSRF request carried the admin's own cookie."
+CVE:
+  day-du: Common Vulnerabilities and Exposures
+  vi: Mã định danh công khai của một lỗ hổng bảo mật đã công bố, ví dụ CVE-2025-55182
+  en: A public identifier for a disclosed security vulnerability, for example CVE-2025-55182
+  phat-am: /ˌsiː viː ˈiː/
+  vi-du: "We mapped the CVE to the exact package versions in our lockfile before upgrading."
+Data Access Layer:
+  vi: Module chỉ chạy trên server, gom việc đọc ghi dữ liệu cùng kiểm tra xác thực và phân quyền vào một chỗ
+  en: A server-only module that keeps data reads and writes together with authentication and authorization checks in one place
+  phat-am: /ˈdeɪtə ˈækses ˈleɪər/
+  vi-du: "The Server Function stays thin and calls the Data Access Layer, which checks permissions."
+IDOR:
+  day-du: Insecure Direct Object Reference
+  vi: Lỗ hổng khi server làm theo id đối tượng do client gửi mà không kiểm người gọi có quyền trên đúng đối tượng đó
+  en: A flaw where the server acts on an object id sent by the client without checking that the caller may access that object
+  phat-am: /ˈaɪ dɔːr/
+  vi-du: "Any logged-in user could delete someone else's post by changing the id, a classic IDOR."
+Lockfile:
+  vi: File ghi đúng phiên bản đã cài của mọi gói, kể cả gói bắc cầu, ví dụ package-lock.json
+  en: A file that records the exact installed version of every package, including transitive ones, such as package-lock.json
+  phat-am: /ˈlɒkfaɪl/
+  vi-du: "The lockfile still had a nested copy of the vulnerable package."
+Server Function:
+  vi: Hàm async đánh dấu 'use server', chạy trên server nhưng client gọi được qua một request mạng
+  en: An async function marked with 'use server' that runs on the server and that client code can call over the network
+  phat-am: /ˈsɜːrvər ˈfʌŋkʃən/
+  vi-du: "Every exported Server Function is a public endpoint, so it must check who is calling."

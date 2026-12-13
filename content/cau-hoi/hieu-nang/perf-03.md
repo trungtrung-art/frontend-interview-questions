@@ -3,7 +3,7 @@ id: perf-03
 mang: hieu-nang
 tang: sau
 tags: [inp, react, debounce, virtualization, devtools]
-lien-quan: [react-12]
+lien-quan: [react-12, js-01, react-04]
 cap-nhat: 2026-11-27
 ---
 

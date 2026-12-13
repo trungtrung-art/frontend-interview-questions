@@ -3,7 +3,7 @@ id: react-24
 mang: react
 tang: sau
 tags: [react, use-action-state, use-form-status, double-submit, idempotency]
-lien-quan: [react-14, react-25]
+lien-quan: [react-14, react-25, react-10, react-20]
 cap-nhat: 2026-12-08
 ---
 

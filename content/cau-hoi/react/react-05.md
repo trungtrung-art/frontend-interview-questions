@@ -3,7 +3,7 @@ id: react-05
 mang: react
 tang: sau
 tags: [react, react-compiler, use-memo, memoization, rules-of-react]
-lien-quan: []
+lien-quan: [react-04, react-07]
 cap-nhat: 2026-12-04
 ---
 

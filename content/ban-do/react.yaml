@@ -46,7 +46,7 @@
       url: https://react.dev/reference/react/Profiler
       ghi-chu: "Tham số phase của onRender phân biệt mount với cập nhật, đủ để xác nhận cây con bị mount lại. Trích: «This lets you know whether the tree has just been mounted for the first time or re-rendered due to a change in props, state, or Hooks.»"
   lien-quan: [react-01]
-  trang-thai: dang-viet
+  trang-thai: xong
 - id: react-04
   tang: sau
   nhom: render-va-memo
@@ -60,7 +60,7 @@
       url: https://react.dev/reference/react/Profiler
       ghi-chu: "Muốn đo trên production phải dùng bản build có profiling. Trích: «it is disabled in the production build by default.»"
   lien-quan: [react-05, react-20, perf-03]
-  trang-thai: dang-viet
+  trang-thai: xong
 - id: react-05
   tang: sau
   nhom: render-va-memo
@@ -99,7 +99,7 @@
       url: https://react.dev/learn/removing-effect-dependencies
       ghi-chu: "react.dev có Deep Dive vì sao tắt linter dependency nguy hiểm. Trích: «Suppressing the linter leads to very unintuitive bugs that are hard to find and fix.»"
   lien-quan: [react-06, react-08]
-  trang-thai: dang-viet
+  trang-thai: xong
 - id: react-08
   tang: sau
   nhom: hooks-va-stale-closure
@@ -135,7 +135,7 @@
       url: https://react.dev/learn/synchronizing-with-effects
       ghi-chu: "Mục Not an Effect: Buying a product nói thao tác mua không thuộc effect, mục Sending analytics gợi ý nơi khác để gửi analytics. Trích: «However, this is also why you shouldn’t put this logic in an Effect.» và «You may also send analytics from the route change event handlers instead of Effects.»"
   lien-quan: [react-09, react-24]
-  trang-thai: dang-viet
+  trang-thai: xong
 
 # Lô 2: react-11 → react-20
 - id: react-11
@@ -256,7 +256,7 @@
       url: https://react.dev/blog/2025/12/03/critical-security-vulnerability-in-react-server-components
       ghi-chu: "Thông báo bảo mật của nhóm React ngày 2025-12-03 về lỗ hổng ở endpoint Server Function. Trích: «There is an unauthenticated remote code execution vulnerability in React Server Components.»"
   lien-quan: [react-19, react-24]
-  trang-thai: dang-viet
+  trang-thai: xong
 
 # Lô 3: react-21 → react-30
 - id: react-21

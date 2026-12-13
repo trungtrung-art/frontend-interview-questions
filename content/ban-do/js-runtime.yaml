@@ -16,7 +16,7 @@
       url: https://web.dev/articles/optimize-long-tasks
       ghi-chu: "web.dev định nghĩa long task và giới thiệu scheduler.yield để nhường main thread. Trích: «Any task that takes longer than 50 milliseconds is a long task.»"
   lien-quan: [js-02, perf-03]
-  trang-thai: dang-viet
+  trang-thai: xong
 - id: js-02
   tang: sau
   nhom: event-loop-va-microtask
@@ -155,7 +155,7 @@
       url: https://developer.chrome.com/docs/devtools/memory-problems
       ghi-chu: "Tài liệu Chrome DevTools nêu detached DOM là nguyên nhân rò rỉ phổ biến. Trích: «Detached DOM nodes are a common cause of memory leaks.»"
   lien-quan: [js-12, js-13, js-17]
-  trang-thai: dang-viet
+  trang-thai: xong
 - id: js-12
   tang: sau
   nhom: closure-va-ro-ri-bo-nho
@@ -233,7 +233,7 @@
       url: https://web.dev/articles/monitor-total-page-memory-usage
       ghi-chu: "Cùng trang, điều kiện để dùng API. Trích: «It relies on cross-origin isolation»"
   lien-quan: [js-11]
-  trang-thai: dang-viet
+  trang-thai: xong
 - id: js-18
   tang: sau
   nhom: xu-ly-loi
