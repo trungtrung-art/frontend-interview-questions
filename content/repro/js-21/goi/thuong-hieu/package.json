@@ -1,0 +1,11 @@
+{
+  "name": "thu-vien-thuong-hieu",
+  "version": "1.0.0",
+  "private": true,
+  "exports": {
+    ".": {
+      "import": "./esm/index.mjs",
+      "require": "./cjs/index.cjs"
+    }
+  }
+}

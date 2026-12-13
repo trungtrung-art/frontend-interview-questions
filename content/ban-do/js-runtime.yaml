@@ -294,7 +294,7 @@
       url: https://nodejs.org/api/modules.html
       ghi-chu: "Mục Loading ECMAScript modules using require() ghi trong lịch sử phiên bản v25.4.0. Trích: «This feature is no longer experimental.»"
   lien-quan: [js-22, js-24]
-  trang-thai: dang-viet
+  trang-thai: xong
 - id: js-22
   tang: sau
   nhom: module-esm
@@ -305,7 +305,7 @@
       url: https://webpack.js.org/guides/tree-shaking/
       ghi-chu: "Tài liệu webpack giải thích tree shaking và có mục Common Pitfalls with Side Effects. Trích: «It relies on the static structure of ES2015 module syntax»"
   lien-quan: [js-21, js-23]
-  trang-thai: dang-viet
+  trang-thai: xong
 - id: js-23
   tang: sau
   nhom: module-esm
@@ -316,7 +316,7 @@
       url: https://vite.dev/guide/build
       ghi-chu: "Mục Load Error Handling của Vite nói đúng nguyên nhân. Trích: «When a new deployment occurs, the hosting service may delete the assets from previous deployments.»"
   lien-quan: [js-22]
-  trang-thai: dang-viet
+  trang-thai: xong
 - id: js-24
   tang: sau
   nhom: module-esm
@@ -327,7 +327,7 @@
       url: https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Statements/import
       ghi-chu: "MDN mô tả binding có thể chưa khởi tạo khi import vòng. Trích: «With cyclic imports, an imported module may not have finished evaluating, so an imported binding may still be uninitialized.»"
   lien-quan: [js-21]
-  trang-thai: dang-viet
+  trang-thai: xong
 - id: js-25
   tang: sau
   nhom: typescript-nang-cao
@@ -341,7 +341,7 @@
       url: https://zod.dev/v4
       ghi-chu: "Ghi chú phát hành Zod 4 coi kích thước bundle là tiêu chí chọn biến thể thư viện schema. Trích: «with uncommonly strict bundle size constraints should consider Zod Mini.»"
   lien-quan: [js-26]
-  trang-thai: dang-viet
+  trang-thai: xong
 - id: js-26
   tang: sau
   nhom: typescript-nang-cao
@@ -355,7 +355,7 @@
       url: https://www.typescriptlang.org/docs/handbook/2/narrowing.html
       ghi-chu: "Cùng trang định nghĩa discriminated union dựa trên trường chung kiểu literal, chính là trường status khi chuyển đổi. Trích: «When every type in a union contains a common property with literal types, TypeScript considers that to be a discriminated union»"
   lien-quan: [js-25]
-  trang-thai: dang-viet
+  trang-thai: xong
 - id: js-27
   tang: sau
   nhom: typescript-nang-cao
@@ -369,7 +369,7 @@
       url: https://www.typescriptlang.org/tsconfig/noUncheckedIndexedAccess.html
       ghi-chu: "Cờ siết truy cập theo index. Trích: «Turning on noUncheckedIndexedAccess will add undefined to any un-declared field in the type.»"
   lien-quan: [js-25, js-06]
-  trang-thai: dang-viet
+  trang-thai: xong
 - id: js-28
   tang: sau
   nhom: typescript-nang-cao
@@ -383,7 +383,7 @@
       url: https://www.typescriptlang.org/docs/handbook/release-notes/typescript-4-9.html
       ghi-chu: "Cùng trang nêu cái giá của chú thích kiểu: bắt được lỗi gõ sai nhưng mất thông tin kiểu. Trích: «but we’d lose the information about each property»"
   lien-quan: [js-29]
-  trang-thai: dang-viet
+  trang-thai: xong
 - id: js-29
   tang: sau
   nhom: generic
@@ -394,7 +394,7 @@
       url: https://www.typescriptlang.org/docs/handbook/release-notes/typescript-5-4.html
       ghi-chu: "Ghi chú phát hành 5.4 giới thiệu NoInfer cho đúng vấn đề này. Trích: «gives a signal to TypeScript not to dig in and match against the inner types»"
   lien-quan: [js-28, js-30]
-  trang-thai: dang-viet
+  trang-thai: xong
 - id: js-30
   tang: sau
   nhom: generic
@@ -408,4 +408,4 @@
       url: https://github.com/microsoft/TypeScript/wiki/Performance
       ghi-chu: "Cùng trang có mục Preferring Interfaces Over Intersections. Trích: «Preferring Interfaces Over Intersections»"
   lien-quan: [js-29]
-  trang-thai: dang-viet
+  trang-thai: xong

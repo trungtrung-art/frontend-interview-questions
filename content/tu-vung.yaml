@@ -758,3 +758,221 @@ Error cause:
   en: The cause option of the Error constructor, used to keep the original error when catching and re-throwing a new error with a clearer message
   phat-am: /ˈɛrər kɔːz/
   vi-du: "Wrap it with an error cause so the monitoring tool still shows the original HTTP 503."
+
+# --- js-21 ---
+Dual package hazard:
+  vi: Lỗi khi một gói phát hành cả bản ESM lẫn CommonJS và cả hai bản cùng được nạp trong một tiến trình, nên có hai class, hai state tách rời
+  en: The bug class where a package ships both ESM and CommonJS copies and both get loaded in one process, giving two separate classes and two separate states
+  phat-am: /ˈduːəl ˈpækɪdʒ ˈhæzərd/
+  vi-du: "The app imported the ESM copy while a plugin required the CommonJS copy, a classic dual package hazard."
+Module namespace object:
+  vi: Object do import * hoặc import() trả về, chứa mọi export của một ES module dưới dạng thuộc tính chỉ đọc, export default nằm ở thuộc tính default
+  en: The object returned by import * or import() that exposes every export of an ES module as read-only properties, with the default export under default
+  phat-am: /ˈmɒdʒuːl ˈneɪmspeɪs ˈɒbdʒɪkt/
+  vi-du: "require() of an ES module returns its module namespace object, so the default export is under .default."
+Top-level await:
+  vi: Dùng await ngay ở cấp cao nhất của một ES module, ngoài mọi hàm async, khiến việc đánh giá module trở thành bất đồng bộ
+  en: Using await at the top level of an ES module, outside any async function, which makes evaluating the module asynchronous
+  phat-am: /ˌtɒp ˈlevəl əˈweɪt/
+  vi-du: "A package with top-level await cannot be loaded by require() and throws ERR_REQUIRE_ASYNC_MODULE."
+
+# --- js-22 ---
+Barrel file:
+  vi: File index gom và re-export các module của một thư mục hay thư viện để chỗ dùng chỉ cần import từ một đường dẫn
+  en: An index file that re-exports a folder's or library's modules so consumers import everything from one path
+  phat-am: /ˈbærəl faɪl/
+  vi-du: "The barrel file also imported a polyfill, so marking it side-effect-free broke the app."
+Bundle analyzer:
+  vi: Công cụ đọc kết quả build và cho thấy module nào nằm trong từng chunk và chiếm bao nhiêu dung lượng
+  en: A tool that reads the build output and shows which modules are in each chunk and how much space they take
+  phat-am: /ˈbʌndəl ˈænəlaɪzər/
+  vi-du: "The bundle analyzer showed the whole utility library inside the checkout chunk."
+Pure annotation:
+  vi: Chú thích /* @__PURE__ */ đặt trước một lời gọi hàm để báo bundler và minifier rằng bỏ lời gọi đó đi cũng an toàn nếu kết quả không được dùng
+  en: The /* @__PURE__ */ comment placed before a call to tell bundlers and minifiers the call can be dropped if its result is unused
+  phat-am: /pjʊər ˌænəˈteɪʃən/
+  vi-du: "Adding a pure annotation to buildPalette() let the bundler drop the chart module."
+Side effect:
+  vi: Việc một module làm khi được import ngoài việc cung cấp export, ví dụ sửa object toàn cục hay đăng ký gì đó
+  en: Something a module does when imported other than providing exports, such as patching globals or registering something
+  phat-am: /saɪd ɪˈfɛkt/
+  vi-du: "The polyfill has a side effect on Number.prototype, so it must be listed in sideEffects."
+Tree shaking:
+  vi: Bước bundler loại bỏ code không được dùng tới, dựa vào phân tích tĩnh các lệnh import và export
+  en: A bundler step that removes unused code by statically analyzing import and export statements
+  phat-am: /triː ˈʃeɪkɪŋ/
+  vi-du: "Tree shaking dropped the date helpers but kept the chart module because of a top-level call."
+
+# --- js-23 ---
+Cache busting:
+  vi: Đặt phiên bản hoặc hash nội dung vào URL của tài nguyên tĩnh và không bao giờ sửa file tại chỗ, bản mới thì có URL mới, nhờ vậy cache được rất lâu
+  en: Putting a version or content hash in a static resource's URL and never modifying it in place, so a new version gets a new URL and files can be cached for a long time
+  phat-am: /kæʃ ˈbʌstɪŋ/
+  vi-du: "Thanks to cache busting, every deploy changes the chunk file names and browsers never reuse a stale bundle."
+# --- js-23 ---
+Chunk:
+  vi: Một file JavaScript riêng do bundler tách ra từ ứng dụng, thường được tải khi cần bằng import()
+  en: A separate JavaScript file the bundler splits out of the application, usually loaded on demand with import()
+  phat-am: /tʃʌŋk/
+  vi-du: "The reports page is its own chunk, so it only downloads when someone opens that page."
+Version skew:
+  vi: Tình trạng client và server chạy hai phiên bản khác nhau của cùng một ứng dụng cùng lúc, ví dụ tab cũ còn chạy code trước lần deploy
+  en: When client and server run different versions of the same application at the same time, such as an old tab still running pre-deploy code
+  phat-am: /ˈvɜːrʒən skjuː/
+  vi-du: "Version skew broke the old tabs: their code asked for chunks the new deployment no longer had."
+
+# --- js-24 ---
+Cyclic import:
+  vi: Vòng phụ thuộc giữa các module, khi module A import B và B trực tiếp hay gián tiếp import lại A
+  en: A dependency cycle where module A imports B and B directly or indirectly imports A back
+  phat-am: /ˈsaɪklɪk ˈɪmpɔːrt/
+  vi-du: "The cyclic import between user.js and admin.js only failed when the app was entered from the profile route."
+Dynamic import:
+  vi: Biểu thức import() tải và đánh giá một module lúc chạy, trả về promise, và không tạo cạnh phụ thuộc tĩnh
+  en: The import() expression that loads and evaluates a module at runtime, returns a promise, and adds no static dependency edge
+  phat-am: /daɪˈnæmɪk ˈɪmpɔːrt/
+  vi-du: "A dynamic import inside laAdmin broke the cycle, at the cost of making the function async."
+Live binding:
+  vi: Tên được import trỏ thẳng tới biến của module export, không phải bản sao, nên luôn thấy giá trị hiện tại của biến đó
+  en: An imported name that points at the exporting module's variable rather than a copy, so it always sees that variable's current value
+  phat-am: /laɪv ˈbaɪndɪŋ/
+  vi-du: "Because Admin is a live binding, laAdmin reads it only when the function is called."
+Temporal dead zone:
+  day-du: TDZ
+  vi: Khoảng từ đầu phạm vi tới khi chạy tới câu khai báo của let, const hoặc class, trong đó đọc biến sẽ ném ReferenceError
+  en: The span from the start of a scope until a let, const or class declaration runs, during which reading the variable throws a ReferenceError
+  phat-am: /ˈtɛmpərəl dɛd zoʊn/
+  vi-du: "extends User read the class while it was still in its temporal dead zone."
+
+# --- js-25 ---
+CSP:
+  day-du: Content Security Policy
+  vi: Header bảo mật giới hạn nguồn script và các cách chạy code mà trang được phép dùng, ví dụ chặn eval và Function
+  en: A security header that limits which scripts and code-execution methods a page may use, such as blocking eval and Function
+  phat-am: /ˌsiː ɛs ˈpiː/
+  vi-du: "Our CSP has no unsafe-eval, so the validator could not use its compiled fast path."
+Runtime validation:
+  vi: Kiểm tra dữ liệu lúc chương trình chạy (thường bằng schema) trước khi tin rằng nó đúng kiểu đã khai báo
+  en: Checking data while the program runs, usually against a schema, before trusting that it matches the declared type
+  phat-am: /ˈrʌntaɪm ˌvælɪˈdeɪʃən/
+  vi-du: "We added runtime validation at the BFF so the client never sees an unexpected null."
+Tree-shaking:
+  vi: Kỹ thuật bundler bỏ phần code không được dùng tới khỏi bundle cuối
+  en: A bundler technique that removes unused code from the final bundle
+  phat-am: /ˈtriː ˌʃeɪkɪŋ/
+  vi-du: "Zod Mini uses functions instead of methods so tree-shaking can drop what we do not call."
+Type assertion:
+  vi: Cú pháp as của TypeScript bảo trình biên dịch coi một giá trị là kiểu khác, bị xóa khi biên dịch nên không kiểm tra gì lúc chạy
+  en: TypeScript's as syntax that tells the compiler to treat a value as another type, erased at compile time with no runtime check
+  phat-am: /taɪp əˈsɜːrʃən/
+  vi-du: "The type assertion on res.json() hid the fact that customer could be null."
+Type predicate:
+  vi: Kiểu trả về dạng x is T của một hàm kiểm tra, khiến TypeScript thu hẹp kiểu của x khi hàm trả true mà không kiểm thân hàm có đúng hay không
+  en: A return type of the form x is T that makes TypeScript narrow x when the function returns true, without checking that the body is correct
+  phat-am: /taɪp ˈprɛdɪkət/
+  vi-du: "Our hand-written type predicate only checked the id, so broken orders passed."
+
+# --- js-26 ---
+Discriminated union:
+  vi: Union các kiểu object có chung một trường kiểu literal (ví dụ status), nhờ đó TypeScript biết đang ở nhánh nào khi kiểm trường đó
+  en: A union of object types that share a literal-typed field (such as status), which lets TypeScript tell which member it has by checking that field
+  phat-am: /dɪˈskrɪmɪneɪtɪd ˈjuːnjən/
+  vi-du: "OrderState is a discriminated union on status, so data only exists in the success branch."
+Exhaustiveness checking:
+  vi: Kiểm tra để trình biên dịch báo lỗi khi code chưa xử lý hết các thành viên của union, thường bằng cách gán giá trị còn lại cho kiểu never trong nhánh default của switch
+  en: A check that makes the compiler report an error when code does not handle every member of a union, usually by assigning the remaining value to the never type in the default branch of a switch
+  phat-am: /ɪɡˈzɔːstɪvnəs ˈtʃekɪŋ/
+  vi-du: "Exhaustiveness checking flagged four places when we added the cancelled status."
+Impossible state:
+  vi: Tổ hợp giá trị mà kiểu dữ liệu cho phép nhưng nghiệp vụ không bao giờ có, ví dụ vừa đang tải vừa lỗi
+  en: A combination of values the data type allows but the business never has, such as loading and failed at the same time
+  phat-am: /ɪmˈpɑːsəbəl steɪt/
+  vi-du: "Four independent booleans allow eleven impossible states."
+Narrowing:
+  vi: Việc TypeScript thu hẹp một kiểu rộng thành kiểu cụ thể hơn sau một phép kiểm như so sánh, typeof hay in
+  en: TypeScript refining a broad type into a more specific one after a check such as a comparison, typeof or in
+  phat-am: /ˈnæroʊɪŋ/
+  vi-du: "After if (s.status === 'success'), narrowing lets you read s.data safely."
+
+# --- js-27 ---
+Index signature:
+  vi: Khai báo kiểu cho các khóa không biết trước của object, ví dụ mọi khóa kiểu string đều trả về number
+  en: A type declaration for an object's unknown keys, such as a string key mapping to a number
+  phat-am: /ˈɪndɛks ˈsɪɡnətʃər/
+  vi-du: "With noUncheckedIndexedAccess, reading through an index signature adds undefined to the type."
+Non-null assertion:
+  vi: Dấu ! đặt sau biểu thức để bảo TypeScript bỏ null và undefined khỏi kiểu, không kèm kiểm tra nào lúc chạy
+  en: A postfix ! that tells TypeScript to drop null and undefined from a type, with no runtime check
+  phat-am: /nɒn nʌl əˈsɜːrʃən/
+  vi-du: "The codemod added a non-null assertion after users.find(), so tsc went green but production still threw."
+Ratchet:
+  vi: Cơ chế trong CI chỉ cho một chỉ số (như số lỗi kiểu) đi xuống, chặn mọi thay đổi làm nó tăng
+  en: A CI mechanism that lets a metric such as the type-error count only go down and blocks changes that raise it
+  phat-am: /ˈrætʃɪt/
+  vi-du: "We kept a ratchet on strictNullChecks errors per file until the baseline reached zero."
+
+# --- js-28 ---
+Declaration file:
+  vi: File .d.ts chỉ chứa khai báo kiểu, được sinh ra để gói khác dùng lại kiểu mà không cần mã nguồn
+  en: A .d.ts file that holds only type declarations, emitted so other packages can reuse the types without the source code
+  phat-am: /ˌdɛkləˈreɪʃən faɪl/
+  vi-du: "The inferred config type listed all 300 flags in the declaration file."
+Excess property checking:
+  vi: Bước kiểm của TypeScript báo lỗi khi object literal có thuộc tính mà kiểu đích không khai báo
+  en: The TypeScript check that reports an error when an object literal has a property the target type does not declare
+  phat-am: /ˈɛksɛs ˈprɒpərti ˈtʃɛkɪŋ/
+  vi-du: "Excess property checking caught the misspelled rollot field."
+Literal type:
+  vi: Kiểu chỉ gồm đúng một giá trị cụ thể, ví dụ kiểu "GET" hay kiểu 50, thay vì cả string hay number
+  en: A type that holds exactly one specific value, such as the type "GET" or the type 50, instead of all strings or numbers
+  phat-am: /ˈlɪtərəl taɪp/
+  vi-du: "With as const, rollout keeps the literal type 50 instead of number."
+Widening:
+  vi: Việc TypeScript nới kiểu literal thành kiểu chung hơn khi suy luận, ví dụ từ "hello" thành string
+  en: TypeScript loosening a literal type to a more general type during inference, for example from "hello" to string
+  phat-am: /ˈwaɪdənɪŋ/
+  vi-du: "Without as const, widening turns rollout: 50 into rollout: number."
+
+# --- js-29 ---
+Const type parameter:
+  vi: Tham số kiểu khai báo kèm từ khóa const (từ TypeScript 5.0), làm TypeScript suy ra kiểu hẹp như khi người gọi viết as const
+  en: A type parameter declared with the const modifier (since TypeScript 5.0), which makes TypeScript infer narrow types as if the caller had written as const
+  phat-am: /kɒnst taɪp pəˈræmɪtər/
+  vi-du: "With a const type parameter the states array was inferred as a readonly tuple without as const at the call site."
+Inference candidate:
+  vi: Một kiểu mà TypeScript thu được từ một vị trí trong đối số khi suy luận tham số kiểu; các ứng viên từ mọi vị trí được gộp lại để quyết định kiểu cuối cùng
+  en: A type TypeScript collects from one position in the arguments while inferring a type parameter; candidates from every position are combined to decide the final type
+  phat-am: /ˈɪnfərəns ˈkændɪdət/
+  vi-du: "Wrapping initial in NoInfer stopped the typo from becoming an inference candidate."
+Type inference:
+  vi: Việc trình biên dịch TypeScript tự suy ra kiểu (ví dụ đối số kiểu của hàm generic) từ giá trị được truyền vào, khi người viết không ghi kiểu tường minh
+  en: The TypeScript compiler working out a type (for example a generic function's type argument) from the values passed in, when no explicit type is written
+  phat-am: /taɪp ˈɪnfərəns/
+  vi-du: "Type inference picked up the misspelled initial state and widened the union instead of reporting an error."
+
+# --- js-30 ---
+Conditional type:
+  vi: "Kiểu điều kiện dạng A extends B ? X : Y, chọn một trong hai kiểu tùy A có gán được cho B hay không"
+  en: "A type of the form A extends B ? X : Y that picks one of two types depending on whether A is assignable to B"
+  phat-am: /kənˈdɪʃənəl taɪp/
+  vi-du: "The response type is a conditional type that infers res from the matched route."
+Distributive conditional type:
+  vi: Conditional type trên tham số generic, khi nhận một union thì được tính riêng cho từng phần tử rồi gộp kết quả lại
+  en: A conditional type over a generic type parameter that, given a union, is evaluated for each member separately and the results are unioned
+  phat-am: /dɪˈstrɪbjətɪv kənˈdɪʃənəl taɪp/
+  vi-du: "Extract is a distributive conditional type, so it visits every member of the route union."
+Intersection type:
+  vi: Kiểu A & B, giá trị phải thỏa mọi thành phần cùng lúc
+  en: A type A & B whose values must satisfy every constituent at once
+  phat-am: /ˌɪntərˈsɛkʃən taɪp/
+  vi-du: "Checking against an intersection type checks each constituent before the flattened type."
+Mapped type:
+  vi: "Kiểu tạo ra bằng cách duyệt qua một tập khóa, dạng { [K in Keys]: ... }"
+  en: "A type built by iterating over a set of keys, written { [K in Keys]: ... }"
+  phat-am: /mæpt taɪp/
+  vi-du: "Params is a mapped type over the parameter names parsed from the path."
+Type instantiation:
+  vi: Một lần trình biên dịch thay tham số kiểu bằng kiểu cụ thể để tạo kiểu mới, được đếm ở dòng Instantiations của --extendedDiagnostics
+  en: One instance of the compiler substituting concrete types for type parameters to create a new type, counted on the Instantiations line of --extendedDiagnostics
+  phat-am: /taɪp ˌɪnstænʃiˈeɪʃən/
+  vi-du: "Doubling the routes multiplied type instantiations by 3.55."
