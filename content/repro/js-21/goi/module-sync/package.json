@@ -1,0 +1,11 @@
+{
+  "name": "thu-vien-module-sync",
+  "version": "1.0.0",
+  "private": true,
+  "exports": {
+    ".": {
+      "module-sync": "./index.mjs",
+      "default": "./index.cjs"
+    }
+  }
+}

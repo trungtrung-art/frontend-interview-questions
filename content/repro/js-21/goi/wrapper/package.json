@@ -1,0 +1,11 @@
+{
+  "name": "thu-vien-wrapper",
+  "version": "1.0.0",
+  "private": true,
+  "exports": {
+    ".": {
+      "import": "./wrapper.mjs",
+      "require": "./index.cjs"
+    }
+  }
+}
