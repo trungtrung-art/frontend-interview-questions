@@ -11,14 +11,13 @@ export function escapeHtml(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
-const marked = new Marked({
-  renderer: {
-    code({ text, lang }) {
-      if (lang === 'mermaid') return `<pre class="mermaid">${escapeHtml(text)}</pre>\n`;
-      return false;
-    },
-  },
-});
+/** Khối ```mermaid thành <pre class="mermaid"> để app vẽ; khối khác dùng renderer mặc định. Trang ôn dùng chung. */
+export function renderCode({ text, lang }: { text: string; lang?: string }): string | false {
+  if (lang === 'mermaid') return `<pre class="mermaid">${escapeHtml(text)}</pre>\n`;
+  return false;
+}
+
+const marked = new Marked({ renderer: { code: renderCode } });
 
 function inlineMarkers(md: string, lang: Lang, evidence: Evidence[]): string {
   return mapProse(md, (prose) =>

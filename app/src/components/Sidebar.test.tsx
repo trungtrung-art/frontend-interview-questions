@@ -12,6 +12,16 @@ describe('Sidebar', () => {
     expect(within(nav).getByRole('list', { name: 'AI và senior' })).toHaveTextContent('Xây tính năng AI');
   });
 
+  it('có mục "Trang ôn" dẫn tới danh sách trang ôn, kèm số trang', async () => {
+    window.location.hash = '#/on-tap';
+    renderWithApp(<Sidebar open={false} />);
+    const nav = await screen.findByRole('navigation', { name: 'Các mảng' });
+    const link = within(nav).getByRole('link', { name: /Trang ôn/ });
+    expect(link).toHaveAttribute('href', '#/on-tap');
+    expect(link).toHaveAttribute('aria-current', 'page');
+    expect(link).toHaveTextContent('Trang ôn2');
+  });
+
   it('bộ lọc tầng là nhóm radio có legend; phím mũi tên đổi lựa chọn và lọc mảng', async () => {
     const { user } = renderWithApp(<Sidebar open={false} />);
     const nhom = await screen.findByRole('group', { name: 'Tầng' });

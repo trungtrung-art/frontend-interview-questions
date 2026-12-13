@@ -1,5 +1,7 @@
-import { Search } from 'lucide-react';
+import { BookOpenText, Search } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
+import type { QuestionOut } from '../../../shared/content-types';
+import type { MucOnTapDayDu } from '../data/make-content';
 import { danhDauNode } from '../lib/danh-dau';
 import { navigate, toHash } from '../lib/router';
 import { trangThai } from '../lib/status';
@@ -12,22 +14,27 @@ import { Chip } from '../ui/Chip';
 import { MAU_TRANG_THAI } from '../ui/mang-giao-dien';
 import { Switch } from '../ui/Switch';
 
+type KetQua = { id: string; cau: QuestionOut } | { id: string; muc: MucOnTapDayDu };
+
 /** Route #/tim?q=&dapAn=1 (spec 6.1). */
 export function SearchPage({ q, dapAn }: { q: string; dapAn: boolean }) {
-  const { search, questionById, areaById } = useContent();
+  const { search, questionById, areaById, mucOnTapByIdTim } = useContent();
   const { tienDo, homNay } = useProgress();
   const { lang, tr } = useI18n();
   const [text, setText] = useState(q);
   // URL đổi từ nơi khác (ô tìm ở thanh trên, nút Back) → đồng bộ ô nhập
   useEffect(() => setText(q), [q]);
 
+  // Kết quả là câu hỏi hoặc một mục của trang ôn, giữ thứ tự điểm của MiniSearch.
   const hits = useMemo(
     () =>
-      search(text, dapAn).flatMap((h) => {
-        const x = questionById.get(h.id);
-        return x ? [x] : [];
+      search(text, dapAn).flatMap<KetQua>((h) => {
+        const cau = questionById.get(h.id);
+        if (cau) return [{ id: h.id, cau }];
+        const muc = mucOnTapByIdTim.get(h.id);
+        return muc ? [{ id: h.id, muc }] : [];
       }),
-    [search, text, dapAn, questionById],
+    [search, text, dapAn, questionById, mucOnTapByIdTim],
   );
   const go = (next: { q: string; dapAn: boolean }) => navigate({ name: 'tim', ...next }, { replace: true });
 
@@ -74,7 +81,42 @@ export function SearchPage({ q, dapAn }: { q: string; dapAn: boolean }) {
             {tr('tim.ketQua', { n: hits.length })}
           </p>
           <ul className="space-y-3">
-            {hits.map((x) => {
+            {hits.map((h) => {
+              if (!('cau' in h)) {
+                const { mang, muc, cha } = h.muc;
+                const a = areaById.get(mang);
+                return (
+                  <Card as="li" key={h.id} nhom={a?.nhom} className="space-y-2 px-4 py-3">
+                    <a
+                      lang="vi"
+                      className="block font-semibold text-chu no-underline hover:text-thuong-hieu hover:underline"
+                      href={toHash({ name: 'on-tap', mang, muc: muc.id })}
+                    >
+                      {cha && (
+                        <span className="text-chu-phu">
+                          {danhDauNode(cha.tieuDe, text)}
+                          <span aria-hidden="true"> › </span>
+                          <span className="sr-only">: </span>
+                        </span>
+                      )}
+                      {danhDauNode(muc.tieuDe, text)}
+                    </a>
+                    <div className="flex flex-wrap gap-2">
+                      <Chip mau="thuong-hieu">
+                        <BookOpenText aria-hidden="true" className="size-3.5" />
+                        {tr('onTap.nhan')}
+                      </Chip>
+                      {a && (
+                        <Chip mau={a.nhom}>
+                          <AreaIcon mang={a.id} className="size-3.5" />
+                          {a[lang]}
+                        </Chip>
+                      )}
+                    </div>
+                  </Card>
+                );
+              }
+              const x = h.cau;
               const a = areaById.get(x.mang);
               const st = trangThai(tienDo[x.id], homNay);
               return (

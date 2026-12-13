@@ -1,3 +1,4 @@
+import { BookOpenText } from 'lucide-react';
 import { useState } from 'react';
 import type { Nhom, Tang } from '../../../shared/content-types';
 import { toHash, useRoute } from '../lib/router';
@@ -18,7 +19,7 @@ const NHOM_LIST: readonly Nhom[] = ['loi-frontend', 'ngoai-frontend', 'ai-senior
  * mảng đang xem nổi lên thành thẻ. Màn hình hẹp: ngăn kéo từ trái, mở bằng nút Menu.
  */
 export function Sidebar({ open, onNavigate }: { open: boolean; onNavigate?: () => void }) {
-  const { areas, questions, questionById } = useContent();
+  const { areas, questions, questionById, onTap } = useContent();
   const route = useRoute();
   const mangHienTai =
     route.name === 'mang' ? route.mang : route.name === 'cau' ? questionById.get(route.id)?.mang : undefined;
@@ -44,6 +45,18 @@ export function Sidebar({ open, onNavigate }: { open: boolean; onNavigate?: () =
         'md:sticky md:top-16 md:max-h-[calc(100dvh-4rem)] md:self-start md:border-r md:border-vien/40',
       )}
     >
+      <a
+        href={toHash({ name: 'on-tap-ds' })}
+        aria-current={route.name === 'on-tap-ds' ? 'page' : undefined}
+        className={cn(
+          'mb-4 flex items-center gap-2 rounded-xl px-2 py-2 text-sm font-semibold text-chu no-underline hover:text-thuong-hieu hover:underline',
+          (route.name === 'on-tap-ds' || route.name === 'on-tap') && 'bg-thuong-hieu-nhat shadow-the',
+        )}
+      >
+        <BookOpenText aria-hidden="true" className="size-4 shrink-0 text-thuong-hieu" />
+        <span className="flex-1">{tr('nav.onTap')}</span>
+        <span className="text-xs text-chu-phu">{onTap.length}</span>
+      </a>
       <PillGroup<Tang | ''>
         legend={tr('mang.locTang')}
         name="sidebar-tang"

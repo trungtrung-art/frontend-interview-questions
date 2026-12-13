@@ -1,8 +1,9 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { kiemBanDo, loadBanDo, type CauDaCo } from './ban-do';
 import { loadCatalog } from './catalog';
 import { generate, type ContentBundle } from './generate';
+import { buildOnTap } from './on-tap';
 import { parseQuestion } from './parse-question';
 import type { ParsedQuestion, RuleContext, ValidationError } from './types';
 import { validateQuestions } from './validate';
@@ -13,6 +14,11 @@ export interface BuildResult {
   bundle?: ContentBundle;
   /** Số mục trong content/ban-do/*.yaml. Bản đồ chỉ được kiểm, không đi vào JSON của app. */
   soMucBanDo: number;
+}
+
+export interface BuildOptions {
+  /** Thư mục chứa on-tap/<mang>.md. Không truyền thì không có trang ôn. */
+  onTapDir?: string;
 }
 
 export function formatError(e: ValidationError): string {
@@ -40,8 +46,8 @@ export function cauDaCoTu(questions: ParsedQuestion[]): CauDaCo {
   return out;
 }
 
-/** Đọc + kiểm tra content/; nếu hợp lệ và có outDir thì ghi JSON vào outDir. */
-export function buildContent(contentDir: string, outDir?: string): BuildResult {
+/** Đọc + kiểm tra content/ (và trang ôn nếu có); nếu hợp lệ và có outDir thì ghi JSON vào outDir. */
+export function buildContent(contentDir: string, outDir?: string, opts: BuildOptions = {}): BuildResult {
   const { areas, glossary, errors } = loadCatalog(contentDir);
 
   const questions: ParsedQuestion[] = [];
@@ -62,15 +68,25 @@ export function buildContent(contentDir: string, outDir?: string): BuildResult {
     allIds: new Set(questions.map((q) => q.frontmatter.id).filter((x): x is string => typeof x === 'string')),
   };
   errors.push(...validateQuestions(questions, ctx));
+  const onTap = opts.onTapDir ? buildOnTap(opts.onTapDir, areas, ctx.allIds) : { trang: [], errors: [] };
+  errors.push(...onTap.errors);
   if (errors.length) return { ok: false, errors, soMucBanDo };
 
-  const bundle = generate(questions, ctx);
+  const bundle = generate(questions, ctx, onTap.trang);
   if (outDir) {
     mkdirSync(outDir, { recursive: true });
     writeFileSync(join(outDir, 'areas.json'), JSON.stringify(bundle.areas));
     writeFileSync(join(outDir, 'questions.json'), JSON.stringify(bundle.questions));
     writeFileSync(join(outDir, 'glossary.json'), JSON.stringify(bundle.glossary));
     writeFileSync(join(outDir, 'search-index.json'), bundle.searchIndex);
+    // Chỉ mục nhỏ đi cùng bundle chính; HTML từng trang tách file để app nạp lười.
+    writeFileSync(join(outDir, 'on-tap.json'), JSON.stringify(bundle.onTap));
+    const onTapOut = join(outDir, 'on-tap');
+    rmSync(onTapOut, { recursive: true, force: true });
+    mkdirSync(onTapOut);
+    for (const [mang, html] of Object.entries(bundle.onTapHtml)) {
+      writeFileSync(join(onTapOut, `${mang}.json`), JSON.stringify({ mang, html }));
+    }
   }
   return { ok: true, errors: [], bundle, soMucBanDo };
 }

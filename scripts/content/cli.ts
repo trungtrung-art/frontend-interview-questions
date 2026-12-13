@@ -14,7 +14,7 @@ function main(): number {
     return 1;
   }
 
-  const result = buildContent(args.contentDir, args.outDir);
+  const result = buildContent(args.contentDir, args.outDir, { onTapDir: args.onTapDir });
   if (!result.ok) {
     console.error(`✗ Nội dung có ${result.errors.length} lỗi:\n`);
     for (const e of result.errors) console.error(`  ${formatError(e)}`);
@@ -25,7 +25,7 @@ function main(): number {
   const out = relative(root, args.outDir).replace(/\\/g, '/');
   const banDo = result.soMucBanDo ? `, ${result.soMucBanDo} mục bản đồ (không đưa vào app)` : '';
   console.log(
-    `✓ Nội dung hợp lệ: ${b.questions.length} câu hỏi, ${b.glossary.length} thuật ngữ, ${b.areas.length} mảng${banDo} → ${out}/`,
+    `✓ Nội dung hợp lệ: ${b.questions.length} câu hỏi, ${b.glossary.length} thuật ngữ, ${b.areas.length} mảng, ${b.onTap.length} trang ôn${banDo} → ${out}/`,
   );
   return 0;
 }

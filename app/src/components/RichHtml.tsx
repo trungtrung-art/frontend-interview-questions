@@ -7,12 +7,21 @@ import { MAU_SO_DO } from '../render/mermaid-theme';
 import { attachTerms } from '../render/terms';
 import { useContent } from '../state/content';
 import { useI18n } from '../state/use-i18n';
+import { cn } from '../ui/cn';
 
 /**
  * HTML do pipeline sinh ra. Nội dung đã qua kiểm tra (cấm thẻ HTML trong văn xuôi), nên được coi là
  * tin cậy. Sau khi mount: gắn tooltip thuật ngữ, popover bằng chứng, vẽ sơ đồ theo màu của chế độ hiện tại.
  */
-export function RichHtml({ html, evidence }: { html: string; evidence: readonly EvidenceOut[] }) {
+export function RichHtml({
+  html,
+  evidence,
+  className,
+}: {
+  html: string;
+  evidence: readonly EvidenceOut[];
+  className?: string;
+}) {
   const ref = useRef<HTMLDivElement>(null);
   const { termByName } = useContent();
   const { lang, tr } = useI18n();
@@ -33,5 +42,5 @@ export function RichHtml({ html, evidence }: { html: string; evidence: readonly 
     };
   }, [html, evidence, lang, termByName, tr, toi]);
 
-  return <div ref={ref} className="prose" dangerouslySetInnerHTML={{ __html: html }} />;
+  return <div ref={ref} className={cn('prose', className)} dangerouslySetInnerHTML={{ __html: html }} />;
 }

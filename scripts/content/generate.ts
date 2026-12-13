@@ -1,7 +1,16 @@
 import { createHash } from 'node:crypto';
 import MiniSearch from 'minisearch';
-import { laDeBai, type AreaOut, type GlossaryOut, type QuestionOut, type RenderedLang } from '../../shared/content-types';
+import {
+  idTimOnTap,
+  laDeBai,
+  type AreaOut,
+  type GlossaryOut,
+  type OnTapOut,
+  type QuestionOut,
+  type RenderedLang,
+} from '../../shared/content-types';
 import { SEARCH_OPTIONS, type SearchDoc } from '../../shared/search-options';
+import type { TrangOnTap } from './on-tap';
 import { renderBlock } from './render';
 import { parseEvidence } from './rules/evidence';
 import { findTerms } from './rules/terms';
@@ -14,13 +23,17 @@ export interface ContentBundle {
   glossary: GlossaryOut[];
   /** JSON của MiniSearch, nạp lại bằng MiniSearch.loadJSON(searchIndex, SEARCH_OPTIONS). */
   searchIndex: string;
+  /** Chỉ mục các trang ôn (on-tap.json), theo thứ tự mảng. */
+  onTap: OnTapOut[];
+  /** mang → HTML trang ôn (on-tap/<mang>.json). */
+  onTapHtml: Record<string, string>;
 }
 
 export function byCodePoint(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
 }
 
-function htmlToText(html: string): string {
+export function htmlToText(html: string): string {
   return html
     .replace(/<[^>]+>/g, ' ')
     .replace(/&lt;/g, '<')
@@ -42,8 +55,8 @@ function sectionText(l: RenderedLang, deBai: boolean): string {
   );
 }
 
-/** Chỉ gọi sau khi validateQuestions() không trả lỗi nào. */
-export function generate(parsedQuestions: ParsedQuestion[], ctx: RuleContext): ContentBundle {
+/** Chỉ gọi sau khi validateQuestions() và buildOnTap() không trả lỗi nào. */
+export function generate(parsedQuestions: ParsedQuestion[], ctx: RuleContext, onTap: TrangOnTap[] = []): ContentBundle {
   const questions: QuestionOut[] = parsedQuestions
     .map((q) => {
       const fm = FrontmatterSchema.parse(q.frontmatter);
@@ -105,6 +118,23 @@ export function generate(parsedQuestions: ParsedQuestion[], ctx: RuleContext): C
       dapAnEn: sectionText(q.en, false),
     })),
   );
+  // Mỗi mục ##/### của trang ôn là một tài liệu: heading làm tiêu đề, đoạn đầu làm phần được tìm mặc định.
+  // Trang ôn chỉ có tiếng Việt nên các trường En để trống.
+  mini.addAll(
+    onTap.flatMap((t) =>
+      t.meta.mucLuc.map((m) => ({
+        id: idTimOnTap(t.meta.mang, m.id),
+        mang: t.meta.mang,
+        tieuDeVi: htmlToText(m.tieuDe),
+        tieuDeEn: '',
+        deBaiVi: t.doanDau[m.id] ?? '',
+        deBaiEn: '',
+        tags: '',
+        dapAnVi: '',
+        dapAnEn: '',
+      })),
+    ),
+  );
 
   const areas: AreaOut[] = ctx.areas.map((a) => ({
     id: a.id,
@@ -115,5 +145,12 @@ export function generate(parsedQuestions: ParsedQuestion[], ctx: RuleContext): C
     thuTu: a['thu-tu'],
   }));
 
-  return { areas, questions, glossary, searchIndex: JSON.stringify(mini) };
+  return {
+    areas,
+    questions,
+    glossary,
+    searchIndex: JSON.stringify(mini),
+    onTap: onTap.map((t) => t.meta),
+    onTapHtml: Object.fromEntries(onTap.map((t) => [t.meta.mang, t.html])),
+  };
 }

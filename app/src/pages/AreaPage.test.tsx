@@ -14,6 +14,17 @@ describe('AreaPage', () => {
     expect(link.closest('li')).toHaveTextContent('Chưa học');
   });
 
+  it('mảng có trang ôn: nút nổi bật "Mở trang ôn"; mảng chưa có thì không hiện', async () => {
+    renderWithApp(<AreaPage route={{ name: 'mang', mang: 'hieu-nang' }} />);
+    expect(await screen.findByRole('link', { name: 'Mở trang ôn' })).toHaveAttribute('href', '#/on-tap/hieu-nang');
+  });
+
+  it('mảng chưa có trang ôn thì không có nút trang ôn', async () => {
+    renderWithApp(<AreaPage route={{ name: 'mang', mang: 'ai-features' }} />);
+    await screen.findByRole('heading', { level: 1, name: 'Xây tính năng AI' });
+    expect(screen.queryByRole('link', { name: 'Mở trang ôn' })).toBeNull();
+  });
+
   it('lọc theo trạng thái từ route', async () => {
     const store = createMemoryStore({
       tienDo: { 'fx-01': { soLanOn: 1, diemGanNhat: 3, khoangNgay: 7, hanOn: '2026-12-20', lichSu: [] } },

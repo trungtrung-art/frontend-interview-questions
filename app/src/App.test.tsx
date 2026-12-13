@@ -28,6 +28,16 @@ describe('App', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Không tìm thấy trang.' })).toBeInTheDocument();
   });
 
+  it('route trang ôn: danh sách, trang của mảng, tiêu đề tab', async () => {
+    renderApp('#/on-tap');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Trang ôn' })).toBeInTheDocument();
+    act(() => {
+      window.location.hash = '#/on-tap/hieu-nang';
+    });
+    expect(await screen.findByRole('heading', { level: 1, name: 'Ôn nhanh: Hiệu năng' })).toBeInTheDocument();
+    await waitFor(() => expect(document.title).toBe('Ôn nhanh: Hiệu năng · Ôn phỏng vấn Senior Frontend'));
+  });
+
   it('kho bộ nhớ (IndexedDB lỗi) → băng cảnh báo cố định', async () => {
     renderApp('#/');
     expect(await screen.findByRole('alert')).toHaveTextContent('Tiến độ sẽ không được lưu, hãy xuất file sao lưu');
