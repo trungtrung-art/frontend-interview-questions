@@ -3,7 +3,7 @@ id: react-11
 mang: react
 tang: sau
 tags: [react, use-effect, derived-state, re-render, event-handler]
-lien-quan: [react-02]
+lien-quan: [react-02, react-10]
 cap-nhat: 2026-12-04
 ---
 

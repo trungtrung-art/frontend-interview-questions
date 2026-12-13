@@ -3,7 +3,7 @@ id: react-01
 mang: react
 tang: sau
 tags: [react, key, reconciliation, virtualization, drag-and-drop]
-lien-quan: [react-02]
+lien-quan: [react-02, react-03]
 cap-nhat: 2026-12-04
 ---
 

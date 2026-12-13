@@ -3,7 +3,7 @@ id: react-19
 mang: react
 tang: sau
 tags: [react, server-components, use-client, bundle-size, serialization]
-lien-quan: [react-18, react-17, react-29]
+lien-quan: [react-18, react-17, react-29, react-20]
 cap-nhat: 2026-12-07
 ---
 

@@ -3,7 +3,7 @@ id: react-06
 mang: react
 tang: sau
 tags: [stale-closure, useeffect, setinterval, useeffectevent, updater-function]
-lien-quan: [react-08, react-09]
+lien-quan: [react-08, react-09, react-07]
 cap-nhat: 2026-12-04
 ---
 

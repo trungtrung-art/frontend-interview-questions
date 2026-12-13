@@ -3,7 +3,7 @@ id: react-08
 mang: react
 tang: sau
 tags: [react, use-effect-event, use-effect, dependencies, stale-closure]
-lien-quan: [react-06]
+lien-quan: [react-06, react-07]
 cap-nhat: 2026-12-04
 ---
 

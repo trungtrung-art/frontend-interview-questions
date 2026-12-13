@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Repro js-01: chuỗi Promise vẫn chặn khung hình</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 760px; margin: 2rem auto; line-height: 1.5; }
+  button { margin: 0.25rem 0.5rem 0.25rem 0; padding: 0.4rem 0.8rem; }
+  #spinner { width: 40px; height: 40px; background: #2a6; display: inline-block; vertical-align: middle; }
+  table { border-collapse: collapse; margin-top: 1rem; }
+  td, th { border: 1px solid #999; padding: 0.3rem 0.6rem; text-align: left; }
+</style>
+</head>
+<body>
+<h1>Chuỗi Promise vẫn chặn khung hình</h1>
+<p>Ô vuông xanh xoay bằng JavaScript trong <code>requestAnimationFrame</code>. Mỗi nút xử lý cùng 20 000 phần tử theo một cách. Trang đếm số khung hình (callback <code>requestAnimationFrame</code>) chạy được trong lúc xử lý và đo task dài nhất bằng <code>PerformanceObserver</code> kiểu <code>longtask</code> (chỉ Chromium có).</p>
+<div id="spinner"></div>
+<div>
+  <button id="a">A: chuỗi .then()</button>
+  <button id="b">B: chia lô, nhường bằng setTimeout</button>
+  <button id="c">C: chia lô, nhường bằng scheduler.yield()</button>
+</div>
+<table>
+  <thead><tr><th>Cách</th><th>Thời gian xử lý (ms)</th><th>Khung hình trong lúc xử lý</th><th>Task dài nhất (ms)</th></tr></thead>
+  <tbody id="kq"></tbody>
+</table>
+<p id="trang-thai">Sẵn sàng.</p>
+<script>
+const SO_MUC = 20000;
+const CO_LO = 500;
+
+function xuLy(i) {
+  let h = i;
+  for (let k = 0; k < 3000; k++) h = (h * 31 + k) % 1000003;
+  return h;
+}
+
+// Ô vuông xoay: mỗi khung hình tăng góc và đếm khung hình.
+let soKhung = 0;
+let goc = 0;
+const spinner = document.getElementById('spinner');
+function khung() {
+  soKhung++;
+  goc = (goc + 6) % 360;
+  spinner.style.transform = `rotate(${goc}deg)`;
+  requestAnimationFrame(khung);
+}
+requestAnimationFrame(khung);
+
+// Ghi nhận long task (Chromium).
+let taskDaiNhat = 0;
+try {
+  new PerformanceObserver((list) => {
+    for (const e of list.getEntries()) taskDaiNhat = Math.max(taskDaiNhat, e.duration);
+  }).observe({ type: 'longtask', buffered: false });
+} catch { /* trình duyệt không hỗ trợ longtask */ }
+
+const chuoiThen = () => {
+  let tong = 0;
+  let p = Promise.resolve();
+  for (let i = 0; i < SO_MUC; i++) p = p.then(() => { tong += xuLy(i); });
+  return p.then(() => tong);
+};
+
+const nhuongSetTimeout = () => new Promise((r) => setTimeout(r, 0));
+
+const chiaLo = (nhuong) => async () => {
+  let tong = 0;
+  for (let i = 0; i < SO_MUC; i++) {
+    tong += xuLy(i);
+    if ((i + 1) % CO_LO === 0) await nhuong();
+  }
+  return tong;
+};
+
+const cach = {
+  a: { ten: 'A: chuỗi .then()', chay: chuoiThen },
+  b: { ten: 'B: setTimeout', chay: chiaLo(nhuongSetTimeout) },
+  c: {
+    ten: 'C: scheduler.yield()',
+    chay: chiaLo(() => globalThis.scheduler?.yield ? scheduler.yield() : nhuongSetTimeout()),
+  },
+};
+
+async function doCach(id) {
+  const { ten, chay } = cach[id];
+  document.getElementById('trang-thai').textContent = `Đang chạy ${ten}…`;
+  // Chờ hai khung hình cho trang yên rồi mới đo.
+  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  taskDaiNhat = 0;
+  const khungTruoc = soKhung;
+  const t0 = performance.now();
+  await chay();
+  const ms = performance.now() - t0;
+  const khungTrong = soKhung - khungTruoc;
+  // Chờ observer nhận entry của task vừa xong.
+  await new Promise((r) => setTimeout(r, 100));
+  const ghiChu = id === 'c' && !globalThis.scheduler?.yield ? ' (không có scheduler.yield, đã dùng setTimeout)' : '';
+  const tr = document.createElement('tr');
+  tr.dataset.cach = id;
+  tr.innerHTML = `<td>${ten}${ghiChu}</td><td class="ms">${ms.toFixed(0)}</td><td class="khung">${khungTrong}</td><td class="lt">${taskDaiNhat.toFixed(0)}</td>`;
+  document.getElementById('kq').append(tr);
+  document.getElementById('trang-thai').textContent = `Xong ${ten}.`;
+}
+
+for (const id of Object.keys(cach)) document.getElementById(id).addEventListener('click', () => doCach(id));
+</script>
+</body>
+</html>
