@@ -154,6 +154,12 @@
       scroll-margin-top: 10rem;
     }
   }
+  /* Heading nhận focus do app cuộn tới (tabindex=-1): vạch nhấn bên trái thay cho khung viền dày. */
+  .on-tap :is(h2, h3)[tabindex='-1']:focus-visible {
+    outline: none;
+    box-shadow: inset 4px 0 0 var(--color-thuong-hieu);
+    padding-left: 0.6em;
+  }
   .bang-cuon {
     overflow-x: auto;
     border-radius: var(--radius-md);
