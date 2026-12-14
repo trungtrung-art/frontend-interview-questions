@@ -885,17 +885,17 @@ Email lừa đảo dùng link `https://app.example.com/login?returnTo=//evil-log
 
 1. **Đo:** tìm mọi chỗ đọc `returnTo`, `next`, `redirect` trong code client và server; thử các biến thể: `//evil.com`, `/\evil.com`, `https://app.example.com.evil.com`, `https://app.example.com@evil.com`, `javascript:alert(1)`.
 2. **Khoanh vùng:** code kiểm `returnTo.startsWith('/')`, nên `//evil.com` (URL không scheme, trỏ sang host khác) lọt qua.
-3. **Sửa:** parse bằng `URL` với base là origin của app và so `origin`. Đã chạy (Node 22) hàm dưới với chín biến thể: chỉ `/orders?id=1` được giữ nguyên; `//evil.com`, `/\evil.com`, `https://app.example.com.evil.com/`, `https://app.example.com@evil.com/`, `javascript:alert(1)` và `\t//evil.com` đều về `/`. Trong khi đó `startsWith('/')` cho qua `//evil.com` và `/\evil.com`; `startsWith(origin)` cho qua cả hai URL đánh lừa host.
-4. **Kiểm lại:** thêm test đơn vị với bộ biến thể trên; kiểm phía server cũng dùng cùng logic.
+3. **Sửa:** parse bằng `URL` với base là origin của app và so `origin`. Đã chạy (Node 22) hàm dưới với chín biến thể: chỉ `/orders?id=1` được giữ (thành `https://app.example.com/orders?id=1`); `//evil.com`, `/\evil.com`, `https://app.example.com.evil.com/`, `https://app.example.com@evil.com/`, `javascript:alert(1)` và `\t//evil.com` đều về `/`. Trong khi đó `startsWith('/')` cho qua `//evil.com` và `/\evil.com`; `startsWith(origin)` cho qua cả hai URL đánh lừa host. **Đừng ghép lại `url.pathname + url.search + url.hash`** sau khi kiểm: với `/.//evil.com` hay `https://app.example.com//evil.com`, `origin` vẫn đúng nhưng `pathname` là `//evil.com`, chuỗi ghép lại thành URL không scheme và trình duyệt đi sang `evil.com`. Hãy chuyển hướng bằng chính `url.href` đã kiểm (repro ở [sec-06](../content/cau-hoi/mang-bao-mat/sec-06.md)).
+4. **Kiểm lại:** thêm test đơn vị với bộ biến thể trên, kể cả `/.//evil.com`; kiểm phía server cũng dùng cùng logic.
 
 ```js
-// Đã chạy (Node 22.15.1) với bộ biến thể ở trên
+// Đã chạy (Node 22.15.1) với bộ biến thể ở trên, kể cả /.//evil.com
 const APP_ORIGIN = 'https://app.example.com';
 function safeReturnTo(raw) {
   try {
     const url = new URL(raw, APP_ORIGIN);          // parse như trình duyệt
     if (url.origin !== APP_ORIGIN) return '/';     // chỉ cho về chính origin
-    return url.pathname + url.search + url.hash;
+    return url.href;                               // không ghép lại pathname
   } catch { return '/'; }
 }
 ```
@@ -971,7 +971,7 @@ flowchart TD
 Trang tìm kiếm đọc bộ lọc từ query string bằng một thư viện parse lồng nhau, rồi merge vào cấu hình mặc định; báo cáo bug bounty cho thấy `?__proto__[innerHTML]=<img src=x onerror=...>` làm widget chú thích hiển thị HTML lạ.
 
 1. **Đo:** trên console, mở URL thử rồi kiểm `({}).innerHTML` hay `Object.prototype.hasOwnProperty('innerHTML')`. Đặt breakpoint có điều kiện trong hàm merge khi khóa là `__proto__`.
-2. **Khoanh vùng:** thư viện parse query tạo khóa `__proto__`; hàm `deepMerge` tự viết đi xuyên vào `Object.prototype`; widget đọc `opts.innerHTML ?? ''` như cấu hình tùy chọn (gadget).
+2. **Khoanh vùng:** đặt breakpoint ở cả parser lẫn `deepMerge`. Parser query lồng nhau tự viết có thể **tự ô nhiễm ngay lúc parse**, vì nó gán `cur['__proto__']['innerHTML']` theo đường dẫn, chưa cần tới merge (repro ở [sec-07](../content/cau-hoi/mang-bao-mat/sec-07.md)); hàm `deepMerge` tự viết là đường thứ hai đi xuyên vào `Object.prototype`; widget đọc `opts.innerHTML ?? ''` như cấu hình tùy chọn (gadget).
 3. **Sửa:** parse query bằng `URLSearchParams` và chỉ nhận tham số có trong schema; `deepMerge` bỏ qua `__proto__`, `constructor`, `prototype` và chỉ duyệt `Object.hasOwn`; cấu hình tạo từ `Object.create(null)`; widget dùng `textContent`.
 4. **Kiểm lại:** test đơn vị với payload `__proto__` và `constructor.prototype`, assert `({}).innerHTML === undefined`; quét dependency có cảnh báo prototype pollution bằng `npm audit` (mục 11).
 
@@ -1127,10 +1127,10 @@ Bundle frontend thường chứa hàng trăm package bạn không đọc. OWASP 
 
 Các lớp phòng thủ:
 
-- **Lockfile và `npm ci`**: `npm ci` bắt buộc có `package-lock.json`, **báo lỗi** nếu lockfile lệch `package.json` thay vì sửa, xóa `node_modules` cũ, và không bao giờ ghi vào `package.json` hay lockfile ([npm ci](https://docs.npmjs.com/cli/v11/commands/npm-ci)). CI chỉ dùng `npm ci`.
-- **Script cài đặt**: `--ignore-scripts` bỏ qua script trong `package.json` của package ([npm ci](https://docs.npmjs.com/cli/v11/commands/npm-ci)). pnpm theo tài liệu hiện hành mặc định **không chạy** build script của dependency chưa được duyệt trong `allowBuilds`, và `strictDepBuilds` mặc định `true` làm cài đặt thất bại khi có script chưa duyệt ([pnpm build settings](https://pnpm.io/settings/build)).
-- **Độ trễ phát hành**: `minimumReleaseAge` của pnpm không cài bản phát hành chưa đủ số phút; mặc định 1440 phút (một ngày) theo tài liệu hiện hành ([pnpm](https://pnpm.io/settings/dependency-resolution)). Mã độc thường bị phát hiện và gỡ trong khoảng thời gian đó 💭.
-- **`npm audit`**: gửi danh sách dependency lên registry để lấy báo cáo lỗ hổng; `--audit-level` chỉ đổi **ngưỡng exit code**, không lọc báo cáo; `npm audit fix --force` có thể cài bản major ngoài khoảng semver, tài liệu khuyên đừng dùng nếu không rõ mình làm gì; `npm audit signatures` kiểm chữ ký registry và provenance ([npm audit](https://docs.npmjs.com/cli/v11/commands/npm-audit)).
+- **Lockfile và `npm ci`**: `npm ci` bắt buộc có `package-lock.json`, **báo lỗi** nếu lockfile lệch `package.json` thay vì sửa, xóa `node_modules` cũ, và không bao giờ ghi vào `package.json` hay lockfile ([npm ci](https://docs.npmjs.com/cli/v12/commands/npm-ci)). CI chỉ dùng `npm ci`.
+- **Script cài đặt**: ở npm 12, script cài đặt của dependency bị **chặn mặc định**; `npm approve-scripts` ghi danh sách được phép vào trường `allowScripts` của `package.json`, mặc định ghim theo phiên bản (`pkg@1.2.3`) ([npm approve-scripts](https://docs.npmjs.com/cli/v12/commands/npm-approve-scripts)). Ở npm 11 trường này chỉ mang tính khuyến nghị. pnpm theo tài liệu hiện hành mặc định **không chạy** build script của dependency chưa được duyệt trong `allowBuilds`, và `strictDepBuilds` mặc định `true` làm cài đặt thất bại khi có script chưa duyệt ([pnpm build settings](https://pnpm.io/settings/build)).
+- **Độ trễ phát hành**: npm 12 có `min-release-age` theo số ngày ([npm install](https://docs.npmjs.com/cli/v12/commands/npm-install)). `minimumReleaseAge` của pnpm không cài bản phát hành chưa đủ số phút; mặc định 1440 phút (một ngày), nhưng mặc định có sẵn này ở chế độ **không nghiêm**: không có bản nào đủ tuổi thì pnpm vẫn lấy bản chưa đủ tuổi để cài cho được; phải khai báo `minimumReleaseAge` tường minh thì chế độ nghiêm mới bật ([pnpm](https://pnpm.io/settings/dependency-resolution)). Mã độc thường bị phát hiện và gỡ trong khoảng thời gian đó 💭.
+- **`npm audit`**: gửi danh sách dependency lên registry để lấy báo cáo lỗ hổng; `--audit-level` chỉ đổi **ngưỡng exit code**, không lọc báo cáo; `npm audit fix --force` có thể cài bản major ngoài khoảng semver, tài liệu khuyên đừng dùng nếu không rõ mình làm gì; `npm audit signatures` kiểm chữ ký registry và provenance ([npm audit](https://docs.npmjs.com/cli/v12/commands/npm-audit)).
 - **Trusted publishing**: phát hành package từ CI bằng OIDC, không cần token npm dài hạn; hỗ trợ GitHub Actions, GitLab CI/CD, CircleCI trên runner cloud; cần npm CLI 11.5.1 trở lên; GitHub Actions và GitLab tự sinh provenance ([npm docs](https://docs.npmjs.com/trusted-publishers)). Đây là việc của bạn nếu đội phát hành thư viện nội bộ lên npm.
 - **SRI** cho script và CSS tải từ CDN: `integrity="sha384-..."`; tài nguyên khác origin phải tải bằng CORS (`crossorigin` + server trả `Access-Control-Allow-Origin`), thiếu thì luôn thất bại; hash không khớp thì trình duyệt từ chối và trả lỗi mạng. Header `Integrity-Policy` (và bản Report-Only) bắt buộc script phải có `integrity` ([MDN SRI](https://developer.mozilla.org/en-US/docs/Web/Security/Defenses/Subresource_Integrity)).
 
@@ -1174,7 +1174,7 @@ Tin báo một package phổ biến bị chiếm và phát hành bản độc tr
 ### Câu hỏi hay gặp
 
 **Q1. Có lockfile rồi, sao vẫn bị dính?**
-Lockfile chỉ bảo vệ khi CI dùng `npm ci`. `npm install` có thể cập nhật lockfile theo khoảng semver; một lập trình viên chạy `npm update` đúng lúc bản độc vừa ra là đủ. Sâu kiểu Shai-Hulud còn lây qua **máy dev** (script cài đặt đánh cắp token), không cần vào bundle production.
+Khi lockfile khớp `package.json`, cả `npm install` cũng cài đúng bản trong lockfile; chỉ khi lệch nó mới resolve bản mới và ghi lại lockfile ([npm install](https://docs.npmjs.com/cli/v12/commands/npm-install)). `npm ci` thì báo lỗi thay vì sửa lockfile, nên CI nên dùng nó. Bản độc thường lọt vào qua **commit đổi lockfile**: một lập trình viên chạy `npm update` hay một PR cập nhật dependency được merge đúng lúc bản độc vừa ra là đủ. Sâu kiểu Shai-Hulud còn lây qua **máy dev** (script cài đặt đánh cắp token), không cần vào bundle production.
 - *Hỏi dồn:* "Ghim chính xác mọi phiên bản trong `package.json` có thay được lockfile?" → Không, phụ thuộc lồng vẫn trôi theo khoảng của package con; lockfile mới khóa cả cây 💭.
 
 **Q2. SRI có cứu được vụ polyfill.io không?**
@@ -1182,7 +1182,7 @@ Polyfill.io sinh nội dung động theo header của request ([Sansec](https://
 - *Hỏi dồn:* "Vì sao SRI cần `crossorigin`?" → MDN: tài nguyên khác origin dùng SRI phải đi qua CORS; ở chế độ `no-cors` thì luôn thất bại.
 
 **Q3. `npm audit` đỏ hàng trăm dòng, xử lý thế nào?**
-Ưu tiên theo khả năng khai thác thật: dependency chạy ở production và nằm trên đường xử lý input, không phải công cụ build chỉ chạy lúc dev 💭. `--omit=dev` để bỏ dev dependency khỏi lần quét ([npm audit](https://docs.npmjs.com/cli/v11/commands/npm-audit)). Không chạy `audit fix --force` mù quáng.
+Ưu tiên theo khả năng khai thác thật: dependency chạy ở production và nằm trên đường xử lý input, không phải công cụ build chỉ chạy lúc dev 💭. `--omit=dev` để bỏ dev dependency khỏi lần quét ([npm audit](https://docs.npmjs.com/cli/v12/commands/npm-audit)). Không chạy `audit fix --force` mù quáng.
 
 ### Bẫy và đánh đổi
 
