@@ -1090,3 +1090,1057 @@ Server Function:
   en: An async function marked with 'use server' that runs on the server and that client code can call over the network
   phat-am: /ˈsɜːrvər ˈfʌŋkʃən/
   vi-du: "Every exported Server Function is a public endpoint, so it must check who is calling."
+
+# --- be-02 ---
+ETag:
+  day-du: Entity tag
+  vi: Header response chứa định danh phiên bản của một representation, dùng để kiểm cache và để ghi có điều kiện
+  en: A response header carrying a version identifier for a representation, used for cache validation and conditional writes
+  phat-am: /ˈiː tæɡ/
+  vi-du: "The client sends the ETag back in If-Match when it saves."
+Lost update:
+  vi: Lỗi mất cập nhật, khi một client ghi đè thay đổi của client khác vừa ghi song song mà không ai được báo
+  en: A client silently overwriting a change that another client made in parallel
+  phat-am: /lɔːst ˈʌpdeɪt/
+  vi-du: "Two admins saved the same product and the second save caused a lost update."
+Optimistic locking:
+  vi: Khóa lạc quan, không khóa dữ liệu lúc đọc mà chỉ kiểm phiên bản lúc ghi và từ chối nếu dữ liệu đã đổi
+  en: A concurrency approach that does not lock on read but checks the version at write time and rejects the write if the data changed
+  phat-am: /ˌɑːptɪˈmɪstɪk ˈlɑːkɪŋ/
+  vi-du: "With optimistic locking, the second save gets a 412 instead of overwriting the first."
+
+# --- be-03 ---
+Keyset pagination:
+  vi: Phân trang theo khóa, trang sau bắt đầu ngay sau giá trị khóa sắp xếp của phần tử cuối trang trước thay vì bỏ qua một số dòng
+  en: Pagination that starts the next page right after the sort-key value of the previous page's last item instead of skipping a number of rows
+  phat-am: /ˈkiːsɛt ˌpædʒɪˈneɪʃən/
+  vi-du: "Keyset pagination reads only the rows it returns, however deep the page."
+Opaque cursor:
+  vi: Chuỗi đánh dấu vị trí trong danh sách mà client chỉ lưu và gửi lại, không được hiểu hay dựa vào cấu trúc bên trong
+  en: A position marker in a list that the client only stores and sends back, without reading or relying on its structure
+  phat-am: /oʊˈpeɪk ˈkɜːrsər/
+  vi-du: "The API returns an opaque cursor, so the server can change how it paginates."
+Tie-breaker:
+  vi: Cột duy nhất thêm vào cuối thứ tự sắp xếp để phân xử các dòng có cùng giá trị ở các cột trước
+  en: A unique column added at the end of a sort order to decide between rows that are equal on the earlier columns
+  phat-am: /ˈtaɪ ˌbreɪkər/
+  vi-du: "We sort by created_at with id as a tie-breaker."
+
+# --- be-04 ---
+DataLoader:
+  vi: Thư viện gom các lần tải theo khóa xảy ra trong cùng một tick thành một lần gọi batch, kèm cache theo khóa trong phạm vi một request
+  en: A library that batches key-based loads made in the same tick into one batch call, with a per-request key cache
+  phat-am: /ˈdeɪtə ˌloʊdər/
+  vi-du: "With a DataLoader per request, fifty author lookups become one query."
+Query complexity analysis:
+  vi: Ước lượng chi phí một query GraphQL bằng trọng số gán cho kiểu và trường, vượt ngưỡng thì từ chối trước khi chạy
+  en: Estimating a GraphQL query's cost from weights assigned to types and fields, and rejecting it before execution if it exceeds a limit
+  phat-am: /ˈkwɪri kəmˈplɛksəti əˈnæləsɪs/
+  vi-du: "Query complexity analysis rejected the request with a hundred aliases."
+Resolver:
+  vi: Hàm phía server GraphQL lấy dữ liệu cho một trường của một kiểu, chạy riêng cho từng đối tượng cần trường đó
+  en: A GraphQL server function that produces the value of one field on one type, run separately for each object that needs it
+  phat-am: /rɪˈzɑːlvər/
+  vi-du: "The author resolver runs once for every post in the list."
+
+# --- be-05 ---
+Deadlock:
+  vi: Tình huống hai hay nhiều transaction mỗi bên giữ khóa mà bên kia cần, nên không bên nào đi tiếp được
+  en: Two or more transactions each holding a lock the other needs, so none of them can proceed
+  phat-am: /ˈdɛdlɑːk/
+  vi-du: "Locking cart items in id order prevents deadlocks."
+Isolation level:
+  vi: Mức cô lập của transaction, quyết định các transaction chạy đồng thời thấy thay đổi của nhau tới đâu
+  en: The setting that decides how much concurrent transactions see of each other's changes
+  phat-am: /ˌaɪsəˈleɪʃən ˈlɛvəl/
+  vi-du: "Postgres runs at the Read Committed isolation level by default."
+Row-level lock:
+  vi: Khóa đặt trên từng dòng dữ liệu, buộc transaction khác muốn sửa hay khóa dòng đó phải chờ
+  en: A lock on individual rows that makes other transactions wait before modifying or locking those rows
+  phat-am: /roʊ ˈlɛvəl lɑːk/
+  vi-du: "SELECT FOR UPDATE takes a row-level lock on the product."
+
+# --- be-06 ---
+Cache stampede:
+  vi: Giẫm đạp cache, khi một khóa nóng hết hạn và rất nhiều request cùng miss rồi cùng đổ vào nguồn dữ liệu để tính lại cùng một giá trị
+  en: Many requests missing the same hot cache key at once and all hitting the data source to recompute the same value
+  phat-am: /kæʃ stæmˈpiːd/
+  vi-du: "The midnight CPU spike was a cache stampede on the home page key."
+Cache-aside:
+  vi: Mẫu cache mà ứng dụng tự đọc cache, miss thì đọc nguồn dữ liệu rồi ghi vào cache, còn khi ghi thì cập nhật nguồn rồi xóa mục cache
+  en: A caching pattern where the application reads the cache, loads from the data store on a miss and writes it back, and on writes updates the store then invalidates the entry
+  phat-am: /kæʃ əˈsaɪd/
+  vi-du: "With cache-aside, the app writes to the database first and then deletes the key."
+Jitter:
+  vi: Một lượng ngẫu nhiên cộng vào thời gian chờ hay thời hạn để nhiều tác vụ không xảy ra cùng một lúc
+  en: A random amount added to a delay or expiry so that many tasks do not happen at the same moment
+  phat-am: /ˈdʒɪtər/
+  vi-du: "Adding jitter to the TTL spreads key expiries over several minutes."
+
+# --- be-07 ---
+Backpressure:
+  vi: Cơ chế để phía nhận chậm báo phía gửi tạm dừng, để dữ liệu không dồn ứ trong bộ nhớ khi nguồn sinh nhanh hơn đích nhận
+  en: A mechanism that lets a slow receiver tell the sender to pause, so data does not pile up in memory when the source is faster than the destination
+  phat-am: /ˈbækˌprɛʃər/
+  vi-du: "write() returned false, so backpressure paused the database cursor until drain."
+
+# --- be-08 ---
+At-least-once:
+  vi: Đảm bảo giao message ít nhất một lần, chấp nhận có lúc giao trùng, nên phía nhận phải xử lý trùng được
+  en: A delivery guarantee that a message arrives at least once, accepting occasional duplicates, so the receiver must handle repeats
+  phat-am: /ət liːst wʌns/
+  vi-du: "SQS standard queues are at-least-once, so the email worker deduplicates by event ID."
+Transactional outbox:
+  vi: Mẫu thiết kế ghi message vào bảng outbox trong cùng transaction với dữ liệu nghiệp vụ, rồi một tiến trình riêng đọc bảng đó và publish
+  en: A pattern that writes the message to an outbox table in the same transaction as the business data, then a separate process reads that table and publishes
+  phat-am: /trænˈzækʃənəl ˈaʊtbɒks/
+  vi-du: "With a transactional outbox, an order is never saved without its OrderConfirmed event."
+Visibility timeout:
+  vi: Khoảng thời gian message đã được một consumer nhận bị ẩn khỏi các consumer khác; hết hạn mà chưa xóa thì message hiện lại để giao tiếp
+  en: The period during which a message received by one consumer is hidden from others; if it is not deleted before it expires, the message becomes visible again
+  phat-am: /ˌvɪzəˈbɪləti ˈtaɪmaʊt/
+  vi-du: "Sending the email took longer than the visibility timeout, so a second worker picked up the same message."
+
+# --- be-09 ---
+BOLA:
+  day-du: Broken Object Level Authorization
+  vi: Lỗi phân quyền ở mức đối tượng, khi API nhận ID đối tượng từ client mà không kiểm người gọi có quyền trên đúng đối tượng đó; đứng đầu OWASP API Security Top 10 2023
+  en: A broken object-level authorization flaw, where an API takes an object ID from the client without checking that the caller may act on that object; first in the OWASP API Security Top 10 2023
+  phat-am: /ˈboʊlə/
+  vi-du: "Changing the invoice ID in the URL returned another company's invoice, a textbook BOLA."
+Rate limiting:
+  vi: Giới hạn số request một chủ thể (user, API key, IP) được gửi trong một khoảng thời gian, vượt thì trả 429
+  en: Limiting how many requests a subject (user, API key, IP) may send in a time window, answering 429 when exceeded
+  phat-am: /reɪt ˈlɪmɪtɪŋ/
+  vi-du: "Per-user rate limiting slowed the enumeration script down and made it show up on the dashboard."
+Row-level security:
+  vi: Tính năng của cơ sở dữ liệu lọc những dòng một vai trò được đọc hay sửa theo chính sách khai báo trên bảng
+  en: A database feature that restricts which rows a role may read or modify, according to policies declared on the table
+  phat-am: /roʊ ˈlɛvəl sɪˈkjʊrəti/
+  vi-du: "Row-level security is a second net, but the app connects as the table owner, so it needs FORCE ROW LEVEL SECURITY."
+
+# --- be-10 ---
+Liveness probe:
+  vi: Phép kiểm định kỳ của Kubernetes để quyết định có khởi động lại container hay không; trượt quá ngưỡng thì kubelet restart container
+  en: A periodic Kubernetes check that decides whether to restart a container; when it fails more times than allowed, the kubelet restarts the container
+  phat-am: /ˈlaɪvnəs proʊb/
+  vi-du: "The liveness probe queried the database, so a slow database restarted every pod."
+Readiness probe:
+  vi: Phép kiểm định kỳ của Kubernetes để quyết định container có nhận traffic hay không; trượt thì pod bị gỡ khỏi endpoint của Service nhưng không bị restart
+  en: A periodic Kubernetes check that decides whether a container receives traffic; when it fails, the pod is removed from the Service endpoints but not restarted
+  phat-am: /ˈrɛdinəs proʊb/
+  vi-du: "The readiness probe checks the database, so pods stop taking traffic instead of restarting."
+Span:
+  vi: Một đoạn việc trong một trace, có thời điểm bắt đầu, kết thúc và thuộc tính, ví dụ một lời gọi DB hay một lời gọi sang service khác
+  en: One unit of work within a trace, with a start time, an end time and attributes, such as a database query or a call to another service
+  phat-am: /spæn/
+  vi-du: "The SELECT 1 span inside the health check took longer than the probe timeout."
+Trace:
+  vi: Đường đi của một request qua hệ thống, gồm các span lồng nhau, dùng để thấy thời gian bị tốn ở service hay truy vấn nào
+  en: The path of one request through the system, made of nested spans, used to see which service or query the time went to
+  phat-am: /treɪs/
+  vi-du: "The trace showed the checkout request waiting on the promotions service."
+
+# --- be-11 ---
+Circuit breaker:
+  vi: Lớp bọc quanh lời gọi ra ngoài, đếm lỗi và khi vượt ngưỡng thì trả lỗi ngay mà không gọi xuống nữa, sau một lúc cho một lời gọi thử để xem bên kia đã hồi phục chưa
+  en: A wrapper around an outbound call that counts failures and, past a threshold, fails immediately without calling, then after a while lets a trial call through to see whether the other side has recovered
+  phat-am: /ˈsɜːrkɪt ˈbreɪkər/
+  vi-du: "The circuit breaker opened, so checkout skipped the promotions call and showed prices without discounts."
+Fault injection:
+  vi: Cố ý đưa lỗi hoặc độ trễ vào một thành phần ở môi trường thử để kiểm hệ thống phản ứng đúng như thiết kế
+  en: Deliberately injecting errors or latency into a component in a test environment to check that the system reacts as designed
+  phat-am: /fɔːlt ɪnˈdʒɛkʃən/
+  vi-du: "We used fault injection to add latency to the promotions service and watched the breaker open."
+Retry amplification:
+  vi: Hiện tượng tải bị nhân lên khi nhiều tầng trong chuỗi gọi cùng tự retry, số lần gọi xuống tầng cuối tăng theo cấp số nhân
+  en: Load multiplying when several layers in a call chain each retry on their own, so calls to the bottom layer grow exponentially
+  phat-am: /ˈriːtraɪ ˌæmplɪfɪˈkeɪʃən/
+  vi-du: "Three layers retrying three times each is retry amplification of twenty-seven calls."
+
+# --- css-02 ---
+Cascade layer:
+  vi: Lớp trong cascade CSS do @layer tạo ra. Thứ tự các layer được xét trước specificity, nên rule ở layer sau thắng rule ở layer trước dù selector nhẹ hơn
+  en: A layer of the CSS cascade created with @layer. Layer order is considered before specificity, so a rule in a later layer beats a rule in an earlier one even with a lighter selector
+  phat-am: /kæˈskeɪd ˈleɪər/
+  vi-du: "We load the component library into the vendor cascade layer so our components layer always wins."
+Specificity:
+  vi: Trọng số của một selector CSS, viết dạng ID-CLASS-TYPE, dùng để chọn khai báo thắng khi các khai báo cùng origin và cùng layer
+  en: The weight of a CSS selector, written as ID-CLASS-TYPE, used to pick the winning declaration among declarations from the same origin and layer
+  phat-am: /ˌspɛsɪˈfɪsɪti/
+  vi-du: "The library selector has a specificity of 0-3-0, so our single class loses unless it sits in a later layer."
+
+# --- css-03 ---
+Containing block:
+  vi: Khối mà kích thước và vị trí của một phần tử được tính theo. Với position fixed thường là viewport, trừ khi một ancestor có transform, filter hoặc thuộc tính tương tự
+  en: The box an element's size and position are calculated against. For position fixed it is usually the viewport, unless an ancestor has a transform, filter or similar property
+  phat-am: /kənˈteɪnɪŋ blɒk/
+  vi-du: "A transform on the page wrapper became the containing block of our fixed modal."
+Stacking context:
+  vi: Nhóm phần tử được xếp lớp như một khối duy nhất trong ngữ cảnh cha. z-index của con chỉ được so sánh bên trong nhóm đó
+  en: A group of elements stacked as a single unit inside its parent context. Children's z-index values are only compared inside that group
+  phat-am: /ˈstækɪŋ ˈkɒntɛkst/
+  vi-du: "The card's transform creates a stacking context, so the dropdown's z-index never competes with the header."
+
+# --- css-04 ---
+Container query:
+  vi: Quy tắc @container áp style cho hậu duệ dựa trên kích thước của ancestor gần nhất được khai báo là container, thay vì kích thước viewport
+  en: An @container rule that styles descendants based on the size of the nearest ancestor declared as a container, instead of the viewport size
+  phat-am: /kənˈteɪnər ˈkwɪəri/
+  vi-du: "The card uses a container query on its wrapper, so it adapts in the sidebar and in the main grid without a variant prop."
+
+# --- css-06 ---
+Custom property:
+  day-du: CSS custom property
+  vi: Biến CSS khai báo bằng hai gạch ngang (--ten), đọc bằng var(), sống lúc chạy và được kế thừa theo cây DOM
+  en: A CSS variable declared with two dashes (--name) and read with var(), which lives at runtime and inherits down the DOM tree
+  phat-am: /ˈkʌstəm ˈprɒpərti/
+  vi-du: "We pass the progress value through a custom property instead of generating a new class."
+Design token:
+  vi: Giá trị thiết kế có tên (màu, khoảng cách, bo góc) lưu ở dạng dữ liệu độc lập nền tảng, rồi được build ra CSS, iOS, Android
+  en: A named design value (color, spacing, radius) stored as platform-independent data and built into CSS, iOS and Android outputs
+  phat-am: /dɪˈzaɪn ˈtoʊkən/
+  vi-du: "Components only use semantic tokens like color.status.ok, never the raw palette."
+
+# --- css-07 ---
+Compositing:
+  vi: Bước cuối của quá trình render, ghép các lớp đã vẽ thành khung hình; animation chỉ đổi transform hoặc opacity có thể chỉ cần bước này
+  en: The last rendering step, which combines painted layers into the frame; animations that only change transform or opacity may need only this step
+  phat-am: /kəmˈpɒzɪtɪŋ/
+  vi-du: "Moving the slide-in to transform keeps it on the compositing stage."
+Containment:
+  day-du: CSS containment
+  vi: Cam kết với trình duyệt rằng một cây con độc lập với phần còn lại của trang (về layout, paint, style hoặc kích thước), để trình duyệt giới hạn phạm vi tính toán
+  en: A promise to the browser that a subtree is independent from the rest of the page (for layout, paint, style or size), so the browser can limit the scope of its work
+  phat-am: /kənˈteɪnmənt/
+  vi-du: "Paint containment clipped our tooltip because it overflowed the card."
+
+# --- css-09 ---
+Contrast ratio:
+  vi: Tỷ lệ độ sáng tương đối giữa màu sáng hơn và màu tối hơn theo công thức của WCAG, từ 1:1 tới 21:1
+  en: The ratio of relative luminance between the lighter and darker color using the WCAG formula, from 1:1 to 21:1
+  phat-am: /ˈkɒntrɑːst ˈreɪʃioʊ/
+  vi-du: "Body text needs a contrast ratio of at least 4.5:1 against its background."
+Focus indicator:
+  vi: Dấu hiệu nhìn thấy (thường là viền) cho biết phần tử nào đang nhận focus bàn phím
+  en: The visible cue, usually an outline, that shows which element has keyboard focus
+  phat-am: /ˈfoʊkəs ˈɪndɪkeɪtər/
+  vi-du: "The CSS reset removed the focus indicator, so keyboard users got lost."
+Roving tabindex:
+  vi: Cách quản lý focus trong widget phức hợp, chỉ một phần tử con có tabindex 0, các phần tử khác tabindex -1, phím mũi tên chuyển focus bên trong
+  en: A focus management technique for composite widgets where one child has tabindex 0, the others tabindex -1, and arrow keys move focus inside
+  phat-am: /ˈroʊvɪŋ ˈtæbˌɪndɛks/
+  vi-du: "With roving tabindex the toolbar is a single Tab stop."
+
+# --- fsd-01 ---
+Cursor pagination:
+  vi: Phân trang neo vào một phần tử thay vì vị trí. Client gửi lại cursor của phần tử cuối đã thấy, server trả các phần tử đứng sau nó
+  en: Pagination anchored to an item instead of a position. The client sends back the cursor of the last item it saw and the server returns the items after it
+  phat-am: /ˈkɜːrsər ˌpædʒɪˈneɪʃən/
+  vi-du: "We moved the feed to cursor pagination so new posts at the top no longer cause duplicates on page 2."
+
+# --- fsd-02 ---
+Heartbeat:
+  vi: Tin nhỏ gửi đều đặn để kiểm một kết nối còn sống; quá một khoảng không thấy trả lời thì coi là đã mất kết nối
+  en: A small message sent at a regular interval to check that a connection is still alive; no reply within a window means the connection is treated as dead
+  phat-am: /ˈhɑːrtbiːt/
+  vi-du: "The browser API does not expose WebSocket pings, so we send an application-level heartbeat every few seconds."
+
+# --- fsd-03 ---
+CRDT:
+  day-du: Conflict-free Replicated Data Type
+  vi: Cấu trúc dữ liệu cho phép sửa độc lập trên từng bản sao, kể cả offline, và luôn gộp tự động về cùng một trạng thái
+  en: A data structure that lets each replica be edited independently, even offline, and always merges automatically into the same state
+  phat-am: /ˌsiː ɑːr diː ˈtiː/
+  vi-du: "Offline editing was the main requirement, so we picked a CRDT library instead of OT."
+OT:
+  day-du: Operational Transformation
+  vi: Họ thuật toán cộng tác biến đổi tham số của một thao tác theo các thao tác đồng thời đã áp, để mọi bản sao ra cùng nội dung
+  en: A family of collaboration algorithms that transforms an operation's parameters against concurrent operations already applied, so every replica ends with the same content
+  phat-am: /ˌoʊ ˈtiː/
+  vi-du: "With OT, the server transforms B's delete at position 2 into a delete at position 3."
+Tombstone:
+  vi: Dấu đánh dấu một phần tử đã bị xóa nhưng vẫn được giữ lại trong cấu trúc dữ liệu để các bản sao gộp đúng
+  en: A marker that records an element as deleted while keeping it in the data structure so replicas can still merge correctly
+  phat-am: /ˈtuːmstoʊn/
+  vi-du: "Garbage collection removes old tombstones so the shared document does not keep growing."
+
+# --- fsd-04 ---
+Overscan:
+  vi: Số dòng render thêm ở hai đầu ngoài khung nhìn trong danh sách ảo hóa, để cuộn nhanh không thấy khoảng trống
+  en: The extra rows rendered beyond each end of the viewport in a virtualized list, so fast scrolling does not show blank space
+  phat-am: /ˈoʊvərskæn/
+  vi-du: "We render an overscan of five rows above and below the viewport."
+
+# --- fsd-05 ---
+N+1 problem:
+  vi: Một truy vấn ban đầu kéo theo N truy vấn tiếp theo, mỗi truy vấn lấy dữ liệu cho một phần tử, thay vì gom lại thành một lần
+  en: One initial request that leads to N follow-up requests, one per item, instead of being batched into a single request
+  phat-am: /ɛn plʌs wʌn ˈprɒbləm/
+  vi-du: "The friends field caused an N+1 problem until we batched the lookups with DataLoader."
+
+# --- fsd-07 ---
+Offline-first:
+  vi: Cách thiết kế trong đó giao diện đọc và ghi dữ liệu cục bộ trước, còn mạng chỉ là kênh đồng bộ chạy nền
+  en: A design where the UI reads and writes local data first, and the network is only a background sync channel
+  phat-am: /ˌɒfˈlaɪn ˈfɜːrst/
+  vi-du: "Going offline-first meant every Save wrote to IndexedDB before anything touched the network."
+Outbox:
+  vi: Hàng đợi cục bộ chứa các thao tác ghi đang chờ gửi lên server, mỗi thao tác chỉ bị xóa khi server xác nhận
+  en: A local queue of write operations waiting to be sent to the server, each removed only once the server confirms it
+  phat-am: /ˈaʊtbɒks/
+  vi-du: "The record and its outbox entry are written in the same IndexedDB transaction."
+
+# --- fsd-08 ---
+Micro-frontend:
+  vi: Kiểu kiến trúc trong đó các ứng dụng frontend do từng team giao hàng độc lập được ghép thành một sản phẩm lớn hơn
+  en: An architectural style where independently deliverable frontend applications, usually owned by separate teams, are composed into a greater whole
+  phat-am: /ˈmaɪkroʊ ˈfrʌntˌɛnd/
+  vi-du: "Each micro-frontend has its own pipeline and deploys without waiting for the other teams."
+Module Federation:
+  vi: Cơ chế của webpack cho nhiều build riêng ghép thành một ứng dụng lúc chạy, mỗi build vừa lộ module vừa dùng module của build khác và chia sẻ dependency qua share scope
+  en: A webpack mechanism that lets separate builds form one application at runtime, each exposing and consuming modules and sharing dependencies through a share scope
+  phat-am: /ˈmɒdjuːl ˌfɛdəˈreɪʃən/
+  vi-du: "With Module Federation, react is shared as a singleton so the page loads only one copy."
+
+# --- fsd-09 ---
+Feature flag:
+  day-du: Feature flag (feature toggle)
+  vi: Cờ bật tắt một hành vi của ứng dụng lúc chạy mà không cần deploy lại, dùng để release dần, A/B test hoặc tắt nhanh khi có sự cố
+  en: A switch that turns application behaviour on or off at runtime without a redeploy, used for gradual releases, A/B tests or quick shut-offs during incidents
+  phat-am: /ˈfiːtʃər flæɡ/
+  vi-du: "The new checkout shipped behind a feature flag enabled for a small cohort."
+Kill switch:
+  vi: Feature flag dùng để tắt nhanh hoặc giảm một chức năng trên production khi có sự cố hay quá tải, không cần release
+  en: A feature flag used to quickly disable or degrade a feature in production during an incident or heavy load, without a release
+  phat-am: /ˈkɪl swɪtʃ/
+  vi-du: "Ops flipped the kill switch and the error rate dropped within a minute."
+
+# --- fsd-10 ---
+Sampling:
+  vi: Lấy mẫu, chỉ giữ hoặc gửi một phần dữ liệu quan sát (sự kiện, trace, phiên) để tiết kiệm chi phí
+  en: Keeping or sending only a fraction of observability data (events, traces, sessions) to save cost
+  phat-am: /ˈsæmplɪŋ/
+  vi-du: "We sample traces per session but never sample error counts."
+Trace context:
+  vi: Thông tin định danh một thao tác đi qua nhiều hệ thống, truyền theo request (theo chuẩn W3C là header traceparent) để nối log và trace của các bên
+  en: Identifiers for one operation as it crosses several systems, passed along with requests (the W3C standard uses the traceparent header) so their logs and traces can be joined
+  phat-am: /treɪs ˈkɒntɛkst/
+  vi-du: "Propagating trace context from the browser let us find the backend log for the failing click."
+
+# --- infra-01 ---
+Branch protection:
+  vi: Quy tắc đặt trên một nhánh quan trọng của repo, ví dụ bắt buộc các check CI phải qua thì mới được merge
+  en: Rules set on an important branch of a repository, for example requiring CI checks to pass before anything can be merged
+  phat-am: /bræntʃ prəˈtɛkʃən/
+  vi-du: "We made the typecheck job a required check in branch protection."
+Transpile:
+  vi: Biến đổi mã nguồn sang một dạng mã nguồn khác cùng mức trừu tượng, ví dụ bỏ phần kiểu của TypeScript để ra JavaScript, mà không kiểm tra kiểu
+  en: Convert source code into other source code at the same level, for example stripping TypeScript types to get JavaScript, without checking the types
+  phat-am: /trænsˈpaɪl/
+  vi-du: "Vite only transpiles .ts files, so a type error still builds."
+
+# --- infra-02 ---
+Peer dependency:
+  vi: Dependency mà một package cần nhưng không tự mang theo, nó yêu cầu app cài đặt để mọi package dùng chung một bản, ví dụ thư viện component khai react là peer dependency
+  en: A dependency a package needs but does not bring itself; it asks the host app to install it so every package shares one copy, for example a component library declaring react as a peer dependency
+  phat-am: /pɪər dɪˈpɛndənsi/
+  vi-du: "Move react to peerDependencies so the app provides the only copy."
+
+# --- infra-03 ---
+Critical path:
+  vi: Đường găng, chuỗi việc phụ thuộc nhau dài nhất trong pipeline, quyết định tổng thời gian phải chờ
+  en: The longest chain of dependent steps in a pipeline, which sets the total time you have to wait
+  phat-am: /ˈkrɪtɪkəl pæθ/
+  vi-du: "Making lint faster did nothing because it was not on the critical path."
+Shard:
+  vi: Một phần của bộ test được chia ra để chạy song song trên máy hoặc job riêng
+  en: One slice of a test suite, split off so it can run in parallel on its own machine or job
+  phat-am: /ʃɑːrd/
+  vi-du: "We split the e2e suite into three shards that run as separate jobs."
+
+# --- infra-04 ---
+Runtime config:
+  vi: Cấu hình được app nạp lúc chạy, ví dụ từ một file config.json do từng môi trường cung cấp, thay vì được thay vào bundle lúc build
+  en: Configuration the app loads at runtime, for example from a config.json served by each environment, instead of being replaced into the bundle at build time
+  phat-am: /ˈrʌnˌtaɪm kənˈfɪɡ/
+  vi-du: "With runtime config, the same dist goes to staging and production."
+
+# --- infra-05 ---
+Expand and contract:
+  vi: Cách làm thay đổi không tương thích ngược qua ba pha, mở rộng để hỗ trợ cả cũ và mới, chuyển dần mọi nơi dùng, rồi thu hẹp bỏ phần cũ
+  en: Making a backward-incompatible change in three phases, expanding to support old and new, migrating every usage, then contracting to remove the old
+  phat-am: /ɪkˈspænd ænd ˈkɒntrækt/
+  vi-du: "We renamed the field with expand and contract, so every release could still be rolled back."
+Roll forward:
+  vi: Sửa sự cố bằng cách phát hành nhanh một bản mới đã vá, thay vì lùi về bản cũ
+  en: Fixing an incident by quickly shipping a new patched release instead of going back to an older one
+  phat-am: /roʊl ˈfɔːrwərd/
+  vi-du: "The old release could not read the new data, so we rolled forward with a fix."
+
+# --- infra-07 ---
+Grace period:
+  vi: Khoảng thời gian hệ thống chờ một tiến trình tự tắt sau tín hiệu dừng, hết thời gian thì giết cứng
+  en: The time a system waits for a process to stop on its own after a stop signal before killing it
+  phat-am: /ɡreɪs ˈpɪəriəd/
+  vi-du: "The pod lived exactly the full grace period, so it was killed rather than exiting."
+PID 1:
+  day-du: Process ID 1
+  vi: Tiến trình đầu tiên trong một container hay hệ điều hành, có hành vi đặc biệt với tín hiệu và phải thu dọn tiến trình con
+  en: The first process in a container or operating system, with special signal handling and the duty of reaping child processes
+  phat-am: /ˌpiː aɪ ˈdiː wʌn/
+  vi-du: "Node was running as PID 1 and ignored SIGINT."
+Rolling update:
+  vi: Cách triển khai thay dần từng pod hay máy chạy bản cũ bằng bản mới, nên trong lúc cuộn có cả hai bản cùng phục vụ
+  en: A deployment that replaces old instances with new ones a few at a time, so both versions serve traffic during the rollout
+  phat-am: /ˈroʊlɪŋ ˈʌpdeɪt/
+  vi-du: "During the rolling update, old pods were killed before they finished their requests."
+
+# --- infra-08 ---
+Cold start:
+  vi: Lần gọi phải chờ nền tảng tải code và dựng môi trường chạy mới, cộng thêm thời gian khởi tạo trước khi xử lý request
+  en: An invocation that waits for the platform to download code and set up a new execution environment, plus initialisation, before handling the request
+  phat-am: /koʊld stɑːrt/
+  vi-du: "The slow requests at 6 a.m. were all cold starts with a long Init Duration."
+Provisioned concurrency:
+  vi: Tính năng của AWS Lambda giữ sẵn một số môi trường đã khởi tạo để request không phải chờ cold start, tính thêm phí
+  en: An AWS Lambda feature that keeps a set number of environments initialised in advance so requests skip the cold start, at extra cost
+  phat-am: /prəˈvɪʒənd kənˈkʌrənsi/
+  vi-du: "We schedule provisioned concurrency before the morning peak."
+
+# --- infra-09 ---
+Release health:
+  vi: Bộ chỉ số theo từng bản phát hành, như tỉ lệ phiên và người dùng không gặp crash và mức độ bản đó được dùng, để so bản mới với bản cũ
+  en: Per-release metrics, such as crash free sessions and users and how widely a release is used, for comparing a new release with the previous one
+  phat-am: /rɪˈliːs hɛlθ/
+  vi-du: "We widen the canary only if release health stays above the threshold."
+
+# --- infra-10 ---
+Trusted publishing:
+  vi: Cách publish package từ CI bằng danh tính OIDC ngắn hạn do nền tảng CI cấp, thay cho token dài hạn lưu làm secret
+  en: Publishing packages from CI using a short-lived OIDC identity issued by the CI platform instead of a long-lived token stored as a secret
+  phat-am: /ˈtrʌstɪd ˈpʌblɪʃɪŋ/
+  vi-du: "After moving to trusted publishing, there was no NPM_TOKEN left to steal."
+
+# --- perf-01 ---
+CrUX:
+  day-du: Chrome User Experience Report
+  vi: Bộ dữ liệu hiệu năng từ người dùng Chrome thật đủ điều kiện, tổng hợp theo cửa sổ trượt 28 ngày
+  en: Google's dataset of performance measurements from eligible real Chrome users, aggregated over a rolling 28-day window
+  phat-am: /krʌks/
+  vi-du: "Search Console reads CrUX, so it only sees eligible Chrome users."
+LCP:
+  day-du: Largest Contentful Paint
+  vi: Thời điểm phần tử ảnh hoặc khối chữ lớn nhất trong viewport được vẽ, tính từ lúc bắt đầu điều hướng
+  en: Time from the start of navigation until the largest image or text block in the viewport is rendered
+  phat-am: /ɛl siː ˈpiː/
+  vi-du: "The hero image is our LCP element on mobile."
+Soft navigation:
+  vi: Chuyển trang bên trong SPA bằng JavaScript (đổi URL qua History hoặc Navigation API) mà không tải tài liệu mới
+  en: A page change inside an SPA done with JavaScript (changing the URL through the History or Navigation API) without loading a new document
+  phat-am: /sɒft ˌnævɪˈɡeɪʃən/
+  vi-du: "Back between two routes of the SPA is a soft navigation, so the bfcache does not apply."
+
+# --- perf-02 ---
+Element render delay:
+  vi: Phần cuối của LCP, từ lúc tài nguyên LCP tải xong tới lúc phần tử LCP được vẽ hoàn chỉnh
+  en: The last part of LCP, from when the LCP resource finishes loading until the LCP element is fully rendered
+  phat-am: /ˈɛlɪmənt ˈrɛndər dɪˈleɪ/
+  vi-du: "The image arrived early, but element render delay ate two seconds while the page was hidden."
+
+# --- perf-04 ---
+CLS:
+  day-du: Cumulative Layout Shift
+  vi: Chỉ số ổn định bố cục, lấy đợt xê dịch bố cục bất ngờ có tổng điểm lớn nhất trong suốt vòng đời trang
+  en: Visual stability metric that takes the burst of unexpected layout shifts with the largest total score over the life of the page
+  phat-am: /siː ɛl ˈɛs/
+  vi-du: "Our CLS jumped because the ad slot collapsed when no ad was returned."
+
+# --- perf-05 ---
+Layout thrashing:
+  vi: Đọc và ghi style xen kẽ liên tục, thường trong vòng lặp, khiến trình duyệt phải tính lại layout ở mỗi lần đọc
+  en: Repeatedly interleaving style reads and writes, usually in a loop, so the browser must recompute layout on every read
+  phat-am: /ˈleɪaʊt ˈθræʃɪŋ/
+  vi-du: "The expand-all loop was layout thrashing: one forced layout per row."
+LoAF:
+  day-du: Long Animation Frame
+  vi: Khung hình mà lần cập nhật render bị trễ quá 50 ms; API cùng tên báo các khung hình này kèm thông tin từng script góp vào
+  en: A frame whose rendering update is delayed beyond 50 ms; the API of the same name reports these frames with per-script attribution
+  phat-am: /ləʊf/
+  vi-du: "The LoAF entries pointed at the chat widget's click listener."
+
+# --- perf-07 ---
+Art direction:
+  vi: Phục vụ ảnh cắt khung hoặc bố cục khác nhau theo kích thước màn hình, không chỉ là cùng một ảnh ở độ phân giải khác
+  en: Serving differently cropped or composed images for different layouts, not just the same image at different resolutions
+  phat-am: /ɑːrt dəˈrɛkʃən/
+  vi-du: "The hero needs art direction: a tight portrait crop on mobile and a wide shot on desktop."
+Preload scanner:
+  vi: Bộ quét phụ của trình duyệt đọc trước HTML để phát hiện và tải sớm ảnh, script, stylesheet trong khi parser chính còn đang bận
+  en: A secondary browser parser that scans ahead in the HTML to discover and start fetching images, scripts and stylesheets while the main parser is still busy
+  phat-am: /ˈpriːloʊd ˈskænər/
+  vi-du: "The preload scanner had already fetched the big image before our JavaScript could swap it."
+
+# --- perf-08 ---
+Conditional request:
+  vi: Request kèm header như If-None-Match hoặc If-Modified-Since để hỏi server bản đã lưu còn dùng được không, server trả 304 nếu không đổi
+  en: A request carrying a header such as If-None-Match or If-Modified-Since to ask whether a stored copy is still valid, answered with 304 if unchanged
+  phat-am: /kənˈdɪʃənəl rɪˈkwɛst/
+  vi-du: "With no-cache, every page load sends a conditional request and usually gets a 304."
+Heuristic caching:
+  vi: Việc cache tự ước lượng thời hạn tươi cho response không khai báo Cache-Control, thường theo một tỉ lệ của khoảng thời gian kể từ Last-Modified
+  en: A cache estimating a freshness lifetime for a response that has no explicit Cache-Control, usually as a fraction of the time since Last-Modified
+  phat-am: /hjʊˈrɪstɪk ˈkæʃɪŋ/
+  vi-du: "Our index.html had no Cache-Control, so heuristic caching kept users on the old build."
+Shared cache:
+  vi: Cache dùng chung cho nhiều người dùng, như CDN hay proxy, khác với cache riêng của từng trình duyệt
+  en: A cache that serves many users, such as a CDN or proxy, as opposed to a single browser's private cache
+  phat-am: /ʃɛərd kæʃ/
+  vi-du: "s-maxage only applies to shared caches like our CDN."
+
+# --- perf-09 ---
+CSR:
+  day-du: Client-side rendering
+  vi: Render trang ngay trong trình duyệt bằng JavaScript, server chỉ gửi HTML gần rỗng cùng bundle
+  en: Rendering the page in the browser with JavaScript, with the server sending a near-empty HTML shell plus the bundle
+  phat-am: /ˌsiː ɛs ˈɑːr/
+  vi-du: "With CSR, the LCP image only appears after the bundle has run and the API has answered."
+ISR:
+  day-du: Incremental Static Regeneration
+  vi: Cơ chế của Next.js phục vụ trang tĩnh từ cache và sinh lại trang ở nền sau một khoảng thời gian hoặc khi được yêu cầu
+  en: A Next.js feature that serves static pages from cache and regenerates them in the background after a time interval or on demand
+  phat-am: /ˌaɪ ɛs ˈɑːr/
+  vi-du: "With ISR, the first visitor after expiry still gets the stale page."
+SSR:
+  day-du: Server-side rendering
+  vi: Server render HTML đầy đủ cho từng request điều hướng rồi gửi về trình duyệt
+  en: The server renders the full HTML for each navigation request and sends it to the browser
+  phat-am: /ˌɛs ɛs ˈɑːr/
+  vi-du: "SSR gave us a faster LCP but our TTFB went up."
+Static rendering:
+  vi: Render HTML lúc build, mỗi URL một file dựng sẵn, có thể phục vụ thẳng từ CDN
+  en: Rendering HTML at build time, one prebuilt file per URL, which can be served directly from a CDN
+  phat-am: /ˈstætɪk ˈrɛndərɪŋ/
+  vi-du: "Static rendering works well until you have tens of thousands of URLs."
+
+# --- perf-10 ---
+Lighthouse CI:
+  day-du: LHCI
+  vi: Bộ công cụ chạy Lighthouse nhiều lần trong CI, gộp kết quả và kiểm assertion để chặn hồi quy hiệu năng
+  en: A toolset that runs Lighthouse several times in CI, aggregates the results and checks assertions to block performance regressions
+  phat-am: /ˈlaɪthaʊs ˌsiː ˈaɪ/
+  vi-du: "Lighthouse CI runs five times per URL and asserts on the median LCP."
+Performance budget:
+  vi: Ngưỡng hiệu năng cụ thể (kích thước bundle, chỉ số lab hoặc field) mà mỗi thay đổi không được vượt, thường được kiểm tự động trong CI
+  en: A concrete performance threshold (bundle size, lab or field metric) that no change may exceed, usually checked automatically in CI
+  phat-am: /pərˈfɔːrməns ˈbʌdʒɪt/
+  vi-du: "The performance budget blocked the PR that added a 90 kB charting library to the layout."
+
+# --- perf-11 ---
+Memory leak:
+  vi: Lỗi khiến trang giữ lại bộ nhớ không còn dùng, nên lượng bộ nhớ tăng dần theo thời gian hoặc theo số lần lặp lại một thao tác
+  en: A bug that makes a page keep memory it no longer needs, so memory use grows over time or with each repetition of an action
+  phat-am: /ˈmɛməri liːk/
+  vi-du: "The memory leak only showed up after users switched routes for a few hours."
+
+# --- sd-01 ---
+Load balancer:
+  vi: Bộ cân bằng tải, nhận request rồi chia cho nhiều instance phía sau và loại instance không khỏe ra khỏi vòng
+  en: A component that receives requests, spreads them across several instances behind it, and takes unhealthy instances out of rotation
+  phat-am: /loʊd ˈbælənsər/
+  vi-du: "The load balancer stopped sending traffic to the instance that failed its health check."
+Stateless service:
+  vi: Dịch vụ không giữ trạng thái cần cho request sau trong bộ nhớ hay đĩa của process, nên request nào tới instance nào cũng được
+  en: A service that keeps no state needed by later requests in process memory or local disk, so any request can go to any instance
+  phat-am: /ˈsteɪtləs ˈsɜːrvɪs/
+  vi-du: "Once sessions moved to Redis, the checkout API became a stateless service."
+Sticky session:
+  vi: Cấu hình load balancer gắn một client với một instance cố định, thường qua cookie, để request sau vào đúng máy đang giữ phiên
+  en: A load balancer setting that pins a client to one instance, usually via a cookie, so later requests reach the machine holding the session
+  phat-am: /ˈstɪki ˈsɛʃən/
+  vi-du: "Sticky sessions hid the bug until scale-in removed the instance holding the session."
+
+# --- sd-03 ---
+Monotonic reads:
+  vi: Cam kết nhất quán rằng một process đã đọc thấy trạng thái mới thì lần đọc sau không lùi về trạng thái cũ hơn
+  en: A consistency guarantee that once a process has seen a state, its later reads never go back to an older state
+  phat-am: /ˌmɒnəˈtɒnɪk riːdz/
+  vi-du: "Alternating between two replicas on refresh violated monotonic reads."
+Read replica:
+  vi: Bản sao chỉ đọc của database, nhận luồng thay đổi từ primary và phục vụ truy vấn đọc để giảm tải cho primary
+  en: A read-only copy of a database that receives the change stream from the primary and serves read queries to offload it
+  phat-am: /riːd ˈrɛplɪkə/
+  vi-du: "The profile GET went to a read replica that had not replayed the update yet."
+Read your writes:
+  vi: Cam kết nhất quán rằng một process đã ghi gì thì lần đọc sau của chính process đó phải thấy
+  en: A consistency guarantee that a process always observes its own earlier writes in its later reads
+  phat-am: /riːd jʊər raɪts/
+  vi-du: "Reading from an asynchronous replica broke read your writes for the profile page."
+Replication lag:
+  vi: Độ trễ giữa lúc một thay đổi được commit ở primary và lúc nó hiện ra trên bản sao
+  en: The delay between a change being committed on the primary and it becoming visible on a replica
+  phat-am: /ˌrɛplɪˈkeɪʃən læɡ/
+  vi-du: "At peak hours the replication lag grew and users saw their old name."
+
+# --- sd-04 ---
+Hot shard:
+  vi: Shard nhận phần tải đọc hoặc ghi lớn bất thường so với các shard khác, thường do một khóa quá nóng hoặc khóa tăng đơn điệu
+  en: A shard that gets an unusually large share of reads or writes compared with the others, often because of one very hot key or a monotonically increasing key
+  phat-am: /hɒt ʃɑːrd/
+  vi-du: "One giant group chat turned its shard into a hot shard."
+Scatter-gather:
+  vi: Kiểu truy vấn gửi tới mọi shard rồi gộp kết quả lại, chậm dần khi số shard tăng
+  en: A query pattern that is sent to every shard and then merges the results, getting slower as shards are added
+  phat-am: /ˈskætər ˈɡæðər/
+  vi-du: "Without the shard key in the filter, the query became scatter-gather."
+Shard key:
+  vi: Trường hoặc tổ hợp trường quyết định mỗi bản ghi nằm ở shard nào, và truy vấn có nhắm được một shard hay phải hỏi mọi shard
+  en: The field or fields that decide which shard each record lives on, and whether a query can target one shard or must ask all of them
+  phat-am: /ʃɑːrd kiː/
+  vi-du: "With conversation_id as the shard key, opening a chat touches one shard."
+
+# --- sd-05 ---
+Token bucket:
+  vi: Thuật toán giới hạn tốc độ dùng một thùng chứa tối đa B token, nạp đều theo thời gian, mỗi request lấy một token, nên cho dồn ngắn tới B mà vẫn giữ tốc độ trung bình
+  en: A rate limiting algorithm with a bucket of at most B tokens refilled steadily over time, where each request takes one token, allowing short bursts up to B while holding the average rate
+  phat-am: /ˈtoʊkən ˈbʌkɪt/
+  vi-du: "With a token bucket, a burst of 20 requests passes and then the client is held to the refill rate."
+
+# --- sd-06 ---
+RPO:
+  day-du: Recovery Point Objective
+  vi: Lượng dữ liệu tối đa chấp nhận mất khi có sự cố, tính bằng khoảng thời gian từ điểm khôi phục dữ liệu gần nhất
+  en: The maximum amount of data you accept losing in a disaster, measured as the time since the last data recovery point
+  phat-am: /ˌɑːr piː ˈoʊ/
+  vi-du: "With asynchronous replication our RPO is a few seconds, not zero."
+RTO:
+  day-du: Recovery Time Objective
+  vi: Thời gian tối đa chấp nhận được từ lúc dịch vụ gián đoạn tới lúc khôi phục
+  en: The maximum acceptable delay between a service interruption and its restoration
+  phat-am: /ˌɑːr tiː ˈoʊ/
+  vi-du: "The failover drill took 25 minutes, so our real RTO is 25 minutes, not the 5 in the plan."
+Split brain:
+  vi: Tình trạng hai node cùng tin mình là primary và cùng nhận ghi, làm dữ liệu phân nhánh
+  en: A state where two nodes both believe they are the primary and both accept writes, so the data diverges
+  phat-am: /splɪt breɪn/
+  vi-du: "Without fencing the old primary, the failover caused a split brain."
+
+# --- sd-07 ---
+Burn rate:
+  vi: Tốc độ tiêu error budget so với SLO; burn rate bằng 1 nghĩa là tiêu vừa hết ngân sách đúng lúc hết cửa sổ SLO
+  en: How fast the error budget is consumed relative to the SLO; a burn rate of 1 uses exactly all of the budget by the end of the SLO window
+  phat-am: /bɜːrn reɪt/
+  vi-du: "Page when the burn rate stays above 14.4 over both the last hour and the last five minutes."
+Error budget:
+  vi: Phần không tin cậy được phép, bằng khoảng cách giữa 100% và SLO; còn ngân sách thì được phát hành, cạn thì ưu tiên độ tin cậy
+  en: The allowed unreliability, the gap between 100% and the SLO; while budget remains you can release, when it runs out reliability comes first
+  phat-am: /ˈɛrər ˈbʌdʒɪt/
+  vi-du: "The bad deploy used 40% of this month's error budget in one afternoon."
+SLI:
+  day-du: Service Level Indicator
+  vi: Số đo định lượng về một khía cạnh của mức dịch vụ, thường là tỉ lệ sự kiện tốt trên tổng số sự kiện
+  en: A quantitative measure of some aspect of the level of service, often the ratio of good events to total events
+  phat-am: /ˌɛs ɛl ˈaɪ/
+  vi-du: "Our checkout SLI is the share of started checkouts that complete within 30 seconds."
+SLO:
+  day-du: Service Level Objective
+  vi: Giá trị hoặc khoảng mục tiêu cho một SLI trong một cửa sổ thời gian
+  en: A target value or range for an SLI over a time window
+  phat-am: /ˌɛs ɛl ˈoʊ/
+  vi-du: "The SLO is 99.9% successful checkouts over a rolling 30 days."
+
+# --- sd-08 ---
+Base62:
+  vi: Cách biểu diễn số bằng 62 ký tự a–z, A–Z, 0–9, cho chuỗi ngắn và an toàn trong URL
+  en: A way to write numbers using the 62 characters a–z, A–Z and 0–9, giving short URL-safe strings
+  phat-am: /beɪs ˌsɪksti ˈtuː/
+  vi-du: "Seven base62 characters give about 3.5 trillion possible short codes."
+
+# --- sd-09 ---
+Fan-out on read:
+  vi: Cách dựng feed lúc người dùng mở feed bằng cách gom bài mới nhất từ mọi tài khoản họ theo dõi rồi trộn; ghi rẻ, đọc đắt
+  en: Building the feed when the user opens it by gathering the newest posts from every account they follow and merging them; cheap writes, expensive reads
+  phat-am: /ˈfæn aʊt ɒn riːd/
+  vi-du: "Posts from big accounts are merged with fan-out on read."
+Fan-out on write:
+  vi: Cách dựng feed bằng cách chèn bài mới vào feed của từng người theo dõi ngay khi bài được đăng; đọc rẻ, ghi nhân theo số người theo dõi
+  en: Building feeds by inserting a new post into every follower's feed as soon as it is posted; cheap reads, writes multiplied by follower count
+  phat-am: /ˈfæn aʊt ɒn raɪt/
+  vi-du: "Fan-out on write turned one celebrity post into 30 million cache inserts."
+Read-your-writes:
+  vi: Bảo đảm rằng người vừa ghi dữ liệu sẽ luôn đọc thấy chính thay đổi đó, kể cả khi người khác có thể thấy muộn hơn
+  en: A guarantee that whoever just wrote data will always read their own change, even if others may see it later
+  phat-am: /riːd jɔːr raɪts/
+  vi-du: "The author gets read-your-writes because their own feed is updated synchronously."
+
+# --- sec-01 ---
+Preflight:
+  vi: Request OPTIONS mà trình duyệt tự gửi trước một request khác origin không đơn giản, để hỏi server có cho phép phương thức và header đó không
+  en: An OPTIONS request the browser sends on its own before a non-simple cross-origin request, to ask whether the server allows that method and those headers
+  phat-am: /ˈpriːflaɪt/
+  vi-du: "The preflight got a 401 because the auth middleware ran before CORS."
+Simple request:
+  vi: Request khác origin thỏa điều kiện về phương thức, header và Content-Type nên trình duyệt gửi luôn, không cần preflight
+  en: A cross-origin request that meets the method, header and Content-Type conditions, so the browser sends it without a preflight
+  phat-am: /ˈsɪmpəl rɪˈkwɛst/
+  vi-du: "A form POST with text/plain is a simple request, so it reaches the server without a preflight."
+
+# --- sec-02 ---
+Confidential client:
+  vi: Client OAuth chạy ở server, giữ được bí mật xác thực với máy chủ ủy quyền, khác với public client chạy trong trình duyệt
+  en: An OAuth client running on a server that can keep credentials for authenticating to the authorization server, unlike a public client in the browser
+  phat-am: /ˌkɑːnfɪˈdɛnʃəl ˈklaɪənt/
+  vi-du: "The BFF is a confidential client, so stolen codes cannot be exchanged in the browser."
+Implicit grant:
+  vi: Luồng OAuth cũ trong đó máy chủ ủy quyền trả access token thẳng trong URL chuyển hướng, nay không nên dùng
+  en: A legacy OAuth flow where the authorization server returns the access token directly in the redirect URL, no longer recommended
+  phat-am: /ɪmˈplɪsɪt ɡrænt/
+  vi-du: "The old SPA used the implicit grant, so the token ended up in the browser history."
+PKCE:
+  day-du: Proof Key for Code Exchange
+  vi: Cơ chế client gửi hash của một chuỗi bí mật lúc xin authorization code và gửi chuỗi gốc lúc đổi code, để code bị chặn không đổi được ra token
+  en: A mechanism where the client sends a hash of a secret when requesting the authorization code and the secret itself when redeeming it, so an intercepted code is useless
+  phat-am: /ˈpɪksi/
+  vi-du: "Public clients must use PKCE with the S256 method."
+Refresh token rotation:
+  vi: Mỗi lần dùng refresh token thì máy chủ cấp refresh token mới và vô hiệu cái cũ, nhờ đó phát hiện token cũ bị dùng lại
+  en: Issuing a new refresh token on every use and invalidating the old one, so reuse of an old token can be detected
+  phat-am: /rɪˈfrɛʃ ˈtoʊkən roʊˈteɪʃən/
+  vi-du: "Refresh token rotation caught the reuse, but it cannot stop a thief who holds the newest token."
+
+# --- sec-03 ---
+HTML sanitization:
+  vi: Làm sạch một chuỗi HTML bằng cách bỏ thẻ, thuộc tính và URL nguy hiểm, giữ phần định dạng được phép
+  en: Cleaning an HTML string by removing dangerous tags, attributes and URLs while keeping allowed formatting
+  phat-am: /ˌeɪtʃ tiː ɛm ˈɛl ˌsænɪtaɪˈzeɪʃən/
+  vi-du: "HTML sanitization with DOMPurify removed the onerror attribute."
+Sink:
+  vi: API hay thuộc tính nơi dữ liệu được ghi vào và có thể bị diễn dịch thành HTML hoặc code, như innerHTML hay eval
+  en: An API or property where data is written and may be interpreted as HTML or code, such as innerHTML or eval
+  phat-am: /sɪŋk/
+  vi-du: "Trusted Types locks down string assignments to dangerous sinks."
+XSS:
+  day-du: Cross-Site Scripting
+  vi: Lỗ hổng khiến site chạy code của kẻ tấn công như thể là code của chính site, trong trình duyệt của người dùng
+  en: A vulnerability that makes a site run an attacker's code as if it were the site's own code, in the user's browser
+  phat-am: /ˌɛks ɛs ˈɛs/
+  vi-du: "The stored XSS ran for every buyer who opened the product page."
+
+# --- sec-04 ---
+Nonce:
+  day-du: Number used once
+  vi: Giá trị ngẫu nhiên chỉ dùng một lần; trong CSP, server sinh mới cho mỗi response để đánh dấu thẻ script được phép chạy
+  en: A random value used only once; in CSP the server generates a new one per response to mark which script tags may run
+  phat-am: /nɒns/
+  vi-du: "The injected script had no nonce, so the strict CSP blocked it."
+Trusted Types:
+  vi: API trình duyệt khóa các sink nguy hiểm như innerHTML, chỉ nhận đối tượng do policy tạo thay vì chuỗi
+  en: A browser API that locks dangerous sinks such as innerHTML so they only accept objects created by a policy instead of strings
+  phat-am: /ˈtrʌstɪd taɪps/
+  vi-du: "With Trusted Types enforced, assigning a string to innerHTML throws a TypeError."
+
+# --- sec-05 ---
+Fetch Metadata:
+  vi: Nhóm header Sec-Fetch-* trình duyệt gửi kèm request, cho server biết request đến từ ngữ cảnh nào, như cùng origin hay site khác
+  en: The Sec-Fetch-* request headers that tell the server the context a request came from, such as same-origin or cross-site
+  phat-am: /fɛtʃ ˈmɛtəˌdeɪtə/
+  vi-du: "Fetch Metadata let us reject cross-site POSTs before authentication."
+Synchronizer token:
+  vi: Token chống CSRF do server sinh, gắn với phiên, gửi lại trong form hoặc header và được server so với giá trị lưu trong phiên
+  en: An anti-CSRF token generated by the server, bound to the session, sent back in a form or header and compared with the value stored in the session
+  phat-am: /ˈsɪŋkrənaɪzər ˈtoʊkən/
+  vi-du: "The change-email form now carries a synchronizer token."
+
+# --- sec-06 ---
+Open redirect:
+  vi: Lỗ hổng chuyển hướng mở, khi một endpoint chuyển người dùng tới URL lấy từ tham số mà không kiểm, nên kẻ tấn công mượn domain thật để dẫn người dùng sang site của mình
+  en: A vulnerability where an endpoint forwards the user to a URL taken from a parameter without validating it, so an attacker can borrow a trusted domain to send users to their own site
+  phat-am: /ˈoʊpən ˈriːdəˌrɛkt/
+  vi-du: "The login page had an open redirect through the returnTo parameter."
+Scheme-relative URL:
+  vi: URL bắt đầu bằng // và không có scheme, trình duyệt lấy scheme của trang hiện tại và coi phần sau // là host
+  en: A URL that starts with // and has no scheme, so the browser takes the current page's scheme and treats what follows // as the host
+  phat-am: /skiːm ˈrɛlətɪv ˌjuː ɑːr ˈɛl/
+  vi-du: "//evil.com looks like a path but is a scheme-relative URL pointing to another host."
+
+# --- sec-07 ---
+Gadget:
+  vi: Đoạn code hợp lệ đọc một thuộc tính có thể bị kế thừa từ prototype rồi đưa nó vào chỗ nguy hiểm, biến prototype pollution thành khai thác thật
+  en: Legitimate code that reads a property which can be inherited from the prototype and passes it to a dangerous sink, turning prototype pollution into a real exploit
+  phat-am: /ˈɡædʒɪt/
+  vi-du: "The note widget's optional innerHTML setting was the gadget that turned the pollution into XSS."
+Null-prototype object:
+  vi: Object không kế thừa từ Object.prototype, tạo bằng Object.create(null) hoặc object literal đặt __proto__ là null, nên không nhận thuộc tính bị bơm vào Object.prototype
+  en: An object that does not inherit from Object.prototype, created with Object.create(null) or a literal with __proto__ set to null, so it does not see properties injected into Object.prototype
+  phat-am: /nʌl ˈproʊtəˌtaɪp ˈɒbdʒɛkt/
+  vi-du: "Build the config as a null-prototype object so a polluted Object.prototype cannot fill in missing options."
+Prototype pollution:
+  vi: Lỗ hổng khi dữ liệu từ ngoài ghi được thuộc tính lên một prototype dùng chung như Object.prototype, làm mọi object kế thừa thuộc tính đó
+  en: A vulnerability where external data manages to write a property onto a shared prototype such as Object.prototype, so every object inherits that property
+  phat-am: /ˈproʊtəˌtaɪp pəˈluːʃən/
+  vi-du: "A query string like ?__proto__[innerHTML]=... caused prototype pollution in the filter parser."
+
+# --- sec-08 ---
+HSTS:
+  day-du: HTTP Strict Transport Security
+  vi: Cơ chế mà site gửi header Strict-Transport-Security qua HTTPS để trình duyệt nhớ rằng host đó chỉ được truy cập bằng HTTPS trong một khoảng thời gian
+  en: A mechanism where a site sends the Strict-Transport-Security header over HTTPS so the browser remembers that the host may only be accessed over HTTPS for a period of time
+  phat-am: /ˌeɪtʃ ɛs tiː ˈɛs/
+  vi-du: "With HSTS in place, typing http://app.example.com goes straight to HTTPS without a redirect."
+HSTS preload list:
+  vi: Danh sách domain cài sẵn trong trình duyệt, buộc dùng HTTPS ngay từ lần truy cập đầu tiên cho domain đó và mọi subdomain
+  en: A list of domains built into the browser that forces HTTPS from the very first visit for the domain and all its subdomains
+  phat-am: /ˌeɪtʃ ɛs tiː ˈɛs ˈpriːloʊd lɪst/
+  vi-du: "Once the domain was on the HSTS preload list, the old HTTP-only intranet subdomain stopped loading."
+On-path attacker:
+  vi: Kẻ tấn công nằm trên đường mạng giữa trình duyệt và server, ví dụ một điểm Wi-Fi giả, đọc và sửa được lưu lượng không mã hóa
+  en: An attacker sitting on the network path between the browser and the server, such as a rogue Wi-Fi access point, who can read and modify unencrypted traffic
+  phat-am: /ɒn pæθ əˈtækər/
+  vi-du: "An on-path attacker can rewrite the HTTP-to-HTTPS redirect and keep the user on plain HTTP."
+
+# --- sec-09 ---
+Install script:
+  vi: Script vòng đời (preinstall, install, postinstall) mà một gói khai báo, trình quản lý gói chạy nó trên máy đang cài đặt
+  en: A lifecycle script (preinstall, install, postinstall) declared by a package, which the package manager runs on the machine doing the install
+  phat-am: /ɪnˈstɔːl skrɪpt/
+  vi-du: "The malicious version stole tokens from an install script before any of our code ran."
+SRI:
+  day-du: Subresource Integrity
+  vi: Cơ chế gắn mã băm vào thuộc tính integrity của thẻ script hay link, trình duyệt từ chối tài nguyên nếu nội dung tải về không khớp mã băm
+  en: A mechanism that puts a hash in the integrity attribute of a script or link tag, so the browser refuses the resource if the downloaded content does not match
+  phat-am: /ˌɛs ɑːr ˈaɪ/
+  vi-du: "With SRI, a tampered file on the CDN fails to load instead of running."
+Supply chain attack:
+  vi: Tấn công chuỗi cung ứng, kẻ tấn công cài mã độc vào một gói, công cụ hay dịch vụ mà nhiều dự án phụ thuộc, để mã độc tự đi vào các dự án đó
+  en: An attack where malicious code is planted in a package, tool or service that many projects depend on, so the code reaches those projects on its own
+  phat-am: /səˈplaɪ tʃeɪn əˈtæk/
+  vi-du: "The supply chain attack reached us through a transitive dependency of our date library."
+
+# --- sec-10 ---
+PII:
+  day-du: Personally Identifiable Information
+  vi: Dữ liệu định danh cá nhân, như email, số điện thoại, số giấy tờ, đủ để nhận ra một người cụ thể
+  en: Personally identifiable information, such as an email, phone number or ID number, enough to identify a specific person
+  phat-am: /ˌpiː aɪ ˈaɪ/
+  vi-du: "The error tracker was receiving PII because the URL contained the user's email."
+Secret scanning:
+  vi: Quét tự động mã nguồn và lịch sử Git để tìm credential bị viết cứng như API key, mật khẩu, token
+  en: Automated scanning of source code and Git history for hardcoded credentials such as API keys, passwords and tokens
+  phat-am: /ˈsiːkrɪt ˈskænɪŋ/
+  vi-du: "Secret scanning found nothing because the key only lived in a CI environment variable."
+
+# --- test-01 ---
+Test pyramid:
+  vi: Mô hình phân bổ test của Mike Cohn, nhiều unit test nhỏ và nhanh ở đáy, càng lên tầng cao như UI hay E2E thì càng ít test
+  en: Mike Cohn's model for distributing tests, with many small fast unit tests at the base and fewer tests at each higher layer such as UI or E2E
+  phat-am: /tɛst ˈpɪrəmɪd/
+  vi-du: "Our suite looks like an ice-cream cone, the opposite of a test pyramid."
+Testing Trophy:
+  vi: Mô hình phân bổ test của Kent C. Dodds gồm bốn tầng Static, Unit, Integration, E2E, đặt trọng tâm vào integration test
+  en: Kent C. Dodds' model with four layers, Static, Unit, Integration and E2E, that puts the emphasis on integration tests
+  phat-am: /ˈtɛstɪŋ ˈtroʊfi/
+  vi-du: "Following the Testing Trophy, most of our tests render a whole form with the network mocked."
+
+# --- test-02 ---
+Partial mock:
+  vi: Mock một module nhưng giữ phần lớn export thật, chỉ thay vài export, thường bằng cách trải module gốc lấy từ importOriginal rồi ghi đè
+  en: Mocking a module while keeping most of its real exports and replacing only a few, usually by spreading the original module from importOriginal and overriding
+  phat-am: /ˈpɑːrʃəl mɒk/
+  vi-du: "The partial mock replaced getPrice, but total still called the real one inside the module."
+Test double:
+  vi: Tên chung cho thứ đứng thay một phụ thuộc thật trong test, như stub trả giá trị dựng sẵn, spy ghi lại lời gọi, mock có kỳ vọng về cách được gọi, fake là bản cài đặt đơn giản chạy được
+  en: The general name for anything that stands in for a real dependency in a test, such as a stub returning canned values, a spy recording calls, a mock with call expectations, or a simple working fake
+  phat-am: /tɛst ˈdʌbəl/
+  vi-du: "We use an in-memory fake as the test double for IndexedDB."
+
+# --- test-03 ---
+Fake timers:
+  vi: Bản thay thế điều khiển được cho setTimeout, setInterval, Date và các API thời gian khác trong test, thời gian chỉ trôi khi test bảo nó trôi
+  en: Controllable replacements for setTimeout, setInterval, Date and other time APIs in tests, where time only moves when the test advances it
+  phat-am: /feɪk ˈtaɪmərz/
+  vi-du: "With fake timers the 15-minute session timeout test runs in a few milliseconds."
+
+# --- test-04 ---
+Contract test:
+  vi: Kiểm thử một điểm tích hợp bằng cách kiểm riêng từng bên xem thông điệp nó gửi hay nhận có khớp hợp đồng chung không, thay vì dựng cả hai bên cùng lúc
+  en: Testing an integration point by checking each side separately against a shared contract for the messages it sends or receives, instead of running both sides together
+  phat-am: /ˈkɒntrækt tɛst/
+  vi-du: "The provider's contract test failed as soon as total changed from a number to an object."
+
+# --- test-05 ---
+Flaky test:
+  vi: Test lúc xanh lúc đỏ trên cùng một code; với Playwright là test fail ở lần chạy đầu nhưng pass khi được retry
+  en: A test that sometimes passes and sometimes fails on the same code; in Playwright, a test that fails on the first run but passes when retried
+  phat-am: /ˈfleɪki tɛst/
+  vi-du: "The report showed one flaky test, so the pipeline was green even though the first attempt failed."
+
+# --- test-06 ---
+Baseline:
+  vi: Ảnh chuẩn đã được duyệt mà visual test đem ảnh chụp mới ra so
+  en: The approved reference image that a visual test compares each new screenshot against
+  phat-am: /ˈbeɪslaɪn/
+  vi-du: "Regenerate the baseline inside the CI Docker image, not on your laptop."
+Visual regression:
+  vi: Kiểm thử hồi quy giao diện, chụp ảnh màn hình rồi so với ảnh chuẩn đã duyệt để bắt lỗi hiển thị mà assertion DOM không thấy
+  en: Testing that captures screenshots and compares them with approved reference images to catch rendering bugs that DOM assertions miss
+  phat-am: /ˈvɪʒuəl rɪˈɡrɛʃən/
+  vi-du: "The visual regression suite caught a clipped price label that every DOM assertion missed."
+
+# --- test-08 ---
+Equivalent mutant:
+  vi: Mutant đổi mã nguồn nhưng không đổi hành vi của chương trình, nên không test nào diệt được
+  en: A mutant that changes the source code without changing the program's behaviour, so no test can ever kill it
+  phat-am: /ɪˈkwɪvələnt ˈmjuːtənt/
+  vi-du: "The last surviving mutant was an equivalent mutant, so we stopped chasing it."
+Mutation score:
+  vi: Tỉ lệ phần trăm mutant bị test phát hiện trên tổng số mutant hợp lệ
+  en: The percentage of valid mutants that the test suite detects
+  phat-am: /mjuːˈteɪʃən skɔːr/
+  vi-du: "The pricing module's mutation score rose from 61 to 84 after we added boundary tests."
+Mutation testing:
+  vi: Kiểm thử đột biến, cố ý chèn thay đổi nhỏ vào code rồi chạy test để xem test có phát hiện được thay đổi đó không
+  en: Testing the tests by inserting small changes into the code and checking whether the test suite detects each change
+  phat-am: /mjuːˈteɪʃən ˈtɛstɪŋ/
+  vi-du: "Mutation testing showed that no test checked the exact free-shipping boundary."
+
+# --- test-09 ---
+Sharding:
+  vi: Chia bộ test thành nhiều phần để chạy song song trên nhiều máy hoặc nhiều job CI
+  en: Splitting a test suite into parts that run in parallel on several machines or CI jobs
+  phat-am: /ˈʃɑːrdɪŋ/
+  vi-du: "With sharding across four jobs, the E2E suite finishes in a quarter of the time."
+
+# --- test-10 ---
+Bulk suppression:
+  vi: Cơ chế của ESLint ghi nhận các vi phạm đang có vào một file dùng chung để bật rule ở mức lỗi mà chỉ chặn vi phạm mới
+  en: An ESLint mechanism that records existing violations in a shared file so a rule can be enabled as an error while only new violations are blocked
+  phat-am: /bʌlk səˈprɛʃən/
+  vi-du: "We enabled the rule with a bulk suppression and pruned the file every sprint."
+Quality gate:
+  vi: Tập điều kiện máy tự kiểm trên mỗi PR (typecheck, lint, test, ngưỡng), không đạt thì không được merge
+  en: A set of conditions checked automatically on every PR (typecheck, lint, tests, thresholds) that must pass before merging
+  phat-am: /ˈkwɒləti ɡeɪt/
+  vi-du: "The quality gate failed because the PR added a floating promise."
+
+# --- web-01 ---
+FCP:
+  day-du: First Contentful Paint
+  vi: Thời điểm từ lúc bắt đầu điều hướng tới khi bất kỳ phần nội dung nào của trang (chữ, ảnh) được vẽ lên màn hình
+  en: Time from the start of navigation until any part of the page's content is rendered on screen
+  phat-am: /ɛf siː ˈpiː/
+  vi-du: "Our p75 FCP on mobile is in the poor range."
+Parser-blocking:
+  vi: Tài nguyên làm HTML parser dừng lại cho tới khi nó được tải và chạy xong, điển hình là script cổ điển không async hay defer
+  en: A resource that stops the HTML parser until it has been fetched and executed, typically a classic script without async or defer
+  phat-am: /ˈpɑːrsər ˈblɑːkɪŋ/
+  vi-du: "The vendor script in the head is parser-blocking, so the body is not parsed yet."
+Render-blocking:
+  vi: Tài nguyên mà trình duyệt phải chờ trước khi vẽ lần đầu, mặc định gồm stylesheet có media khớp
+  en: A resource the browser must wait for before the first render, by default stylesheets whose media matches
+  phat-am: /ˈrɛndər ˈblɑːkɪŋ/
+  vi-du: "Moving print styles to media print makes them non-render-blocking."
+
+# --- web-02 ---
+Compositor:
+  vi: Phần của trình duyệt ghép các layer đã vẽ thành khung hình cuối, có thể chạy animation transform và opacity mà không cần main thread
+  en: The part of the browser that combines painted layers into the final frame and can run transform and opacity animations without the main thread
+  phat-am: /kəmˈpɑːzɪtər/
+  vi-du: "Only transform and opacity can be animated by the compositor alone."
+Forced synchronous layout:
+  vi: Trình duyệt bị JavaScript ép tính layout ngay lập tức, sớm hơn lịch dựng khung bình thường, để trả về một giá trị hình học
+  en: Layout that JavaScript forces the browser to run immediately, earlier than the normal frame schedule, to return a geometry value
+  phat-am: /fɔːrst ˈsɪŋkrənəs ˈleɪaʊt/
+  vi-du: "Reading scrollHeight right after writing a style causes a forced synchronous layout."
+
+# --- web-03 ---
+Resource hint:
+  vi: Chỉ dẫn trong HTML như preload, prefetch, preconnect, dns-prefetch, báo cho trình duyệt điều nó chưa tự biết sớm về tài nguyên hay origin sắp dùng
+  en: An HTML instruction such as preload, prefetch, preconnect or dns-prefetch that tells the browser early about resources or origins it will need
+  phat-am: /ˈriːsɔːrs hɪnt/
+  vi-du: "Pick the resource hint by asking what the browser cannot discover on its own."
+
+# --- web-04 ---
+Best-effort storage:
+  vi: Chế độ lưu trữ mặc định, dữ liệu còn khi origin dưới quota và máy đủ chỗ, nhưng có thể bị trình duyệt xóa mà không báo
+  en: The default storage mode, where data survives while the origin is under quota and the device has space, but can be evicted without notice
+  phat-am: /bɛst ˈɛfərt ˈstɔːrɪdʒ/
+  vi-du: "IndexedDB data is best-effort storage unless the site is granted persistence."
+Eviction:
+  vi: Việc trình duyệt tự xóa dữ liệu lưu trữ của một origin mà người dùng hay trang web không yêu cầu, ví dụ khi đĩa sắp đầy
+  en: Automatic deletion of an origin's stored data by the browser, not initiated by the user or the site, for example under storage pressure
+  phat-am: /ɪˈvɪkʃən/
+  vi-du: "Under storage pressure, eviction removes the least recently used origin first."
+Persistent storage:
+  vi: Chế độ lưu trữ mà origin xin bằng navigator.storage.persist(), dữ liệu chỉ bị xóa khi người dùng tự xóa
+  en: A storage mode requested with navigator.storage.persist(), where data is only deleted when the user chooses to
+  phat-am: /pərˈsɪstənt ˈstɔːrɪdʒ/
+  vi-du: "Ask for persistent storage when the user saves their first draft, not on page load."
+
+# --- web-05 ---
+Precache:
+  vi: Tải sẵn và lưu vào cache một danh sách tài nguyên biết trước ngay trong lúc cài Service Worker
+  en: Fetching and caching a known list of resources up front while the service worker installs
+  phat-am: /ˌpriːˈkæʃ/
+  vi-du: "We precache the app shell in the install event."
+Service Worker:
+  vi: Script chạy nền, tách khỏi trang, đứng giữa trang và mạng để chặn và xử lý request trong phạm vi (scope) của nó
+  en: A background script, separate from the page, that sits between the page and the network and handles requests within its scope
+  phat-am: /ˈsɜːrvɪs ˈwɜːrkər/
+  vi-du: "The new service worker is installed but stuck in the waiting state."
+
+# --- web-06 ---
+Browsing context group:
+  vi: Nhóm các cửa sổ, tab và iframe có thể tham chiếu trực tiếp tới nhau, ví dụ qua window.opener hay window.open
+  en: A set of windows, tabs and iframes that can reference each other directly, for example through window.opener or window.open
+  phat-am: /ˈbraʊzɪŋ ˈkɒntɛkst ɡruːp/
+  vi-du: "With COOP same-origin, the OAuth popup opened in a new browsing context group, so window.opener was null."
+CORP:
+  day-du: Cross-Origin-Resource-Policy
+  vi: Header HTTP trên một tài nguyên, cho biết những origin hay site nào được nhúng nó ở chế độ no-cors (same-origin, same-site hoặc cross-origin)
+  en: An HTTP header on a resource that says which origins or sites may embed it in no-cors mode (same-origin, same-site or cross-origin)
+  phat-am: /kɔːrp/
+  vi-du: "The CDN images loaded again once they were served with CORP cross-origin."
+Spectre:
+  vi: Lớp tấn công kênh phụ lợi dụng thực thi suy đoán của CPU, đo thời gian để đọc dữ liệu trong bộ nhớ của cùng tiến trình
+  en: A class of side-channel attacks that abuse speculative execution in CPUs, using timing to read data from memory in the same process
+  phat-am: /ˈspɛktər/
+  vi-du: "Browsers hid SharedArrayBuffer because it can be turned into a precise timer for Spectre."
+
+# --- web-07 ---
+BroadcastChannel:
+  vi: API cho các tab, iframe và worker cùng origin (và cùng storage partition) gửi tin cho nhau qua một kênh có tên
+  en: An API that lets tabs, iframes and workers of the same origin (and storage partition) send messages to each other over a named channel
+  phat-am: /ˈbrɔːdkæst ˈtʃænəl/
+  vi-du: "The tab that logged out posted a message on the auth BroadcastChannel so the other tabs went to the login page."
+Leader election:
+  vi: Mẫu chọn ra đúng một bên (ví dụ một tab) làm "trưởng" để lo một việc chung, các bên còn lại chờ hoặc thay thế khi trưởng biến mất
+  en: A pattern that picks exactly one participant (for example one tab) as the leader for a shared job, while the others wait or take over when the leader disappears
+  phat-am: /ˈliːdər ɪˈlɛkʃən/
+  vi-du: "Leader election with Web Locks kept a single WebSocket open no matter how many tabs were open."
+
+# --- web-08 ---
+Infinite scroll:
+  vi: Kiểu danh sách tự tải và nối thêm nội dung khi người dùng cuộn gần tới cuối, thay vì chia trang
+  en: A list that loads and appends more content as the user scrolls near the end, instead of using pagination
+  phat-am: /ˈɪnfɪnət skroʊl/
+  vi-du: "The infinite scroll stopped growing because the sentinel never left the viewport."
+Sentinel:
+  vi: Phần tử rỗng đặt ở cuối danh sách chỉ để theo dõi; khi nó sắp vào màn hình thì tải thêm dữ liệu
+  en: An empty element placed at the end of a list only to be observed; when it is about to enter the screen, more data is loaded
+  phat-am: /ˈsɛntɪnəl/
+  vi-du: "We observe a single sentinel div instead of every product card."
+
+# --- web-09 ---
+bfcache:
+  day-du: Back/forward cache
+  vi: Cơ chế trình duyệt giữ nguyên cả trang (DOM và JavaScript heap) trong bộ nhớ khi người dùng rời đi, để Back hoặc Forward khôi phục gần như tức thì
+  en: A browser optimization that keeps the whole page (DOM and JavaScript heap) in memory when the user leaves, so Back or Forward restores it almost instantly
+  phat-am: /ˌbiː ɛf kæʃ/
+  vi-du: "An unload listener from the analytics SDK kept the list page out of the bfcache."
+
+# --- web-10 ---
+Page Lifecycle API:
+  vi: API và mô hình trạng thái của Chromium mô tả vòng đời một trang (active, passive, hidden, frozen, terminated, discarded) và các sự kiện chuyển giữa chúng
+  en: Chromium's API and state model describing a page's life cycle (active, passive, hidden, frozen, terminated, discarded) and the events between those states
+  phat-am: /peɪdʒ ˈlaɪfˌsaɪkəl ˌeɪ.piːˈaɪ/
+  vi-du: "The Page Lifecycle API says hidden is the last state change you can reliably observe."

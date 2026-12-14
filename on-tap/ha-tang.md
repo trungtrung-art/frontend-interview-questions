@@ -1022,13 +1022,13 @@ Pipeline CI có quyền mà dev không có: publish package, deploy production, 
 **1. Dependency: cài đúng thứ đã review, và chặn script lạ.**
 - Lockfile + cài đóng băng (`npm ci`, pnpm frozen trên CI) ở mục 5.
 - pnpm hiện hành (12.x) **chặn script build của dependency mặc định**: package không có trong `allowBuilds` bị coi là chưa review và không được chạy `preinstall`/`install`/`postinstall`; `strictDepBuilds` mặc định `true` khiến install **fail** nếu có script chưa review ([pnpm build settings](https://pnpm.io/settings/build)).
-- `minimumReleaseAge` (mặc định 1440 phút, tức một ngày) không cài phiên bản vừa phát hành chưa đủ lâu, giảm rủi ro dính bản độc bị gỡ trong vài giờ đầu.
+- `minimumReleaseAge` (mặc định 1440 phút, tức một ngày) không cài phiên bản vừa phát hành chưa đủ lâu, giảm rủi ro dính bản độc bị gỡ trong vài giờ đầu. Lưu ý: mặc định có sẵn này ở chế độ **không nghiêm**, không có bản nào đủ tuổi thì pnpm vẫn lấy bản chưa đủ tuổi để cài cho được; khai báo `minimumReleaseAge` tường minh thì chế độ nghiêm mới bật ([pnpm](https://pnpm.io/settings/dependency-resolution)).
 - `blockExoticSubdeps` mặc định `true`: chỉ dependency trực tiếp được dùng nguồn "lạ" như git hay tarball URL.
 - `trustPolicy: no-downgrade` làm install fail khi mức tin cậy của một package giảm so với các bản trước ([pnpm dependency resolution](https://pnpm.io/settings/dependency-resolution)).
 - Với npm, cờ `--ignore-scripts` chặn script ở mức thô hơn.
 
 **2. Workflow: ít quyền, ghim phiên bản, không chạy code lạ với secret.** Theo hướng dẫn bảo mật GitHub Actions ([Secure use reference](https://docs.github.com/en/actions/reference/security/secure-use)):
-- **Ghim action theo commit SHA đầy đủ** (tag có thể bị dời sang commit khác).
+- **Khóa dependency của workflow bằng lockfile**: GitHub gọi đây là biện pháp mạnh nhất, ghi lại commit chính xác của mọi action kể cả action gián tiếp, và thay cho việc ghim SHA với repo dùng được nó ([GitHub: secure use](https://docs.github.com/en/actions/reference/security/secure-use)). Repo chưa dùng được thì **ghim action theo commit SHA đầy đủ** (tag có thể bị dời sang commit khác).
 - Cấp `GITHUB_TOKEN` **quyền tối thiểu** (khai `permissions` rõ ràng).
 - Không đưa input không tin cậy (tiêu đề PR, tên nhánh) thẳng vào `run:`; đi qua biến môi trường trung gian.
 - **Tránh `pull_request_target` và `workflow_run` với PR hoặc code không tin cậy.**
@@ -1103,7 +1103,7 @@ Không. Lockfile bảo đảm CI cài **đúng** cây đã review và phát hi�
 - *Hỏi dồn:* "Dependency confusion là gì?" → Kẻ xấu đăng trên registry công khai một package trùng tên package nội bộ với phiên bản cao hơn; cấu hình phân giải sai sẽ lấy bản công khai. Phòng bằng scope riêng (`@acme/`) trỏ về registry nội bộ, và giao thức `workspace:` cho package trong monorepo. 💭
 
 **Q2. Vì sao phải ghim action theo SHA, tag `v4` không đủ sao?**
-Tag là con trỏ, người có quyền ở repo action có thể dời nó sang commit khác, kể cả khi tài khoản đó bị chiếm. SHA đầy đủ là bất biến. Đổi lại phải cập nhật SHA thủ công hoặc bằng bot cập nhật dependency.
+Tag là con trỏ, người có quyền ở repo action có thể dời nó sang commit khác, kể cả khi tài khoản đó bị chiếm. SHA đầy đủ là bất biến. Đổi lại phải cập nhật SHA thủ công hoặc bằng bot cập nhật dependency. Với repo dùng được lockfile cho workflow, GitHub coi lockfile là biện pháp mạnh hơn và thay cho ghim SHA, vì nó khóa cả action gián tiếp ([GitHub: secure use](https://docs.github.com/en/actions/reference/security/secure-use)).
 - *Hỏi dồn:* "Còn `pull_request_target`?" → Nó chạy với ngữ cảnh của repo gốc; nếu workflow checkout và build code của PR thì code lạ chạy trong môi trường có quyền cao. GitHub khuyên tránh event này khi cần chạy code của PR.
 
 **Q3. Provenance chứng minh được gì và không chứng minh được gì?**
